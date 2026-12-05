@@ -2,7 +2,7 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 
-## [Unreleased]
+## [0.3.1] — 2026-12-05
 
 ### Ajouté
 - Identité visuelle : icône et logo originaux (face de serrure connectée + clavier, orange et noir) dans
@@ -11,6 +11,9 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
   reste lisible en thème clair et sombre (pas de `dark_icon` distinct). Logo aussi dans `docs/images/logo.png`
   (README et info.md). Aperçu social GitHub `docs/images/social-preview.png` (1280×640), à déposer dans les
   paramètres du dépôt.
+
+### Modifié
+- CI : `actions/checkout` v4 → v7, `actions/setup-node` v4 → v7, `actions/setup-python` v5 → v7.
 
 ## [0.3.0] — 2026-12-05
 
