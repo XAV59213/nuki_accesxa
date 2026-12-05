@@ -1,13 +1,13 @@
 from datetime import datetime, timedelta, timezone
-from custom_components.nuki_location.codes import reservation_key
-from custom_components.nuki_location.ical import Reservation
-from custom_components.nuki_location.rotation import (
+from custom_components.nuki_accesxa.codes import reservation_key
+from custom_components.nuki_accesxa.ical import Reservation
+from custom_components.nuki_accesxa.rotation import (
     Settings, build_plan, limit_destructive, occupancy, to_nuki_date, parse_nuki_date,
 )
 
 UTC = timezone.utc
 NOW = datetime(2026, 12, 18, 15, 0, tzinfo=UTC)
-S = Settings(property_id="gite", prefix="NL-", margin_before=timedelta(minutes=30),
+S = Settings(property_id="gite", prefix="NA-", margin_before=timedelta(minutes=30),
              margin_after=timedelta(minutes=30), create_days_before=2)
 
 
@@ -20,7 +20,7 @@ R1 = res("r1", datetime(2026, 12, 20, 15, 0, tzinfo=UTC), datetime(2026, 12, 25,
 
 def auth(uid_or_key, frm, until, i="a1", type_=13, name=None):
     key = uid_or_key if len(uid_or_key) == 8 else reservation_key("gite", uid_or_key)
-    return {"id": i, "type": type_, "name": name or f"NL-{key}",
+    return {"id": i, "type": type_, "name": name or f"NA-{key}",
             "allowedFromDate": to_nuki_date(frm), "allowedUntilDate": to_nuki_date(until), "code": 252525}
 
 
@@ -30,7 +30,7 @@ def test_create_at_j_minus_2_with_margins():
     c = plan.creates[0]
     assert c.allowed_from == R1.start - timedelta(minutes=30)
     assert c.allowed_until == R1.end + timedelta(minutes=30)
-    assert c.name == f"NL-{reservation_key('gite', 'r1')}" and len(c.name) <= 32
+    assert c.name == f"NA-{reservation_key('gite', 'r1')}" and len(c.name) <= 32
 
 
 def test_no_create_too_early_or_after_end():
@@ -60,7 +60,7 @@ def test_orphan_and_cancelled_deleted_unmanaged_untouched():
     cancelled = auth("gone", NOW, NOW + timedelta(days=3), i="a2")
     orphan = auth("old", NOW - timedelta(days=9), NOW - timedelta(days=5), i="a3")
     manual = {"id": "a4", "type": 13, "name": "Femme de ménage", "allowedUntilDate": None}
-    app_user = {"id": "a5", "type": 0, "name": "NL-deadbeef"}
+    app_user = {"id": "a5", "type": 0, "name": "NA-deadbeef"}
     plan = build_plan(NOW, [], [cancelled, orphan, manual, app_user], S)
     assert {(d.auth_id, d.reason) for d in plan.deletes} == {("a2", "cancelled"), ("a3", "orphan")}
 

@@ -13,20 +13,20 @@ import pytest
 import aiohttp
 from aiohttp import web
 
-from custom_components.nuki_location.api import (
+from custom_components.nuki_accesxa.api import (
     NukiApi,
     NukiApiError,
     find_auth,
     is_keypad_paired,
 )
-from custom_components.nuki_location.rotation import used_keypad_codes
+from custom_components.nuki_accesxa.rotation import used_keypad_codes
 
 TOKEN = "SECRET-TOKEN-123"
 LOCK = 18891899123
 AUTH_ID = "aa11bb22cc33dd44ee55ff00"
 AUTH_ID_INT = 1001  # champ authId : ne doit PAS servir dans l'URL de suppression
 EXISTING = {"id": "00aabbccddeeff0011223344", "type": 13, "name": "housekeeping", "code": 345678}
-CREATED_NAME = "NL-TESTabcdef01"
+CREATED_NAME = "NA-TESTabcdef01"
 
 
 def _lock_payload():

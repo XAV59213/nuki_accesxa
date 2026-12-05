@@ -7,7 +7,7 @@ Dépôts clonés (`--depth 1`, le 03/12/2026) dans `/workspace/research/` : `hom
 - **iCal** : lib `icalendar` + `x-wr-timezone` (`coordinator_helpers/calendar_parsing.py`) ; nom du voyageur extrait du SUMMARY/DESCRIPTION par regex (`helpers.get_slot_name` : « Reserved », « Reservation … », « Not available|Blocked » ignorés, code Airbnb `[A-Z][A-Z0-9]{9}`).
 - **Codes** (`codegen.py`) : générateurs « 4 derniers chiffres du téléphone », date, UID aléatoire. Piège documenté dans le code : **Booking.com a cessé de publier le téléphone fin sept. 2026** → retomber sur un code non dérivé du téléphone.
 - **Architecture** : très mûre (allocator, registry, réconciliation sans état, protected store, check-in tracking, repairs, diagnostics) ≈ 50 k lignes : trop lourde à copier, mais bonne source d'idées (code stocké en Store avant l'appel, protection du séjour en cours, repairs).
-- **Réutilisable** : *idées* et regex de nommage ; code possible sous Apache-2.0 (conserver l'en-tête SPDX/copyright Andrew Grimberg, mention des modifications, fichier NOTICE si besoin). Aucun code copié dans Nuki Gestion d'Accès HA : implémentation propre.
+- **Réutilisable** : *idées* et regex de nommage ; code possible sous Apache-2.0 (conserver l'en-tête SPDX/copyright Andrew Grimberg, mention des modifications, fichier NOTICE si besoin). Aucun code copié dans Nuki Accès XA : implémentation propre.
 - **Manques pour nous** : dépend de Keymaster (qui ne gère pas Nuki) ; aucune notion de limite de 200 codes ; pas d'API Nuki.
 
 ## 2. msdevio/nuki_pro (MIT, © 2026 msdevio)
@@ -15,7 +15,7 @@ Dépôts clonés (`--depth 1`, le 03/12/2026) dans `/workspace/research/` : `hom
 - `api.py` : client aiohttp propre (timeout, mapping 401/403/429, **ne jamais `repr()` l'erreur aiohttp car elle peut contenir le jeton**, 204 → `None`). Endpoints utilisés : `GET /smartlock`, `GET|PUT /smartlock/{id}/auth`, `POST|DELETE …/auth/{authId}`, `GET …/log?limit≤50`.
 - Entités : un *switch* « Access <nom> » par autorisation (y compris codes Keypad, **code jamais exposé**), événement « Activity » depuis le log (nom, déclencheur, source code/empreinte, codes refusés).
 - **Réutilisable (MIT)** : structure du client et du mapping d'erreurs (réécrit ici), tables de correspondance log (action/trigger/state), idée de ne pas exposer les codes. Conserver l'avis de copyright MIT si du code est repris textuellement.
-- **Chevauchement** : fait déjà serrure + accessoires ; Nuki Gestion d'Accès HA ne doit **pas** recréer les entités serrure (cohabitation : l'utilisateur garde nuki_pro/Matter pour lock/unlock).
+- **Chevauchement** : fait déjà serrure + accessoires ; Nuki Accès XA ne doit **pas** recréer les entités serrure (cohabitation : l'utilisateur garde nuki_pro/Matter pour lock/unlock).
 - **Manques** : aucune logique de réservation ni de cycle de vie de codes ; création de codes à la main seulement.
 
 ## 3. kvj/hass_nuki_ng (MIT, © 2021 Konstantin)
@@ -31,7 +31,7 @@ Dépôts clonés (`--depth 1`, le 03/12/2026) dans `/workspace/research/` : `hom
 | nuki_pro | MIT | possible | copyright + texte MIT |
 | hass_nuki_ng | MIT | possible | copyright + texte MIT |
 
-Choix proposé pour Nuki Gestion d'Accès HA : **MIT** (compatible avec les trois), code écrit from scratch ; ce document sert de traçabilité.
+Choix proposé pour Nuki Accès XA : **MIT** (compatible avec les trois), code écrit from scratch ; ce document sert de traçabilité.
 
 ## 5. Vérification de l'API Nuki Web (swagger 4.27.1 + doc PDF « Nuki Web API Documentation » + forum développeurs)
 | Point de la consigne | Résultat |

@@ -24,7 +24,7 @@ class Settings:
     """Réglages de rotation d'un logement."""
 
     property_id: str
-    prefix: str = "NL-"
+    prefix: str = "NA-"
     margin_before: timedelta = timedelta(minutes=30)
     margin_after: timedelta = timedelta(minutes=30)
     create_days_before: int = 2

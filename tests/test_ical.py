@@ -1,6 +1,6 @@
 from datetime import datetime, time
 from zoneinfo import ZoneInfo
-from custom_components.nuki_location.ical import parse_ics
+from custom_components.nuki_accesxa.ical import parse_ics
 
 PARIS = ZoneInfo("Europe/Paris")
 ICS = """BEGIN:VCALENDAR

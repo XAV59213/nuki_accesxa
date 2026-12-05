@@ -5,9 +5,9 @@ import sys
 import types
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-PKG_DIR = ROOT / "custom_components" / "nuki_location"
+PKG_DIR = ROOT / "custom_components" / "nuki_accesxa"
 
-for name, path in (("custom_components", ROOT / "custom_components"), ("custom_components.nuki_location", PKG_DIR)):
+for name, path in (("custom_components", ROOT / "custom_components"), ("custom_components.nuki_accesxa", PKG_DIR)):
     mod = types.ModuleType(name)
     mod.__path__ = [str(path)]
     sys.modules[name] = mod

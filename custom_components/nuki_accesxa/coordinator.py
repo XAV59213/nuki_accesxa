@@ -1,4 +1,4 @@
-"""Coordinateur Nuki Gestion d'Accès HA : calendriers -> codes Keypad Nuki -> état/événements."""
+"""Coordinateur Nuki Accès XA : calendriers -> codes Keypad Nuki -> état/événements."""
 
 from __future__ import annotations
 
@@ -344,14 +344,14 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
             return
         domain, _, name = service.partition(".")
         self.hass.async_create_task(
-            self.hass.services.async_call(domain, name, {"title": "Nuki Gestion d'Accès HA", "message": message})
+            self.hass.services.async_call(domain, name, {"title": "Nuki Accès XA", "message": message})
         )
 
     def _notify_persistent(self, notif_id: str, message: str) -> None:
         self.hass.async_create_task(
             self.hass.services.async_call(
                 "persistent_notification", "create",
-                {"title": "Nuki Gestion d'Accès HA", "message": message, "notification_id": f"{DOMAIN}_{notif_id}"},
+                {"title": "Nuki Accès XA", "message": message, "notification_id": f"{DOMAIN}_{notif_id}"},
             )
         )
 

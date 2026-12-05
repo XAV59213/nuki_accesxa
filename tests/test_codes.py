@@ -1,6 +1,6 @@
 import random
 import pytest
-from custom_components.nuki_location.codes import (
+from custom_components.nuki_accesxa.codes import (
     generate_code, is_valid_code, managed_name, parse_managed_name, reservation_key,
 )
 
@@ -44,12 +44,12 @@ def test_managed_name_roundtrip_and_privacy():
     key = reservation_key("gite", "UID-1@airbnb.com")
     assert len(key) == 8 and key == reservation_key("gite", "UID-1@airbnb.com")
     assert key != reservation_key("autre", "UID-1@airbnb.com")
-    name = managed_name("NL-", key)
-    assert name == f"NL-{key}" and len(name) <= 32
-    assert parse_managed_name("NL-", name) == key
-    assert parse_managed_name("NL-", "Jean Dupont") is None
-    assert parse_managed_name("NL-", "NL-zzzzzzzz") is None
-    assert parse_managed_name("NL-", None) is None
+    name = managed_name("NA-", key)
+    assert name == f"NA-{key}" and len(name) <= 32
+    assert parse_managed_name("NA-", name) == key
+    assert parse_managed_name("NA-", "Jean Dupont") is None
+    assert parse_managed_name("NA-", "NA-zzzzzzzz") is None
+    assert parse_managed_name("NA-", None) is None
 
 
 def test_prefix_too_long():

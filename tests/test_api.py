@@ -2,7 +2,7 @@ import json
 import pytest
 import aiohttp
 from aiohttp import web
-from custom_components.nuki_location.api import (
+from custom_components.nuki_accesxa.api import (
     NukiApi, NukiApiAuthError, NukiApiConnectionError, NukiApiRateLimitError, NukiApiUpgradeRequiredError,
 )
 
@@ -22,7 +22,7 @@ async def server(aiohttp_server=None):
         if request.path == "/smartlock":
             return web.json_response([{"smartlockId": 1, "name": "Porte"}])
         if request.path.endswith("/auth") and request.method == "GET":
-            return web.json_response([{"id": "x", "type": 13, "name": "NL-abcdef01"}])
+            return web.json_response([{"id": "x", "type": 13, "name": "NA-abcdef01"}])
         if request.path == "/err401":
             return web.Response(status=401)
         if request.path == "/err429":
@@ -48,7 +48,7 @@ async def test_create_keypad_code_payload_and_bearer(server):
         api = NukiApi(s, TOKEN, base)
         assert (await api.async_get_smartlocks())[0]["smartlockId"] == 1
         await api.async_create_keypad_code(
-            123, name="NL-abcdef01", code=252525,
+            123, name="NA-abcdef01", code=252525,
             allowed_from="2026-12-20T15:00:00.000Z", allowed_until="2026-12-25T11:00:00.000Z")
         await api.async_delete_auth(123, "authid")
     method, path, auth, body = seen[1]

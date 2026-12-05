@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "Nuki Gestion d'Accès HA",
+        "title": "Nuki Accès XA",
         "description": "Create a token on web.nuki.io → API → API tokens. Required scopes: smartlock, smartlock.auth, smartlock.log.",
         "data": {
           "token": "Nuki Web API token"
@@ -46,14 +46,14 @@
       "no_source": "Pick a Home Assistant calendar, or optionally an iCal URL."
     },
     "abort": {
-      "already_configured": "Nuki Gestion d'Accès HA is already configured.",
+      "already_configured": "Nuki Accès XA is already configured.",
       "reauth_successful": "Token updated."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "Nuki Gestion d'Accès HA",
+        "title": "Nuki Accès XA",
         "menu_options": {
           "add_property": "Add a property",
           "edit_property": "Edit a property",

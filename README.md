@@ -1,4 +1,4 @@
-# Nuki Gestion d'Accès HA
+# Nuki Accès XA
 
 Intégration Home Assistant (HACS) pour **logements en location** équipés de **Nuki Smart Lock Pro 5 + Keypad 2 NFC** : un code Keypad par séjour, créé automatiquement avant l'arrivée et **supprimé au départ**, sans jamais atteindre la limite de 200 codes.
 
@@ -10,9 +10,9 @@ Intégration Home Assistant (HACS) pour **logements en location** équipés de *
 - Suppression au départ, nettoyage des codes orphelins, **garde-fou** (seuil logiciel 190 / limite matérielle 200, plus anti-suppression massive).
 - Multi-logements, plusieurs serrures par logement.
 - Entités : `calendar`, `sensor` (occupation, prochaine arrivée, nombre de codes), `binary_sensor` (occupé).
-- Événements : `nuki_location_arrival`, `nuki_location_departure`.
+- Événements : `nuki_accesxa_arrival`, `nuki_accesxa_departure`.
 - Services : `refresh`, `cleanup_orphans`, `regenerate_code`, `get_code`.
-- Confidentialité : aucun code ni nom de voyageur dans les logs ni les attributs ; les codes Nuki sont nommés `NL-xxxxxxxx`.
+- Confidentialité : aucun code ni nom de voyageur dans les logs ni les attributs ; les codes Nuki sont nommés `NA-xxxxxxxx` (préfixe `NA-`, pour Nuki Accès XA ; l'ancien préfixe `NL-` n'est plus utilisé).
 
 ## Prérequis
 1. Un compte **Nuki Web** avec la serrure activée pour Nuki Web (application Nuki → paramètres de la serrure).
@@ -26,15 +26,15 @@ Intégration Home Assistant (HACS) pour **logements en location** équipés de *
 
 1. Ouvrez **HACS**.
 2. Menu **⋮** (en haut à droite) → **Dépôts personnalisés**.
-3. URL : `https://github.com/XAV59213/nuki_location`
+3. URL : `https://github.com/XAV59213/nuki_accesxa`
 4. Catégorie : **Intégration**.
-5. Ajouter, puis recherchez **Nuki Gestion d'Accès HA** et choisissez **Télécharger**.
+5. Ajouter, puis recherchez **Nuki Accès XA** et choisissez **Télécharger**.
 6. **Redémarrez Home Assistant**.
 
-Installation manuelle : copiez le dossier `custom_components/nuki_location` dans `/config/custom_components/`, puis redémarrez.
+Installation manuelle : copiez le dossier `custom_components/nuki_accesxa` dans `/config/custom_components/`, puis redémarrez.
 
 ## Configuration
-Paramètres → Appareils et services → Ajouter une intégration → **Nuki Gestion d'Accès HA** :
+Paramètres → Appareils et services → Ajouter une intégration → **Nuki Accès XA** :
 
 1. Collez le jeton d'API Nuki Web.
 2. Créez un logement : serrures, **calendrier Home Assistant** (recommandé), éventuellement une URL iCal, heures d'arrivée/départ, marges.
@@ -44,7 +44,7 @@ Options ultérieures : ajouter / modifier / supprimer un logement, préfixe des 
 
 ### Du calendrier Home Assistant au séjour
 Chaque événement du calendrier HA choisi devient une réservation :
-- le **titre** identifie l'événement en interne (il n'est pas affiché dans les entités Nuki Gestion d'Accès HA, qui montrent un titre neutre « Séjour ») ;
+- le **titre** identifie l'événement en interne (il n'est pas affiché dans les entités Nuki Accès XA, qui montrent un titre neutre « Séjour ») ;
 - le **début** et la **fin** définissent la fenêtre du séjour (le code Keypad est valable sur cette période, élargie des marges) ;
 - un événement **jour entier** reçoit les heures d'arrivée et de départ par défaut (16:00 / 10:00, réglables par logement).
 
@@ -56,7 +56,7 @@ trigger:
     entity_id: calendar.gite_reservations
     offset: "-24:00:00"
 action:
-  - action: nuki_location.get_code
+  - action: nuki_accesxa.get_code
     data: {property_id: gite, reservation_key: "{{ trigger.calendar_event.uid }}"}
     response_variable: r
   - action: notify.mobile_app

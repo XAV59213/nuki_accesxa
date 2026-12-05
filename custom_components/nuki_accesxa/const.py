@@ -1,11 +1,11 @@
-"""Constantes de l'intégration Nuki Gestion d'Accès HA."""
+"""Constantes de l'intégration Nuki Accès XA."""
 
 from __future__ import annotations
 
 from typing import Final
 
-DOMAIN: Final = "nuki_location"
-NAME: Final = "Nuki Gestion d'Accès HA"
+DOMAIN: Final = "nuki_accesxa"
+NAME: Final = "Nuki Accès XA"
 
 API_BASE_URL: Final = "https://api.nuki.io"
 
@@ -31,7 +31,7 @@ CONF_CREATE_DAYS: Final = "create_days_before"
 CONF_IGNORE_PATTERNS: Final = "ignore_patterns"
 
 # Valeurs par défaut
-DEFAULT_PREFIX: Final = "NL-"
+DEFAULT_PREFIX: Final = "NA-"
 DEFAULT_CHECKIN: Final = "16:00"
 DEFAULT_CHECKOUT: Final = "10:00"
 DEFAULT_MARGIN_BEFORE: Final = 30
@@ -49,8 +49,8 @@ NUKI_NAME_MAX: Final = 32
 CODE_LENGTH: Final = 6
 
 # Événements HA
-EVENT_ARRIVAL: Final = "nuki_location_arrival"
-EVENT_DEPARTURE: Final = "nuki_location_departure"
+EVENT_ARRIVAL: Final = "nuki_accesxa_arrival"
+EVENT_DEPARTURE: Final = "nuki_accesxa_departure"
 
 # Services
 SERVICE_REFRESH: Final = "refresh"

@@ -129,7 +129,7 @@ class NukiLocationConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_finish(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         return self.async_create_entry(
-            title="Nuki Gestion d'Accès HA",
+            title="Nuki Accès XA",
             data={CONF_TOKEN: self._token},
             options={CONF_PROPERTIES: self._properties, CONF_PREFIX: DEFAULT_PREFIX,
                      CONF_SCAN_INTERVAL: DEFAULT_SCAN_INTERVAL},
