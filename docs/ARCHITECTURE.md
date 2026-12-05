@@ -1,120 +1,186 @@
-# Nuki Accès XA — Architecture (v0.1)
+# Nuki Accès XA — Architecture (v0.3)
 
-> Intégration HACS pour Home Assistant (@XAV59213). Domaine : `nuki_accesxa`. Licence MIT. Voir aussi `docs/RESEARCH.md` (étude de l'existant et vérification de l'API Nuki Web).
+> Intégration personnalisée pour Home Assistant (@XAV59213). Domaine `nuki_accesxa`, licence MIT.
+> Voir aussi `docs/RESEARCH.md` (étude de l'existant, vérification de l'API Nuki Web) et `docs/API_COVERAGE.md`.
 
-## 1. Objectif et périmètre
+## 0. Version de Home Assistant visée
 
-**Problème** : pour des logements en location équipés de Nuki Smart Lock Pro 5 + Keypad 2 NFC, créer automatiquement un code Keypad par séjour, le supprimer au départ, et suivre l'occupation, sans dépasser la limite de **200 codes Keypad** par serrure.
+| | |
+|---|---|
+| **Minimum** | **2026.8.0** (`hacs.json`, comme les autres dépôts de l'auteur) |
+| **Conçu pour** | **2026.12** (dernière version stable à la date de rédaction, 05/12/2026) |
 
-**Dans la v0.1**
-- API Nuki Web uniquement (jeton Bearer) — Matter ne gère pas les codes.
-- Sources de calendrier par logement : **calendrier Home Assistant** (entité `calendar.*`, source recommandée et proposée en premier dans le config flow) et, en option, une ou plusieurs **URL iCal** (Airbnb, Booking, autres).
-- Multi-logements ; un logement = 1..n serrures (même code sur toutes ses serrures).
-- Cycle de vie du code : création à J-x, mise à jour si les dates changent, suppression au départ, nettoyage des orphelins, garde-fou 200.
-- Entités : calendar, sensors, binary_sensor ; événements `nuki_accesxa_arrival` / `nuki_accesxa_departure` ; services ; notifications.
-- Polling (15 min par défaut) + tick local à la minute pour les transitions arrivée/départ.
+Ce qui dépend de la version :
+- `UpdateFailedUnreachable` (2026.12) : importé avec repli sur `UpdateFailed` sur les versions plus anciennes.
+- `ir.async_create_issue(..., config_entry_id=...)` (2026.11) : repli sans `config_entry_id` (`TypeError`) avant.
+- `DeviceInfo` devenu une dataclass (2026.11) : l'intégration le construit **avec ses champs** (aucune clé de type dict) ; ce code fonctionne avant et après.
+- Images de marque locales (`brand/`, 2026.3).
+- Rechargement des options par `OptionsFlowWithReload` (aucun écouteur de mise à jour : l'ancien schéma est déprécié
+  depuis 2026.6 et devient une erreur en 2026.12).
+- Python 3.13 (alias `type NukiConfigEntry = ConfigEntry[NukiRuntimeData]`, génériques PEP 695).
 
-**Hors v0.1** (cf. feuille de route) : webhooks Nuki, détection de l'arrivée réelle par le log, envoi automatique du code au voyageur, carte Lovelace, codes par empreinte, Opener, API OAuth2.
+**Ce qui n'a pas pu être vérifié** : Home Assistant n'est pas installable dans l'environnement de développement
+(dépendance `lru-dict`). Seuls `py_compile`, `pyflakes`, `node --check` et les tests de modules purs (114 tests)
+ont tourné. **Ni `hassfest`, ni `mypy`, ni de tests avec une instance Home Assistant n'ont été exécutés** : la
+CI (`hassfest`, validation HACS, tests) est la première vérification réelle. `quality_scale.yaml` est une
+auto-évaluation, pas une certification.
 
-**Cohabitation** : Nuki Accès XA ne crée **aucune entité lock/unlock** ; l'utilisateur garde Matter, `nuki_pro` ou `nuki_ng` pour piloter la serrure.
+## 1. Bonnes pratiques appliquées
 
-## 2. Config flow
+| Pratique | Mise en œuvre | Référence |
+|---|---|---|
+| `runtime_data` typé | `data.py` : `NukiRuntimeData(main, locks)` et `NukiConfigEntry` | [blog 2024-04-30](https://developers.home-assistant.io/blog/2024/04/30/store-runtime-data-inside-config-entry/) |
+| `async_forward_entry_setups` | `__init__.py`, plateformes `binary_sensor`, `calendar`, `lock`, `sensor`, `switch` | [blog 2024-06-12](https://developers.home-assistant.io/blog/2024/06/12/async_forward_entry_setups/) |
+| Coordinateur avec `config_entry` | `coordinator.py` (réservations, codes, profils) et `lock_coordinator.py` (état, journal) ; `_async_setup` | [blog 2024-08-05](https://developers.home-assistant.io/blog/2024/08/05/coordinator_async_setup/) |
+| `has_entity_name` + `translation_key` | `entity.py`, toutes les entités ; noms dans `strings.json` | [blog 2023-06-28](https://developers.home-assistant.io/blog/2023/06/28/entity-name-changes/), [2024-01-19](https://developers.home-assistant.io/blog/2024/01/19/entity-translations-placeholders/) |
+| `entity_category` | configuration, firmware, matériel : `diagnostic` | |
+| Icônes traduites | `icons.json` (entités, états, services) | [blog 2024-01-19](https://developers.home-assistant.io/blog/2024/01/19/icon-translations/) |
+| Exceptions traduites | `HomeAssistantError(translation_domain, translation_key, placeholders)`, `ConfigEntryAuthFailed`, `UpdateFailed` | [blog 2024-03-15](https://developers.home-assistant.io/blog/2024/03/15/exception-translations/), [2023-11-30](https://developers.home-assistant.io/blog/2023/11/30/service-exceptions-and-translations/) |
+| Reauth et reconfigure | `config_flow.py` : `_token_step` commun, `async_update_reload_and_abort` | [blog 2024-03-21](https://developers.home-assistant.io/blog/2024/03/21/config-entry-reconfigure-step/), [2024-04-25](https://developers.home-assistant.io/blog/2024/04/25/always-reload-after-successful-reauth-flow/), [2024-10-21](https://developers.home-assistant.io/blog/2024/10/21/reauth-reconfigure-helpers/) |
+| Options sans `config_entry` explicite | `OptionsFlowWithReload` (propriété `self.config_entry`) | [blog 2024-11-12](https://developers.home-assistant.io/blog/2024/11/12/options-flow/), [2026-05-07](https://developers.home-assistant.io/blog/2026/05/07/config-entry-listener-together-with-reloading-methods/) |
+| `step_id` toujours passé | tous les `async_show_form` / `async_show_menu` | [blog 2026-10-23](https://developers.home-assistant.io/blog/2026/10/23/flow-results-require-step-id/) |
+| Diagnostics masqués | `diagnostics.py` (`async_redact_data`) | |
+| Réparations liées à l'entrée | `repairs.py` (`config_entry_id`), nettoyées à chaque cycle | [blog 2026-10-28](https://developers.home-assistant.io/blog/2026/10/28/issue-registry-refresh/) |
+| Journalisation « injoignable » | `UpdateFailedUnreachable` | [blog 2026-11-13](https://developers.home-assistant.io/blog/2026/11/13/update-failed-unreachable/) |
+| Services dans `async_setup` | `services.py`, schémas `voluptuous`, `async_register_admin_service`, réponses de service | [Intégration Quality Scale](https://developers.home-assistant.io/blog/2024/11/20/integration-quality-scale/) |
+| `DeviceInfo` par champs | `entity.py` | [blog 2026-10-13](https://developers.home-assistant.io/blog/2026/10/13/device-info-class/) |
+| Marques locales | `brand/icon.png`, `logo.png`, `dark_logo.png`, `@2x` | [blog 2026-02-24](https://developers.home-assistant.io/blog/2026/02/24/brands-proxy-api/) |
+| Marketplace | `manifest.json` : `connectivity: ["cloud"]` ; README avec marqueurs `ha-marketplace:exclude-*` autour de l'installation | [2026-12-03](https://developers.home-assistant.io/blog/2026/12/03/marketplace-connectivity/), [2026-11-25](https://developers.home-assistant.io/blog/2026/11/25/leave-readme-sections-out-of-the-marketplace/) |
+| Typage strict | `mypy.ini` (strict) ; code annoté ; **non exécuté** | |
+| Quality Scale | `quality_scale.yaml` : cible Silver, suivi Gold | [blog 2024-11-20](https://developers.home-assistant.io/blog/2024/11/20/integration-quality-scale/) |
+| CI | `hassfest.yaml`, `validate.yaml` (HACS), `tests.yaml` (pyflakes, `node --check`, pytest) | |
 
-1. **Jeton API Nuki Web** (web.nuki.io → API ; portées : `smartlock`, `smartlock.auth`, `smartlock.log`). Validation par `GET /smartlock` (401 → `invalid_auth`). Unique entrée de configuration (`unique_id = nuki_accesxa`). Réauth si 401 plus tard.
-2. **Logement** (répétable, menu « ajouter un autre / terminer ») :
-   - nom (→ `id` stable = slug) ;
-   - serrures (liste issue de l'API, multi-sélection) ;
-   - sources : **calendrier Home Assistant** (recommandé, sélecteur d'entité `calendar.*`) et/ou URL iCal (optionnel) ; au moins une ;
-   - **heure d'arrivée / de départ par défaut** (défaut 16:00 / 10:00) appliquées aux événements « jour entier » (calendrier HA ou flux iCal) ;
-   - **marge avant / après** (min, défaut 30/30) : élargit la validité du code ;
-   - **créer le code N jours avant** (défaut 2).
-3. **Options** (menu) : ajouter / modifier / supprimer un logement ; réglages généraux (préfixe des codes gérés `NA-`, choisi pour coller à Nuki Accès XA, à la place de `NL-`, service de notification, fréquence de polling).
+Fonctions de `__init__.py` : elles renvoient encore un booléen (`True`), ce que HA accepte pour les intégrations
+personnalisées ([blog 2026-10-23](https://developers.home-assistant.io/blog/2026/10/23/config-entry-methods-return-none/)) ;
+le passage à `None` + `async_unload_platforms_or_raise` est prévu quand le minimum sera relevé (cette dernière API est
+récente et absente de la version minimale 2026.8.0 : non vérifié).
 
-Un événement du calendrier HA devient un séjour : le titre (`summary`) sert uniquement en interne (il n'est pas exposé dans les entités Nuki Accès XA) ; le début et la fin définissent la fenêtre du séjour ; un événement « jour entier » reçoit les heures d'arrivée et de départ par défaut. Les URL iCal restent une source secondaire (traitées comme des secrets, car elles contiennent souvent un jeton).
+Écarts connus : pas de tests Home Assistant, pas de création à chaud d'appareils (voir `quality_scale.yaml`),
+catégories du Marketplace (`categories`) non renseignées faute de liste de référence vérifiée.
 
-Le jeton est dans `entry.data` (stockage privé HA, masqué dans l'UI par un champ mot de passe) ; les logements dans `entry.options`. Les URL iCal sont traitées comme des secrets (elles contiennent un jeton).
+## 2. Types de logement
+
+Le type est choisi **par logement**, dès le début du config flow (et à l'ajout d'un logement dans les options) :
+
+| | Résidence principale | Résidence en location |
+|---|---|---|
+| Source de réservations | aucune | calendrier HA (recommandé) et/ou URL iCal |
+| Codes voyageurs | non | un code par séjour (`NA-VOY-`) |
+| Profils d'accès | oui | oui (ménage entre séjours, gardien…) |
+| Emplacement | `zone.home` par défaut | adresse et coordonnées par logement |
+
+Pour des types différents selon la serrure, créer un logement par serrure.
 
 ## 3. Modèle de données
 
 ```
 ConfigEntry
  ├─ data    : {token}
- └─ options : {prefix, notify_service, scan_interval_minutes,
-               properties: [ {id, name, smartlock_ids[], ical_urls[], calendar_entities[],
-                              checkin_time, checkout_time, margin_before_min, margin_after_min,
-                              create_days_before, ignore_patterns?} ]}
+ └─ options : {prefix, notify_service, scan_interval_minutes, activity_interval_minutes, arrival_interval_minutes,
+               occupied_mode, enable_lock_entity, show_auth_names,
+               properties: [ {id, name, residence_type: primary|rental, smartlock_ids[],
+                              calendar_entities[], ical_urls[], checkin_time, checkout_time,
+                              margin_before_min, margin_after_min, create_days_before,
+                              address?, location?{latitude, longitude},
+                              profiles: [ {id, kind, label, weekdays[], time_from, time_until,
+                                           date_from?, date_to?, enabled, notify, calendar_entity?,
+                                           members[]?, notify_member} ] } ]}
 
-Reservation (ical.py)   : uid, start, end (aware), summary, description   [repr sans données perso]
-Clé de réservation      : sha256(property_id \0 uid)[:8]  — stable, anonyme
-Code Nuki (type 13)     : name = "<prefix><clé>" (ex. NA-3fa9c1d2, ≤ 32 car.), code 6 chiffres,
-                          allowedFromDate/UntilDate (UTC), allowedWeekDays=127
-Store HA (.storage/nuki_accesxa.<entry_id>) :
-   codes   : { "<property_id>:<clé>": code }     ← code retenu AVANT l'appel API (reprise après crash)
-   arrived / departed : [ "<property_id>:<clé>" ]  ← anti-doublon d'événements
-   init    : bool                                   ← au 1ᵉʳ démarrage, séjours en cours non annoncés
-Plan (rotation.py)      : creates[], updates[], deletes[(auth_id, key, raison)], blocked_by_guard[]
+Store HA (.storage/nuki_accesxa.<entry_id>)
+   codes            : { "<logement>:<clé>": code }       ← retenu AVANT l'appel API (reprise après crash)
+   pending          : { "<serrure>:<nom>": horodatage }   ← créations non encore visibles (anti-doublon, TTL 10 min)
+   arrived/departed : [ "<logement>:<clé>" ]              ← anti-doublon d'événements
+   real_arrivals    : { "<logement>:<clé>": date }        ← première ouverture par le code du séjour
+   log_cursors      : { "<serrure>": curseur }            ← journal Nuki
+   profile_last     : { "<logement>:<clé>": date }        ← dernier passage
+   profile_history  : [ {date, property_id, profile_id, key, kind, member, action} ]  ← 200 max
 ```
 
-Le nom du voyageur n'est **jamais** stocké, ni envoyé à Nuki (le nom du code est anonyme), ni exposé dans les attributs. Le code est conservé uniquement dans le Store (pour reproduire le même code entre rafraîchissements et pour le service `get_code`).
+**Noms des codes Nuki** : `NA-<TYPE>-<8 hex>` (≤ 32 caractères). TYPE : `VOY` voyageur, `MEN` ménage, `MED` médecin,
+`INF` infirmière, `GAR` gardien, `AMI` amis, `FAM` famille, `PER` personnalisé. L'ancien format voyageur `NA-<8 hex>`
+est toujours reconnu. La clé d'un profil est son identifiant (`secrets.token_hex(4)`) ; pour un profil Famille,
+`sha256(profile_id \0 person)[:8]` (un code par membre). **Aucun libellé, nom de personne ou adresse ne part chez Nuki** :
+ils restent dans les options et le Store de Home Assistant.
 
-## 4. Cycle de vie d'un code
+`codes.parse_managed_name` ne renvoie une clé que pour les **codes voyageurs** : le nettoyage des orphelins voyageurs
+ne peut donc jamais supprimer un code de profil. Les profils sont planifiés séparément (`profiles.plan_profiles`)
+avec l'ensemble des clés connues de **tous** les logements.
 
-Cycle de synchro par logement et par serrure (toutes les 15 min et sur `nuki_accesxa.refresh`) :
+## 4. Cycle de synchronisation (par logement et par serrure)
 
-1. **Lecture** des sources → liste de réservations (UID unique ; dates seules → heures par défaut ; événements `Not available/Blocked/indisponible` et `STATUS:CANCELLED` ignorés).
-2. **Lecture** `GET /smartlock/{id}/auth` → codes Keypad (`type == 13`). Seuls ceux dont le nom respecte `^<prefix>[0-9a-f]{8}$` sont « gérés » ; **les autres codes (ménage, propriétaire…) ne sont jamais touchés**.
-3. **Plan** (`rotation.build_plan`, fonction pure testée) :
-   - *Création* quand `now ≥ arrivée − marge_avant − J` et `now < départ + marge_après` ; fenêtre du code = `[arrivée − marge_avant ; départ + marge_après]`.
-   - *Mise à jour* (`POST …/auth/{id}`) si les dates du flux changent de plus de 2 min.
-   - *Suppression* au départ (`now ≥ fin de fenêtre`, raison `ended`), si la réservation a disparu avant l'échéance (`cancelled`), ou si le code préfixé n'a pas de réservation connue (`orphan`) ; doublons de clé supprimés.
-   - *Garde-fou 200* : seuil logiciel **190** (`KEYPAD_CODE_SOFT_LIMIT`), compté sur **tous** les codes Keypad (gérés ou non) *après* suppressions ; créations excédentaires différées (le séjour le plus proche d'abord) + notification persistante.
-   - *Garde-fou anti-suppression massive* (`limit_destructive`) : si > 2 suppressions `cancelled/orphan` ET > 50 % des codes gérés (ex. flux vide ou corrompu), elles sont annulées + notification. Les suppressions `ended` restent permises.
-   - Flux injoignable (HTTP/DNS) : **aucune écriture** pour ce logement.
-4. **Exécution** séquentielle avec pause de 0,5 s (≤ 4 req/s) ; 5xx → 2 retries ; 429 → abandon du cycle, retry au suivant ; 401 → réauth ; 402/426 → erreur explicite « compte Nuki Web à mettre à niveau ».
-5. **Asynchronisme Nuki** (confirmé en test réel le 05/12/2026 sur une Smart Lock Pro 5 + Keypad 2) : PUT et DELETE répondent **204 sans corps**. Le code créé n'était **pas** dans `GET …/auth` à 11,4 s et l'était à **16,5 s**. Après DELETE 204, il avait déjà disparu au premier contrôle (~2 s). L'identifiant à utiliser pour DELETE est le champ chaîne `id` (24 hex), **pas** l'entier `authId`. Le coordinateur attend jusqu'à 60 s (pas de 5 s) après chaque écriture ; si le PUT n'est pas encore visible, un marqueur `pending` (TTL 10 min) empêche un doublon au cycle suivant. Keypad 2 : `config.keypad2Paired=true` alors que `config.keypadPaired=false` — les deux champs sont testés. L'API expose le champ `code` (utilisé pour éviter les collisions), jamais journalisé.
-6. **Régénération** : service `regenerate_code` supprime le code puis le recrée avec un nouveau code.
+1. Lecture des réservations (calendrier HA et/ou iCal) ; flux injoignable → **aucune écriture** pour ce logement.
+2. Lecture `GET /smartlock/{id}/auth` : seuls les codes `NA-…` de type 13 sont gérés, **les autres ne sont jamais touchés**.
+3. **Codes voyageurs** (`rotation.build_plan`, pur) : création à J-x (défaut 2) de `[arrivée − marge ; départ + marge]`,
+   mise à jour si les dates changent de plus de 2 min, suppression au départ, à l'annulation, ou si orphelin.
+4. **Profils** (`profiles.plan_profiles`, pur) : pour chaque emplacement (profil ou membre) :
+   - *créer* quand le profil est actif et dans la fenêtre (J-`create_days` avant `date_from`) ;
+   - *mettre à jour* jours / horaires / dates / `enabled` (`_diff`, tolérance 2 min) ;
+   - *suspendre* : `enabled=false` sur le code existant (PIN conservé) ; un profil suspendu sans code n'est pas créé
+     (`SmartlockAuthCreate` n'a pas de champ `enabled`) ;
+   - *supprimer* à l'expiration (`date_to`), pour un code orphelin ou dupliqué, hors fenêtre (`not_due`), sans
+     événement de calendrier (`no_window`) ;
+   - *reconstruire* (supprimer puis recréer, même PIN) quand une date doit être retirée (l'API ne sait pas effacer une date) ;
+   - profil piloté par un calendrier : fenêtre = événement en cours ou prochain (`calendar.get_events`), tous jours,
+     toute la journée ; événements « jour entier » → jour de début à fin (exclusive).
+5. **Limite** : seuil logiciel **190** codes Keypad (limite matérielle 200), compté sur tous les codes ; au-delà, les
+   créations sont différées (le plus proche d'abord) et une réparation `code_limit` est levée.
+6. **Garde-fou anti-suppression massive** pour les codes voyageurs.
+7. Exécution séquentielle (pause de 0,5 s), attente de propagation (`async_wait_for_auth`, ≈ 16,5 s observé pour un PUT),
+   marqueur `pending` pour éviter un doublon au cycle suivant, 429 → backoff.
 
-**Rotation / limite 200** : codes jamais réutilisés d'un séjour à l'autre ; chaque séjour = 1 création + 1 suppression ; en régime normal une serrure porte 1-3 codes gérés. Un orphelin ne survit pas plus d'un cycle après son échéance.
+Un tick local à la minute déclenche les événements d'arrivée et de départ sans appeler l'API.
 
-**Génération du code** (`codes.generate_code`) : CSPRNG (`secrets`), 6 chiffres 1-9, ne commence pas par `12`, rejette codes triviaux (111111, 456789, 123123…), unique parmi tous les codes lus sur les serrures du logement.
+## 5. Activité, passages et arrivée réelle
 
-## 5. Entités (un appareil par logement)
+`lock_coordinator` lit le journal Nuki (5 min, 1 min autour d'une arrivée). Chaque entrée est classée
+(`activity.classify`) : `managed_code` (voyageur), `profile_code` (profil), `keypad_code`, `app`, `fob`, `keypad_nfc`…
+- Premier déverrouillage réussi par le code d'un séjour → `nuki_accesxa_guest_arrived`.
+- Déverrouillage réussi (`unlock`, `unlatch`, `lock_n_go*`) par le code d'un profil → `async_note_profile_pass` :
+  dernier passage, historique local, événement `nuki_accesxa_profile_access`, notification, et notification du membre
+  sur son téléphone pour un profil Famille. Au premier démarrage, le journal est lu **sans** événement ni notification.
 
-| Plateforme | Entité | Détail |
-|---|---|---|
-| `calendar` | Réservations | titre neutre « Séjour », description = clé de réservation ; pas de nom voyageur |
-| `sensor` | Occupation | enum `vacant / occupied / arrival_today / departure_today` |
-| `sensor` | Prochaine arrivée | timestamp ; attributs : départ, nuits, clé, `code_stored` (jamais le code) |
-| `sensor` | Codes Keypad (par serrure) | nombre / limite 200 |
-| `binary_sensor` | Occupé | `device_class: occupancy` |
+## 6. Emplacement et messages d'accueil
 
-**Événements** (bus HA) : `nuki_accesxa_arrival` (début du séjour), `nuki_accesxa_departure` (fin) ; données : `property_id`, `property_name`, `reservation_key`, `start`, `end`, `nights`. Aucun nom ni code. Anti-doublon via Store.
+`location.py` (pur) construit `{address, latitude, longitude, links{google_maps, waze, apple_maps}}` : coordonnées de
+préférence, sinon recherche par adresse. Une résidence principale sans adresse ni coordonnées utilise `zone.home` ;
+une location sans emplacement n'en expose pas. Le bloc est présent dans `get_access_info`, `get_code` (service) et dans les événements
+`arrival`, `departure`, `guest_arrived`, `code_created`, `profile_access` (jamais le code).
 
-## 6. Services (`nuki_accesxa.*`)
-- `refresh` — resynchronise tout de suite.
-- `cleanup_orphans` — passe de suppression uniquement (aucune création/mise à jour).
-- `regenerate_code(property_id, reservation_key)` — remplace le code d'une réservation.
-- `get_code(property_id, reservation_key)` — **réponse de service uniquement** (`SupportsResponse.ONLY`), pour automatisations envoyant le code au voyageur ; non journalisé.
+## 7. Entités et services
 
-## 7. Notifications
-- Service configurable (`notify.mobile_app_…`) : code créé, arrivée, départ (sans nom, sans code).
-- `persistent_notification` : limite de codes atteinte, suppression massive bloquée.
-- Prévu : Repairs HA (jeton expiré, compte à mettre à niveau).
+- Par logement : `calendar`, `sensor` (occupation, prochaine arrivée, arrivée réelle, séjour en cours, codes Keypad),
+  `binary_sensor` (occupé), et pour chaque profil un `sensor` de statut et un `switch` d'activation.
+- Par serrure : capteurs d'état (serrure, porte, batterie, mode, serveur, firmware, matériel, dernière activité,
+  configuration, autorisations), capteurs binaires (en ligne, batterie, Keypad, charge, porte), `lock` optionnel.
+- 19 services (`services.yaml`) ; écriture et lecture de codes réservées aux administrateurs.
+- WebSocket (cartes) : `nuki_accesxa/overview`, `stays`, `profile_slots`, `get_code` (administrateur).
 
-## 8. Sécurité
-- **Aucun code ni nom de voyageur dans les logs** : les messages d'erreur n'incluent que le type d'exception/statut, jamais le corps de réponse, l'URL iCal ou l'en-tête ; `Reservation.__repr__` masque summary/description.
-- Jeton : champ mot de passe, jamais journalisé (test unitaire `test_error_mapping_never_leaks_token`).
-- Attributs d'entités : pas de code, pas de nom ; clé de réservation anonyme.
-- Le nom du code côté Nuki est anonyme (`NA-xxxxxxxx`) : visible dans l'appli Nuki et les logs Nuki sans donnée personnelle.
-- Le code est stocké en clair dans `.storage` (comme les secrets HA) : documenté ; protéger les sauvegardes.
-- Diagnostics (à venir) : redaction du jeton, des URL et des codes.
-- Principe de moindre privilège : portées `smartlock`, `smartlock.auth`, `smartlock.log` ; pas `smartlock.action`.
+## 8. Cartes Lovelace
 
-## 9. Structure du dépôt
-`custom_components/nuki_accesxa/` : `__init__` (setup, services), `config_flow`, `coordinator` (sync, Store, événements), `api` (client aiohttp), `rotation` (plan, pur), `codes` (génération/nommage, pur), `ical` (parsing, pur), `calendar`, `sensor`, `binary_sensor`, `entity`, `services.yaml`, `strings.json`, `translations/{fr,en}.json`. Tests : `tests/` (pytest, modules purs + client API contre serveur aiohttp local).
+Trois composants web sans dépendance (JS pur, shadow DOM, variables de thème HA, fr/en, éditeur visuel `ha-form`),
+servis depuis `custom_components/nuki_accesxa/frontend` par `StaticPathConfig` et chargés par `add_extra_js_url`
+(`?v=<version>` pour le cache) :
+`nuki-accesxa-card` (serrure, séjour, intervenants, carte repliable), `nuki-accesxa-calendar-card`
+(séjours en bandes, créneaux des profils hachurés), `nuki-accesxa-map-card`.
+`nuki-accesxa-map-lib.js` charge **Leaflet 1.9.4 à la demande** depuis unpkg (SRI vérifié), tuiles OpenStreetMap ;
+`ha-map` est interne à Home Assistant et ne sait pas afficher de repères arbitraires (logements). Sans réseau : liste
+des coordonnées et liens. Les positions des membres viennent de `hass.states[person]`.
 
-## 10. Feuille de route
-- **v0.1** (squelette actuel) : ci-dessus. *Non testé dans un vrai HA à ce stade* (voir README).
-- **v0.2** : état « en attente de confirmation » pour les opérations asynchrones ; détection d'arrivée réelle via `GET …/log` (nom du code → clé) → événement `nuki_accesxa_first_entry` ; Repairs ; diagnostics ; tests HA (`pytest-homeassistant-custom-component`) ; CI (hassfest, HACS action).
-- **v0.3** : webhooks Nuki (`DEVICE_LOGS`/`DEVICE_AUTHS`) optionnels si Advanced API disponible ; carte Lovelace ; modèle de message voyageur ; durée de séjour minimale ; check-in/out anticipé/tardif par réservation.
-- **v1.0** : export HACS par défaut, documentation complète, éventuelle OAuth2, gestion du Opener, multi-comptes Nuki.
+## 9. Sécurité
+
+Voir `SECURITY.md`. Aucun PIN ni jeton dans les journaux, attributs, événements, diagnostics ou tests ; aucun nom de
+personne chez Nuki ; adresse, coordonnées, libellés et personnes masqués dans les diagnostics ; le PIN n'est lu qu'à la
+demande par un administrateur ; l'entité `lock` est facultative (portée `smartlock.action`).
+
+## 10. Structure du dépôt
+
+`custom_components/nuki_accesxa/` : `__init__`, `config_flow`, `coordinator`, `lock_coordinator`, `api`, `services`,
+`websocket`, `frontend` (+ `frontend/*.js`), `diagnostics`, `repairs`, `entity`, `data`, `const`, plateformes ; modules
+purs testés : `codes`, `ical`, `rotation`, `profiles`, `activity`, `authz`, `location`, `nuki_map`, `lockcfg`.
+`tests/` : pytest (modules purs, client API contre un faux serveur, cohérence du paquet).
+
+## 11. Feuille de route
+- Tests avec `pytest-homeassistant-custom-component` (flux, coordinateurs, services) et `mypy --strict` en CI.
+- Création à chaud des entités (nouveau profil sans rechargement) ; retrait des appareils obsolètes.
+- Catégories du Marketplace ; éventuelle publication dans la liste par défaut de HACS.
+- Webhooks Nuki (API avancée), Opener.

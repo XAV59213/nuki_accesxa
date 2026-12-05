@@ -1,0 +1,55 @@
+"""Diagnostics : données masquées (jeton, URL iCal, identifiants, noms, codes)."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from homeassistant.components.diagnostics import async_redact_data
+from homeassistant.core import HomeAssistant
+
+from .const import CONF_CALENDAR_ENTITIES, CONF_ICAL_URLS, CONF_LOCKS, CONF_TOKEN
+from .data import NukiConfigEntry
+
+TO_REDACT = {
+    CONF_TOKEN, CONF_ICAL_URLS, CONF_CALENDAR_ENTITIES, CONF_LOCKS, "smartlock_id", "smartlock_ids",
+    "id", "name", "property_id", "property_name", "reservation_key", "code", "notify_service",
+    "log_id", "key", "latitude", "longitude", "email", "authId", "auth_id",
+    "address", "location", "label", "members", "member", "member_name", "calendar_entity", "profile_id", "person", "links",
+}
+
+
+async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: NukiConfigEntry) -> dict[str, Any]:
+    main, locks = entry.runtime_data.main, entry.runtime_data.locks
+    props: list[dict[str, Any]] = []
+    for state in (main.data or {}).values():
+        props.append({
+            "reservations": len(state.reservations),
+            "code_status": _count(state.code_status.values()),
+            "real_arrivals": len(state.real_arrivals),
+            "profiles": _count(v["status"] for v in state.profiles),
+            "keypad_counts": list(state.keypad_counts.values()),
+            "guard_blocked": state.pending_guard,
+            "last_error": state.last_error,
+            "auth_summaries": [
+                {k: v for k, v in s.items() if k != "items"} for s in state.auth_summaries.values()
+            ],
+        })
+    lock_info = [
+        {"snapshot": {k: v for k, v in st.snapshot.items() if k not in ("smartlock_id", "name")},
+         "recent_events": len(st.recent), "optimistic": st.optimistic, "error": st.error}
+        for st in (locks.data or {}).values()
+    ]
+    return async_redact_data({
+        "entry": {"data": dict(entry.data), "options": dict(entry.options)},
+        "properties": props,
+        "locks": lock_info,
+        "account": dict(locks.account),
+        "update_interval": {"main": str(main.update_interval), "locks": str(locks.update_interval)},
+    }, TO_REDACT)
+
+
+def _count(values: Any) -> dict[str, int]:
+    out: dict[str, int] = {}
+    for v in values:
+        out[v] = out.get(v, 0) + 1
+    return out

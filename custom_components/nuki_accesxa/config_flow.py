@@ -6,36 +6,45 @@ import re
 from typing import Any
 
 import voluptuous as vol
-from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
-from homeassistant.core import callback
+from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow, OptionsFlowWithReload
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import NukiApi, NukiApiAuthError, NukiApiError, is_keypad_paired
 from .const import (
     CONF_CALENDAR_ENTITIES, CONF_CHECKIN, CONF_CHECKOUT, CONF_CREATE_DAYS, CONF_ICAL_URLS,
+    CONF_ACTIVITY_INTERVAL, CONF_ARRIVAL_INTERVAL, CONF_ENABLE_LOCK, CONF_OCCUPIED_MODE, CONF_SHOW_AUTH_NAMES,
+    DEFAULT_ACTIVITY_INTERVAL, DEFAULT_ARRIVAL_INTERVAL, OCCUPIED_CALENDAR, OCCUPIED_REAL,
     CONF_LOCKS, CONF_MARGIN_AFTER, CONF_MARGIN_BEFORE, CONF_NOTIFY_SERVICE, CONF_PREFIX,
     CONF_PROP_ID, CONF_PROP_NAME, CONF_PROPERTIES, CONF_SCAN_INTERVAL, CONF_TOKEN,
     DEFAULT_CHECKIN, DEFAULT_CHECKOUT, DEFAULT_CREATE_DAYS, DEFAULT_MARGIN_AFTER,
     DEFAULT_MARGIN_BEFORE, DEFAULT_PREFIX, DEFAULT_SCAN_INTERVAL, DOMAIN, NUKI_NAME_MAX,
+    CONF_ADDRESS, CONF_LOCATION, CONF_PROFILES, CONF_RESIDENCE_TYPE, RESIDENCE_PRIMARY, RESIDENCE_RENTAL,
 )
+from .profiles import DAYS, PROFILE_KINDS, ProfileError, load_profiles, new_profile_id, parse_profile, profile_to_dict
 
 
 def _slug(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_") or "logement"
 
 
-def _property_schema(locks: dict[str, str], defaults: dict[str, Any] | None = None) -> vol.Schema:
+def _property_schema(
+    locks: dict[str, str], residence: str, home: tuple[float, float] | None, defaults: dict[str, Any] | None = None,
+) -> vol.Schema:
+    """Formulaire d'un logement : une résidence principale n'a ni calendrier ni horaires de séjour."""
     d = defaults or {}
-    return vol.Schema(
-        {
-            vol.Required(CONF_PROP_NAME, default=d.get(CONF_PROP_NAME, "")): str,
-            vol.Required(CONF_LOCKS, default=d.get(CONF_LOCKS, [])): selector.SelectSelector(
-                selector.SelectSelectorConfig(
-                    options=[selector.SelectOptionDict(value=k, label=v) for k, v in locks.items()],
-                    multiple=True,
-                )
-            ),
+    fields: dict[Any, Any] = {
+        vol.Required(CONF_PROP_NAME, default=d.get(CONF_PROP_NAME, "")): str,
+        vol.Required(CONF_LOCKS, default=d.get(CONF_LOCKS, [])): selector.SelectSelector(
+            selector.SelectSelectorConfig(
+                options=[selector.SelectOptionDict(value=k, label=v) for k, v in locks.items()],
+                multiple=True,
+            )
+        ),
+    }
+    if residence == RESIDENCE_RENTAL:
+        fields.update({
             vol.Optional(CONF_CALENDAR_ENTITIES, default=d.get(CONF_CALENDAR_ENTITIES, [])): selector.EntitySelector(
                 selector.EntitySelectorConfig(domain="calendar", multiple=True)
             ),
@@ -53,11 +62,102 @@ def _property_schema(locks: dict[str, str], defaults: dict[str, Any] | None = No
             vol.Required(CONF_CREATE_DAYS, default=d.get(CONF_CREATE_DAYS, DEFAULT_CREATE_DAYS)): vol.All(
                 vol.Coerce(int), vol.Range(min=0, max=30)
             ),
-        }
+        })
+    else:
+        fields[vol.Required(CONF_CREATE_DAYS, default=d.get(CONF_CREATE_DAYS, DEFAULT_CREATE_DAYS))] = vol.All(
+            vol.Coerce(int), vol.Range(min=0, max=30))
+    # Emplacement : adresse (pour les messages d'accueil) + coordonnées ; zone.home par défaut pour la résidence principale
+    stored = d.get(CONF_LOCATION)
+    if stored:
+        suggested: dict[str, Any] | None = {"latitude": stored["latitude"], "longitude": stored["longitude"], "radius": 100}
+    elif residence == RESIDENCE_PRIMARY and home:
+        suggested = {"latitude": home[0], "longitude": home[1], "radius": 100}
+    else:
+        suggested = None
+    fields[vol.Optional(CONF_ADDRESS, description={"suggested_value": d.get(CONF_ADDRESS)})] = str
+    fields[vol.Optional(CONF_LOCATION, description={"suggested_value": suggested})] = selector.LocationSelector(
+        selector.LocationSelectorConfig(radius=False)
     )
+    return vol.Schema(fields)
 
 
-async def _fetch_locks(hass, token: str) -> dict[str, str]:
+def _validate_property(user_input: dict[str, Any], residence: str) -> dict[str, str]:
+    errors: dict[str, str] = {}
+    if not user_input.get(CONF_LOCKS):
+        errors[CONF_LOCKS] = "no_lock"
+    if residence == RESIDENCE_RENTAL and not user_input.get(CONF_ICAL_URLS) and not user_input.get(CONF_CALENDAR_ENTITIES):
+        errors["base"] = "no_source"
+    return errors
+
+
+def _normalize_property(user_input: dict[str, Any], residence: str, previous: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Ajoute le type de résidence, nettoie l'emplacement (lat/lon seulement) et conserve les profils."""
+    prop = {**user_input, CONF_RESIDENCE_TYPE: residence}
+    loc = prop.get(CONF_LOCATION)
+    if loc and "latitude" in loc and "longitude" in loc:
+        prop[CONF_LOCATION] = {"latitude": float(loc["latitude"]), "longitude": float(loc["longitude"])}
+    else:
+        prop.pop(CONF_LOCATION, None)
+    if not prop.get(CONF_ADDRESS):
+        prop.pop(CONF_ADDRESS, None)
+    prop[CONF_PROFILES] = list((previous or {}).get(CONF_PROFILES, []))
+    return prop
+
+
+def _home(hass: HomeAssistant) -> tuple[float, float]:
+    """Coordonnées de la zone Home de Home Assistant."""
+    return (hass.config.latitude, hass.config.longitude)
+
+
+def _residence_schema(default: str = RESIDENCE_RENTAL) -> vol.Schema:
+    return vol.Schema({vol.Required(CONF_RESIDENCE_TYPE, default=default): selector.SelectSelector(
+        selector.SelectSelectorConfig(
+            options=[RESIDENCE_PRIMARY, RESIDENCE_RENTAL], translation_key="residence_type",
+            mode=selector.SelectSelectorMode.LIST))})
+
+
+def _profile_schema(
+    d: dict[str, Any], properties: list[dict[str, Any]] | None = None, *, with_enabled: bool = False,
+) -> vol.Schema:
+    """Formulaire d'un profil d'accès ; ``properties`` : choix du logement (création)."""
+    fields: dict[Any, Any] = {}
+    if properties is not None:
+        fields[vol.Required("property", default=d.get("property", properties[0][CONF_PROP_ID]))] = selector.SelectSelector(
+            selector.SelectSelectorConfig(options=[
+                selector.SelectOptionDict(value=p[CONF_PROP_ID], label=p[CONF_PROP_NAME]) for p in properties]))
+    fields.update({
+        vol.Required("kind", default=d.get("kind", "cleaning")): selector.SelectSelector(
+            selector.SelectSelectorConfig(
+                options=list(PROFILE_KINDS), translation_key="profile_kind", mode=selector.SelectSelectorMode.DROPDOWN)),
+        vol.Required("label", default=d.get("label", "")): str,
+        vol.Required("weekdays", default=d.get("weekdays", list(DAYS[:5]))): selector.SelectSelector(
+            selector.SelectSelectorConfig(
+                options=list(DAYS), multiple=True, translation_key="weekday", mode=selector.SelectSelectorMode.LIST)),
+        vol.Required("time_from", default=_t(d.get("time_from", "08:00"))): selector.TimeSelector(),
+        vol.Required("time_until", default=_t(d.get("time_until", "18:00"))): selector.TimeSelector(),
+        vol.Optional("date_from", description={"suggested_value": d.get("date_from")}): selector.DateSelector(),
+        vol.Optional("date_to", description={"suggested_value": d.get("date_to")}): selector.DateSelector(),
+        vol.Optional("calendar_entity", description={"suggested_value": d.get("calendar_entity")}): selector.EntitySelector(
+            selector.EntitySelectorConfig(domain="calendar")),
+        vol.Optional("members", description={"suggested_value": d.get("members") or []}): selector.EntitySelector(
+            selector.EntitySelectorConfig(domain="person", multiple=True)),
+        vol.Required("notify", default=d.get("notify", True)): bool,
+        vol.Required("notify_member", default=d.get("notify_member", False)): bool,
+    })
+    if with_enabled:
+        fields[vol.Required("enabled", default=d.get("enabled", True))] = bool
+    return vol.Schema(fields)
+
+
+def _t(value: str) -> str:
+    return value if value.count(":") == 2 else f"{value}:00"
+
+
+def _profile_error(err: ProfileError) -> str:
+    return "members_family_only" if "Famille" in str(err) else "invalid_profile"
+
+
+async def _fetch_locks(hass: HomeAssistant, token: str) -> dict[str, str]:
     api = NukiApi(async_get_clientsession(hass), token)
     labels: dict[str, str] = {}
     for s in await api.async_get_smartlocks():
@@ -73,22 +173,14 @@ async def _fetch_locks(hass, token: str) -> dict[str, str]:
     return labels
 
 
-def _validate_property(user_input: dict[str, Any]) -> dict[str, str]:
-    errors: dict[str, str] = {}
-    if not user_input.get(CONF_LOCKS):
-        errors[CONF_LOCKS] = "no_lock"
-    if not user_input.get(CONF_ICAL_URLS) and not user_input.get(CONF_CALENDAR_ENTITIES):
-        errors["base"] = "no_source"
-    return errors
-
-
-class NukiLocationConfigFlow(ConfigFlow, domain=DOMAIN):
+class NukiAccesConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
     def __init__(self) -> None:
         self._token = ""
         self._locks: dict[str, str] = {}
         self._properties: list[dict[str, Any]] = []
+        self._residence = RESIDENCE_RENTAL
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         await self.async_set_unique_id(DOMAIN)
@@ -106,7 +198,7 @@ class NukiLocationConfigFlow(ConfigFlow, domain=DOMAIN):
                     errors["base"] = "no_locks"
                 else:
                     self._token = user_input[CONF_TOKEN]
-                    return await self.async_step_property()
+                    return await self.async_step_residence()
         return self.async_show_form(
             step_id="user",
             data_schema=vol.Schema({vol.Required(CONF_TOKEN): selector.TextSelector(
@@ -114,18 +206,52 @@ class NukiLocationConfigFlow(ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
+    async def async_step_residence(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Type de logement, choisi par logement : résidence principale ou en location."""
+        if user_input is not None:
+            self._residence = user_input[CONF_RESIDENCE_TYPE]
+            return await self.async_step_property()
+        return self.async_show_form(step_id="residence", data_schema=_residence_schema())
+
     async def async_step_property(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
-            errors = _validate_property(user_input)
+            errors = _validate_property(user_input, self._residence)
+            prop_id = _slug(user_input[CONF_PROP_NAME])
+            if not errors and any(p[CONF_PROP_ID] == prop_id for p in self._properties):
+                errors[CONF_PROP_NAME] = "already_exists"
             if not errors:
-                user_input[CONF_PROP_ID] = _slug(user_input[CONF_PROP_NAME])
-                self._properties.append(user_input)
+                prop = _normalize_property(user_input, self._residence)
+                prop[CONF_PROP_ID] = prop_id
+                self._properties.append(prop)
                 return await self.async_step_more()
-        return self.async_show_form(step_id="property", data_schema=_property_schema(self._locks, user_input), errors=errors)
+        return self.async_show_form(
+            step_id="property",
+            data_schema=_property_schema(self._locks, self._residence, _home(self.hass), user_input),
+            errors=errors,
+            description_placeholders={"residence": self._residence},
+        )
 
     async def async_step_more(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        return self.async_show_menu(step_id="more", menu_options=["property", "finish"])
+        return self.async_show_menu(step_id="more", menu_options=["residence", "profile", "finish"])
+
+    async def async_step_profile(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Profil d'accès optionnel (ménage, médecin, famille…) rattaché à un logement déjà saisi."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            data = dict(user_input)
+            prop_id = data.pop("property")
+            try:
+                profile = profile_to_dict(parse_profile(data, profile_id=new_profile_id()))
+            except ProfileError as err:
+                errors["base"] = _profile_error(err)
+            else:
+                for p in self._properties:
+                    if p[CONF_PROP_ID] == prop_id:
+                        p[CONF_PROFILES] = [*p.get(CONF_PROFILES, []), profile]
+                return await self.async_step_more()
+        return self.async_show_form(
+            step_id="profile", data_schema=_profile_schema(user_input or {}, self._properties), errors=errors)
 
     async def async_step_finish(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         return self.async_create_entry(
@@ -135,10 +261,8 @@ class NukiLocationConfigFlow(ConfigFlow, domain=DOMAIN):
                      CONF_SCAN_INTERVAL: DEFAULT_SCAN_INTERVAL},
         )
 
-    async def async_step_reauth(self, entry_data: dict[str, Any]) -> ConfigFlowResult:
-        return await self.async_step_reauth_confirm()
-
-    async def async_step_reauth_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+    async def _token_step(self, step_id: str, entry: ConfigEntry, user_input: dict[str, Any] | None) -> ConfigFlowResult:
+        """Étape commune reauth / reconfigure : valide le jeton puis recharge l'entrée."""
         errors: dict[str, str] = {}
         if user_input is not None:
             try:
@@ -148,28 +272,38 @@ class NukiLocationConfigFlow(ConfigFlow, domain=DOMAIN):
             except NukiApiError:
                 errors["base"] = "cannot_connect"
             else:
-                return self.async_update_reload_and_abort(
-                    self._get_reauth_entry(), data_updates={CONF_TOKEN: user_input[CONF_TOKEN]}
-                )
+                return self.async_update_reload_and_abort(entry, data_updates={CONF_TOKEN: user_input[CONF_TOKEN]})
         return self.async_show_form(
-            step_id="reauth_confirm",
+            step_id=step_id,
             data_schema=vol.Schema({vol.Required(CONF_TOKEN): selector.TextSelector(
                 selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD))}),
             errors=errors,
         )
 
+    async def async_step_reauth(self, entry_data: dict[str, Any]) -> ConfigFlowResult:
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return await self._token_step("reauth_confirm", self._get_reauth_entry(), user_input)
+
+    async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Remplacer le jeton sans supprimer l'intégration."""
+        return await self._token_step("reconfigure", self._get_reconfigure_entry(), user_input)
+
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
-        return NukiLocationOptionsFlow()
+        return NukiAccesOptionsFlow()
 
 
-class NukiLocationOptionsFlow(OptionsFlow):
-    """Ajouter / modifier / supprimer un logement ; réglages généraux."""
+class NukiAccesOptionsFlow(OptionsFlowWithReload):
+    """Logements, profils d'accès (ajout, modification, suspension, suppression) et réglages généraux."""
 
     def __init__(self) -> None:
         self._locks: dict[str, str] = {}
         self._edit_id: str | None = None
+        self._edit_profile: tuple[str, str] | None = None
+        self._residence = RESIDENCE_RENTAL
 
     def _props(self) -> list[dict[str, Any]]:
         return list(self.config_entry.options.get(CONF_PROPERTIES, []))
@@ -179,56 +313,162 @@ class NukiLocationOptionsFlow(OptionsFlow):
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> Any:
         return self.async_show_menu(
-            step_id="init", menu_options=["add_property", "edit_property", "remove_property", "settings"]
+            step_id="init",
+            menu_options=[
+                "add_property", "edit_property", "remove_property",
+                "add_profile", "edit_profile", "remove_profile", "settings",
+            ],
         )
 
     async def _ensure_locks(self) -> None:
         if not self._locks:
             self._locks = await _fetch_locks(self.hass, self.config_entry.data[CONF_TOKEN])
 
+    def _property_options(self) -> list[selector.SelectOptionDict]:
+        return [selector.SelectOptionDict(value=p[CONF_PROP_ID], label=p[CONF_PROP_NAME]) for p in self._props()]
+
+    # ------------------------------------------------------------------ logements
     async def async_step_add_property(self, user_input: dict[str, Any] | None = None) -> Any:
+        """Choix du type de logement avant le formulaire."""
+        if user_input is not None:
+            self._residence = user_input[CONF_RESIDENCE_TYPE]
+            return await self.async_step_add_property_form()
+        return self.async_show_form(step_id="add_property", data_schema=_residence_schema())
+
+    async def async_step_add_property_form(self, user_input: dict[str, Any] | None = None) -> Any:
         await self._ensure_locks()
         errors: dict[str, str] = {}
         if user_input is not None:
-            errors = _validate_property(user_input)
+            errors = _validate_property(user_input, self._residence)
             if not errors:
-                user_input[CONF_PROP_ID] = _slug(user_input[CONF_PROP_NAME])
-                if any(p[CONF_PROP_ID] == user_input[CONF_PROP_ID] for p in self._props()):
+                prop_id = _slug(user_input[CONF_PROP_NAME])
+                if any(p[CONF_PROP_ID] == prop_id for p in self._props()):
                     errors[CONF_PROP_NAME] = "already_exists"
                 else:
-                    return self._save(**{CONF_PROPERTIES: [*self._props(), user_input]})
-        return self.async_show_form(step_id="add_property", data_schema=_property_schema(self._locks, user_input), errors=errors)
+                    prop = _normalize_property(user_input, self._residence)
+                    prop[CONF_PROP_ID] = prop_id
+                    return self._save(**{CONF_PROPERTIES: [*self._props(), prop]})
+        return self.async_show_form(
+            step_id="add_property_form",
+            data_schema=_property_schema(self._locks, self._residence, _home(self.hass), user_input),
+            errors=errors,
+        )
 
     async def async_step_edit_property(self, user_input: dict[str, Any] | None = None) -> Any:
         if user_input is not None:
             self._edit_id = user_input["property"]
             return await self.async_step_edit_property_form()
-        options = [selector.SelectOptionDict(value=p[CONF_PROP_ID], label=p[CONF_PROP_NAME]) for p in self._props()]
         return self.async_show_form(
             step_id="edit_property",
-            data_schema=vol.Schema({vol.Required("property"): selector.SelectSelector(selector.SelectSelectorConfig(options=options))}),
+            data_schema=vol.Schema({vol.Required("property"): selector.SelectSelector(
+                selector.SelectSelectorConfig(options=self._property_options()))}),
         )
 
     async def async_step_edit_property_form(self, user_input: dict[str, Any] | None = None) -> Any:
         await self._ensure_locks()
         current = next(p for p in self._props() if p[CONF_PROP_ID] == self._edit_id)
+        residence = current.get(CONF_RESIDENCE_TYPE, RESIDENCE_RENTAL)
         errors: dict[str, str] = {}
         if user_input is not None:
-            errors = _validate_property(user_input)
+            errors = _validate_property(user_input, residence)
             if not errors:
-                user_input[CONF_PROP_ID] = current[CONF_PROP_ID]  # l'id reste stable
-                props = [user_input if p[CONF_PROP_ID] == self._edit_id else p for p in self._props()]
+                prop = _normalize_property(user_input, residence, current)
+                prop[CONF_PROP_ID] = current[CONF_PROP_ID]  # l'id reste stable
+                props = [prop if p[CONF_PROP_ID] == self._edit_id else p for p in self._props()]
                 return self._save(**{CONF_PROPERTIES: props})
-        return self.async_show_form(step_id="edit_property_form", data_schema=_property_schema(self._locks, user_input or current), errors=errors)
+        return self.async_show_form(
+            step_id="edit_property_form",
+            data_schema=_property_schema(self._locks, residence, _home(self.hass), user_input or current),
+            errors=errors,
+        )
 
     async def async_step_remove_property(self, user_input: dict[str, Any] | None = None) -> Any:
         if user_input is not None:
             props = [p for p in self._props() if p[CONF_PROP_ID] not in user_input["properties"]]
             return self._save(**{CONF_PROPERTIES: props})
-        options = [selector.SelectOptionDict(value=p[CONF_PROP_ID], label=p[CONF_PROP_NAME]) for p in self._props()]
         return self.async_show_form(
             step_id="remove_property",
             data_schema=vol.Schema({vol.Required("properties"): selector.SelectSelector(
+                selector.SelectSelectorConfig(options=self._property_options(), multiple=True))}),
+        )
+
+    # ------------------------------------------------------------------ profils
+    def _profile_options(self) -> list[selector.SelectOptionDict]:
+        return [
+            selector.SelectOptionDict(value=f"{p[CONF_PROP_ID]}|{prof.id}", label=f"{prof.label} — {p[CONF_PROP_NAME]}")
+            for p in self._props() for prof in load_profiles(p.get(CONF_PROFILES))
+        ]
+
+    def _with_profiles(self, prop_id: str, profiles: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return [{**p, CONF_PROFILES: profiles} if p[CONF_PROP_ID] == prop_id else p for p in self._props()]
+
+    async def async_step_add_profile(self, user_input: dict[str, Any] | None = None) -> Any:
+        props = self._props()
+        if not props:
+            return self.async_abort(reason="no_property")
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            data = dict(user_input)
+            prop_id = data.pop("property")
+            try:
+                profile = profile_to_dict(parse_profile(data, profile_id=new_profile_id()))
+            except ProfileError as err:
+                errors["base"] = _profile_error(err)
+            else:
+                current = next(p for p in props if p[CONF_PROP_ID] == prop_id)
+                return self._save(**{CONF_PROPERTIES: self._with_profiles(prop_id, [*current.get(CONF_PROFILES, []), profile])})
+        return self.async_show_form(step_id="add_profile", data_schema=_profile_schema(user_input or {}, props), errors=errors)
+
+    async def async_step_edit_profile(self, user_input: dict[str, Any] | None = None) -> Any:
+        options = self._profile_options()
+        if not options:
+            return self.async_abort(reason="no_profile")
+        if user_input is not None:
+            prop_id, _, profile_id = user_input["profile"].partition("|")
+            self._edit_profile = (prop_id, profile_id)
+            return await self.async_step_edit_profile_form()
+        return self.async_show_form(
+            step_id="edit_profile",
+            data_schema=vol.Schema({vol.Required("profile"): selector.SelectSelector(
+                selector.SelectSelectorConfig(options=options))}),
+        )
+
+    async def async_step_edit_profile_form(self, user_input: dict[str, Any] | None = None) -> Any:
+        """Modification d'un profil ; la case « Actif » le suspend (code conservé) ou le réactive."""
+        assert self._edit_profile is not None
+        prop_id, profile_id = self._edit_profile
+        current_prop = next(p for p in self._props() if p[CONF_PROP_ID] == prop_id)
+        stored = [dict(x) for x in current_prop.get(CONF_PROFILES, [])]
+        current = next(x for x in stored if x.get("id") == profile_id)
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                updated = profile_to_dict(parse_profile(user_input, profile_id=profile_id))
+            except ProfileError as err:
+                errors["base"] = _profile_error(err)
+            else:
+                profiles = [updated if x.get("id") == profile_id else x for x in stored]
+                return self._save(**{CONF_PROPERTIES: self._with_profiles(prop_id, profiles)})
+        return self.async_show_form(
+            step_id="edit_profile_form",
+            data_schema=_profile_schema(user_input or current, with_enabled=True),
+            errors=errors,
+        )
+
+    async def async_step_remove_profile(self, user_input: dict[str, Any] | None = None) -> Any:
+        options = self._profile_options()
+        if not options:
+            return self.async_abort(reason="no_profile")
+        if user_input is not None:
+            props = self._props()
+            for ref in user_input["profiles"]:
+                prop_id, _, profile_id = ref.partition("|")
+                current = next(p for p in props if p[CONF_PROP_ID] == prop_id)
+                props = self._with_profiles(prop_id, [x for x in current.get(CONF_PROFILES, []) if x.get("id") != profile_id])
+            return self._save(**{CONF_PROPERTIES: props})
+        return self.async_show_form(
+            step_id="remove_profile",
+            data_schema=vol.Schema({vol.Required("profiles"): selector.SelectSelector(
                 selector.SelectSelectorConfig(options=options, multiple=True))}),
         )
 
@@ -248,5 +488,15 @@ class NukiLocationOptionsFlow(OptionsFlow):
                 vol.Optional(CONF_NOTIFY_SERVICE, description={"suggested_value": o.get(CONF_NOTIFY_SERVICE)}): str,
                 vol.Required(CONF_SCAN_INTERVAL, default=o.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)): vol.All(
                     vol.Coerce(int), vol.Range(min=5, max=120)),
+                vol.Required(CONF_ACTIVITY_INTERVAL, default=o.get(CONF_ACTIVITY_INTERVAL, DEFAULT_ACTIVITY_INTERVAL)): vol.All(
+                    vol.Coerce(int), vol.Range(min=1, max=60)),
+                vol.Required(CONF_ARRIVAL_INTERVAL, default=o.get(CONF_ARRIVAL_INTERVAL, DEFAULT_ARRIVAL_INTERVAL)): vol.All(
+                    vol.Coerce(int), vol.Range(min=1, max=30)),
+                vol.Required(CONF_OCCUPIED_MODE, default=o.get(CONF_OCCUPIED_MODE, OCCUPIED_REAL)): selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=[OCCUPIED_REAL, OCCUPIED_CALENDAR], translation_key="occupied_mode",
+                        mode=selector.SelectSelectorMode.DROPDOWN)),
+                vol.Required(CONF_ENABLE_LOCK, default=o.get(CONF_ENABLE_LOCK, False)): bool,
+                vol.Required(CONF_SHOW_AUTH_NAMES, default=o.get(CONF_SHOW_AUTH_NAMES, True)): bool,
             }
         )

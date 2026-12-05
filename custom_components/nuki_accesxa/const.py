@@ -15,8 +15,19 @@ CONF_PROPERTIES: Final = "properties"
 CONF_PREFIX: Final = "prefix"
 CONF_NOTIFY_SERVICE: Final = "notify_service"
 CONF_SCAN_INTERVAL: Final = "scan_interval_minutes"
+CONF_ACTIVITY_INTERVAL: Final = "activity_interval_minutes"
+CONF_ARRIVAL_INTERVAL: Final = "arrival_interval_minutes"
+CONF_ENABLE_LOCK: Final = "enable_lock_entity"
+CONF_OCCUPIED_MODE: Final = "occupied_mode"
+CONF_SHOW_AUTH_NAMES: Final = "show_auth_names"
 
 # Logement
+CONF_RESIDENCE_TYPE: Final = "residence_type"
+RESIDENCE_PRIMARY: Final = "primary"
+RESIDENCE_RENTAL: Final = "rental"
+CONF_PROFILES: Final = "profiles"
+CONF_ADDRESS: Final = "address"
+CONF_LOCATION: Final = "location"
 CONF_PROP_ID: Final = "id"
 CONF_PROP_NAME: Final = "name"
 CONF_LOCKS: Final = "smartlock_ids"
@@ -38,6 +49,10 @@ DEFAULT_MARGIN_BEFORE: Final = 30
 DEFAULT_MARGIN_AFTER: Final = 30
 DEFAULT_CREATE_DAYS: Final = 2
 DEFAULT_SCAN_INTERVAL: Final = 15
+DEFAULT_ACTIVITY_INTERVAL: Final = 5
+DEFAULT_ARRIVAL_INTERVAL: Final = 1
+OCCUPIED_REAL: Final = "real"
+OCCUPIED_CALENDAR: Final = "calendar"
 DEFAULT_IGNORE_PATTERNS: Final = ("not available", "blocked", "indisponible", "bloqué")
 
 # Nuki
@@ -51,12 +66,36 @@ CODE_LENGTH: Final = 6
 # Événements HA
 EVENT_ARRIVAL: Final = "nuki_accesxa_arrival"
 EVENT_DEPARTURE: Final = "nuki_accesxa_departure"
+EVENT_GUEST_ARRIVED: Final = "nuki_accesxa_guest_arrived"
+EVENT_ACTIVITY: Final = "nuki_accesxa_activity"
+EVENT_PROFILE_ACCESS: Final = "nuki_accesxa_profile_access"
+EVENT_CODE_CREATED: Final = "nuki_accesxa_code_created"
 
 # Services
 SERVICE_REFRESH: Final = "refresh"
 SERVICE_CLEANUP: Final = "cleanup_orphans"
 SERVICE_REGENERATE: Final = "regenerate_code"
 SERVICE_GET_CODE: Final = "get_code"
+SERVICE_LOCK_ACTION: Final = "lock_action"
+SERVICE_GET_LOG: Final = "get_activity_log"
+SERVICE_LIST_AUTHS: Final = "list_authorizations"
+SERVICE_CREATE_CODE: Final = "create_keypad_code"
+SERVICE_UPDATE_AUTH: Final = "update_authorization"
+SERVICE_DELETE_AUTH: Final = "delete_authorization"
+SERVICE_SET_CONFIG: Final = "set_lock_config"
+SERVICE_SYNC: Final = "sync_lock"
+SERVICE_ACCESS_INFO: Final = "get_access_info"
+SERVICE_CREATE_PROFILE: Final = "create_profile"
+SERVICE_UPDATE_PROFILE: Final = "update_profile"
+SERVICE_DELETE_PROFILE: Final = "delete_profile"
+SERVICE_SET_PROFILE_ENABLED: Final = "set_profile_enabled"
+SERVICE_LIST_PROFILES: Final = "list_profiles"
+SERVICE_PROFILE_HISTORY: Final = "get_profile_history"
+
+CARD_URL_BASE: Final = "/nuki_accesxa_static"
+CARD_FILES: Final = ("nuki-accesxa-map-lib.js", "nuki-accesxa-card.js", "nuki-accesxa-calendar-card.js", "nuki-accesxa-map-card.js")
+INTEGRATION_VERSION: Final = "0.3.0"
+PROFILE_HISTORY_MAX: Final = 200
 
 STORAGE_VERSION: Final = 1
 

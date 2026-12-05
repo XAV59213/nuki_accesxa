@@ -1,0 +1,276 @@
+/* Nuki Accès XA — carte calendrier du mois (séjours en bandes, couleurs par logement).
+ * Source : API calendrier de Home Assistant (GET calendars/<entité>), enrichie par l'intégration
+ * (état du code, arrivée réelle). Semaine commençant le lundi. Aucun nom de voyageur n'est affiché. */
+const NCC_VERSION = "0.3.0";
+const NCC_I18N = {
+  fr: {
+    title: "Séjours", today: "Aujourd'hui", prev: "Mois précédent", next: "Mois suivant", occupancy: "Occupation", nights: "nuits",
+    planned_arrival: "Arrivée prévue", real_arrival: "Arrivée réelle", departure: "Départ", code_status: "État du code", code: "Code",
+    show_code: "Afficher le code", hide_code: "Masquer", not_yet: "pas encore", stay: "Séjour", close: "Fermer",
+    unmanaged: "Séjour non géré par l'intégration (aucun code associé)", loading: "Chargement…", no_entities: "Aucun calendrier configuré", profiles: "Intervenants", kind: { cleaning: "Ménage", doctor: "Médecin", nurse: "Infirmière", guardian: "Gardien", friends: "Amis", family: "Famille", custom: "Personnalisé" },
+    st: { planned: "Planifié", active: "Actif", deleted: "Supprimé", pending: "En attente", none: "Aucun" },
+    ed: { title: "Titre", entities: "Calendriers", show_occupancy: "Résumé d'occupation", show_legend: "Légende", show_profiles: "Créneaux des intervenants", language: "Langue", auto: "Automatique", name: "Nom", color: "Couleur", property_id: "Id logement (optionnel)" },
+  },
+  en: {
+    title: "Stays", today: "Today", prev: "Previous month", next: "Next month", occupancy: "Occupancy", nights: "nights",
+    planned_arrival: "Planned arrival", real_arrival: "Actual arrival", departure: "Departure", code_status: "Code status", code: "Code",
+    show_code: "Show code", hide_code: "Hide", not_yet: "not yet", stay: "Stay", close: "Close",
+    unmanaged: "Stay not managed by the integration (no code attached)", loading: "Loading…", no_entities: "No calendar configured", profiles: "Visitors & services", kind: { cleaning: "Cleaning", doctor: "Doctor", nurse: "Nurse", guardian: "Caretaker", friends: "Friends", family: "Family", custom: "Custom" },
+    st: { planned: "Planned", active: "Active", deleted: "Deleted", pending: "Pending", none: "None" },
+    ed: { title: "Title", entities: "Calendars", show_occupancy: "Occupancy summary", show_legend: "Legend", show_profiles: "Access profile slots", language: "Language", auto: "Automatic", name: "Name", color: "Color", property_id: "Property id (optional)" },
+  },
+};
+const NCC_COLORS = ["#2196f3", "#ff7043", "#43a047", "#8e24aa", "#fbc02d", "#00acc1", "#e91e63", "#6d4c41"];
+const nccEsc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const nccLang = (hass, cfg) => String((cfg && cfg.language) || (hass && (hass.locale?.language || hass.language)) || "en").toLowerCase().startsWith("fr") ? "fr" : "en";
+/* Dates « jour » : toujours à midi local pour éviter les décalages d'heure d'été. */
+const nccDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12);
+const nccAdd = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const nccKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const nccDiff = (a, b) => Math.round((nccDay(b) - nccDay(a)) / 86400000);
+function nccParse(v) { // chaîne ISO ou objet {date}/{dateTime} de l'API REST
+  if (v && typeof v === "object") return nccParse(v.dateTime || v.date);
+  if (typeof v !== "string") return { d: null, allDay: false };
+  if (/^\d{4}-\d{2}-\d{2}$/.test(v)) { const [y, m, d] = v.split("-").map(Number); return { d: new Date(y, m - 1, d, 12), allDay: true }; }
+  const d = new Date(v); return { d: isNaN(d) ? null : d, allDay: false };
+}
+/* Événement -> séjour { first, last (jours affichés, inclus), nightsFrom, nightsTo (nuits, fin exclue) }. */
+function nccStay(ev) {
+  const s = nccParse(ev.start), e = nccParse(ev.end);
+  if (!s.d) return null;
+  const first = nccDay(s.d);
+  const depart = e.d ? (e.allDay ? nccDay(e.d) : nccDay(e.d)) : nccAdd(first, 1); // jour du départ
+  const last = e.allDay ? nccAdd(depart, -1) : depart; // all-day : fin exclusive
+  return { first, last: last < first ? first : last, depart: depart <= first ? nccAdd(first, 1) : depart, start: s.d, end: e.d, allDay: s.allDay };
+}
+const nccIso = (d) => d.toISOString();
+
+class NukiAccesXaCalendarCard extends HTMLElement {
+  constructor() {
+    super(); this.attachShadow({ mode: "open" });
+    const n = new Date(); this._month = new Date(n.getFullYear(), n.getMonth(), 1, 12);
+    this._stays = []; this._slots = []; this._sel = null; this._code = null; this._loadedKey = null; this._error = null;
+  }
+  setConfig(config) {
+    const ents = (config.entities || (config.entity ? [config.entity] : [])).map((e, i) => typeof e === "string" ? { entity: e } : { ...e });
+    this._config = { show_occupancy: true, show_legend: true, show_profiles: true, ...config, entities: ents.map((e, i) => ({ color: NCC_COLORS[i % NCC_COLORS.length], ...e })) };
+    this._loadedKey = null; this._render(); if (this._hass) this._load();
+  }
+  set hass(hass) { const first = !this._hass; this._hass = hass; if (first) this._load(); }
+  getCardSize() { return 8; }
+  getGridOptions() { return { columns: 12, min_columns: 6, rows: "auto" }; }
+  static getConfigElement() { return document.createElement("nuki-accesxa-calendar-card-editor"); }
+  static getStubConfig(hass) {
+    const cal = Object.keys(hass?.states || {}).filter((e) => e.startsWith("calendar."));
+    return { entities: cal.slice(0, 1) };
+  }
+  _range() {
+    const first = new Date(this._month.getFullYear(), this._month.getMonth(), 1, 12);
+    const offset = (first.getDay() + 6) % 7; // lundi = 0
+    const start = nccAdd(first, -offset);
+    const dim = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+    const weeks = Math.ceil((offset + dim) / 7);
+    return { first, start, weeks, dim, end: nccAdd(start, weeks * 7) };
+  }
+  async _load() {
+    if (!this._hass || !this._config) return;
+    const r = this._range(); const key = `${nccKey(r.start)}|${this._config.entities.map((e) => e.entity).join(",")}`;
+    if (key === this._loadedKey) return; this._loadedKey = key;
+    this._error = null;
+    const startIso = nccIso(r.start), endIso = nccIso(r.end);
+    const out = [];
+    let enrich = [];
+    try { enrich = (await this._hass.callWS({ type: "nuki_accesxa/stays", start: startIso, end: endIso })).stays; } catch (e) { enrich = []; }
+    this._slots = [];
+    if (this._config.show_profiles !== false) {
+      try {
+        const ids = this._config.entities.map((e) => e.property_id).filter(Boolean);
+        const sl = (await this._hass.callWS({ type: "nuki_accesxa/profile_slots", start: startIso, end: endIso })).slots;
+        this._slots = ids.length ? sl.filter((x) => ids.includes(x.property_id)) : sl;
+      } catch (e) { this._slots = []; }
+    }
+    await Promise.all(this._config.entities.map(async (cfg, idx) => {
+      try {
+        const evs = await this._hass.callApi("GET", `calendars/${cfg.entity}?start=${encodeURIComponent(startIso)}&end=${encodeURIComponent(endIso)}`);
+        for (const ev of evs) {
+          const st = nccStay(ev); if (!st) continue;
+          const info = enrich.find((x) => (!cfg.property_id || x.property_id === cfg.property_id) &&
+            (ev.uid === x.key || (nccKey(new Date(x.start)) === nccKey(st.start) && nccKey(new Date(x.end)) === nccKey(st.end)) ||
+             (nccKey(new Date(x.start)) === nccKey(st.first) && nccKey(new Date(x.end)) === nccKey(st.depart))));
+          out.push({ ...st, idx, entity: cfg.entity, color: cfg.color, info, id: `${cfg.entity}|${nccKey(st.first)}|${nccKey(st.depart)}` });
+        }
+      } catch (e) { this._error = e?.message || String(e); }
+    }));
+    out.sort((a, b) => a.first - b.first || a.idx - b.idx);
+    this._stays = out; this._render();
+  }
+  _nav(delta) { this._month = new Date(this._month.getFullYear(), this._month.getMonth() + delta, 1, 12); this._sel = null; this._code = null; this._load(); this._render(); }
+  _today() { const n = new Date(); this._month = new Date(n.getFullYear(), n.getMonth(), 1, 12); this._sel = null; this._load(); this._render(); }
+  async _toggleCode(st) {
+    if (this._code) { this._code = null; clearTimeout(this._ct); return this._render(); }
+    const cfg = this._config.entities[st.idx];
+    try {
+      const r = await this._hass.callWS({ type: "nuki_accesxa/get_code", property_id: st.info.property_id, reservation_key: st.info.key });
+      this._code = { id: st.id, value: r.code }; clearTimeout(this._ct);
+      this._ct = setTimeout(() => { this._code = null; this._render(); }, 15000);
+    } catch (e) { this._error = e?.message || String(e); }
+    this._render();
+  }
+  _fmt(d, time = true) {
+    if (!d) return "—"; const x = d instanceof Date ? d : new Date(d); if (isNaN(x)) return "—";
+    const lang = nccLang(this._hass, this._config);
+    return x.toLocaleString(lang, time ? { weekday: "short", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" } : { weekday: "short", day: "2-digit", month: "short" });
+  }
+  /* Nuits occupées du mois par calendrier, sans double comptage. */
+  _occupancy(r) {
+    const days = new Map();
+    for (const cfg of this._config.entities) days.set(cfg.entity, new Set());
+    for (const s of this._stays) {
+      for (let d = s.first; d < s.depart; d = nccAdd(d, 1)) {
+        if (d.getMonth() === r.first.getMonth() && d.getFullYear() === r.first.getFullYear()) days.get(s.entity)?.add(nccKey(d));
+      }
+    }
+    return this._config.entities.map((cfg, i) => ({ cfg, n: days.get(cfg.entity).size, pct: Math.round((100 * days.get(cfg.entity).size) / r.dim) }));
+  }
+  _render() {
+    if (!this._config) return;
+    const t = NCC_I18N[nccLang(this._hass, this._config)], lang = nccLang(this._hass, this._config);
+    const style = `<style>
+      :host{display:block} ha-card{padding:16px}
+      .hd{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+      .hd h2{margin:0;font-size:1.1rem;font-weight:500;flex:1;text-transform:capitalize}
+      .nav{border:0;background:var(--secondary-background-color);color:var(--primary-text-color);border-radius:8px;padding:6px 10px;cursor:pointer;font:inherit}
+      .dows,.week .bg,.week .fg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+      .dows div{text-align:center;font-size:.72rem;color:var(--secondary-text-color);padding:4px 0;text-transform:uppercase}
+      .week{position:relative;min-height:74px;border-top:1px solid var(--divider-color)}
+      .week .bg{position:absolute;inset:0}
+      .week .bg div{border-left:1px solid var(--divider-color)} .week .bg div:first-child{border-left:0}
+      .week .bg .off{background:color-mix(in srgb,var(--secondary-background-color) 55%,transparent)}
+      .week .bg .today{background:color-mix(in srgb,var(--primary-color) 14%,transparent);box-shadow:inset 0 0 0 2px var(--primary-color)}
+      .week .fg{position:relative;grid-auto-rows:20px;row-gap:2px;padding-bottom:4px}
+      .num{grid-row:1;padding:2px 4px;font-size:.78rem;color:var(--primary-text-color);height:18px}
+      .num.off{color:var(--secondary-text-color);opacity:.6} .num.today{font-weight:700;color:var(--primary-color)}
+      .band{border:0;font:inherit;font-size:.7rem;line-height:20px;height:20px;color:#fff;padding:0 6px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;margin:0 2px}
+      .band.cs{border-top-left-radius:10px;border-bottom-left-radius:10px;margin-left:10px}
+      .band.ce{border-top-right-radius:10px;border-bottom-right-radius:10px;margin-right:10px}
+      .slot{border:0;font-size:.66rem;line-height:16px;height:16px;color:#fff;margin:0 3px;padding:0 4px;border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:repeating-linear-gradient(45deg,#546e7a,#546e7a 6px,#78909c 6px,#78909c 12px);align-self:center}
+      .band.sel{outline:2px solid var(--primary-text-color);outline-offset:1px}
+      .legend,.occ{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:10px;font-size:.82rem}
+      .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+      .meter{display:inline-block;width:70px;height:6px;border-radius:3px;background:var(--divider-color);overflow:hidden;vertical-align:middle;margin:0 6px}
+      .meter i{display:block;height:100%}
+      .detail{margin-top:12px;background:var(--secondary-background-color);border-radius:12px;padding:12px}
+      .detail h3{margin:0 0 6px;font-size:1rem;font-weight:500;display:flex;justify-content:space-between;align-items:center}
+      .row{display:flex;justify-content:space-between;gap:8px;padding:2px 0;font-size:.9rem} .row span:first-child{color:var(--secondary-text-color)}
+      .chip{display:inline-block;padding:2px 10px;border-radius:12px;font-size:.78rem;background:var(--divider-color)}
+      .chip.ok{background:color-mix(in srgb,var(--success-color,#43a047) 25%,transparent)} .chip.warn{background:color-mix(in srgb,var(--warning-color,#ffa600) 25%,transparent)}
+      .code{font-family:var(--code-font-family,monospace);letter-spacing:.15em}
+      .muted{color:var(--secondary-text-color);font-size:.88rem} .err{color:var(--error-color,#db4437);font-size:.85rem;margin-top:6px}
+      button.sec{font:inherit;cursor:pointer;border:0;border-radius:8px;padding:6px 12px;margin-top:6px;background:var(--primary-color);color:var(--text-primary-color,#fff)}
+    </style>`;
+    if (!this._config.entities.length) { this.shadowRoot.innerHTML = `${style}<ha-card><div class="muted">${t.no_entities}</div></ha-card>`; return; }
+    const r = this._range(), today = nccKey(new Date());
+    const monthLabel = r.first.toLocaleDateString(lang, { month: "long", year: "numeric" });
+    const dows = Array.from({ length: 7 }, (_, i) => nccAdd(r.start, i).toLocaleDateString(lang, { weekday: "short" }));
+    let weeks = "";
+    for (let w = 0; w < r.weeks; w++) {
+      const ws = nccAdd(r.start, w * 7), we = nccAdd(ws, 6);
+      const days = Array.from({ length: 7 }, (_, i) => nccAdd(ws, i));
+      const segs = this._stays.filter((s) => s.first <= we && s.last >= ws).map((s) => {
+        const a = Math.max(0, nccDiff(ws, s.first)), b = Math.min(6, nccDiff(ws, s.last));
+        return { s, a, b, cs: s.first >= ws, ce: s.last <= we };
+      });
+      const lanes = []; // lanes[i] = colonne de fin la plus à droite
+      segs.forEach((g) => { let l = lanes.findIndex((end) => end < g.a); if (l < 0) { l = lanes.length; lanes.push(-1); } lanes[l] = g.b; g.lane = l; });
+      const bg = days.map((d) => `<div class="${d.getMonth() !== r.first.getMonth() ? "off " : ""}${nccKey(d) === today ? "today" : ""}"></div>`).join("");
+      const nums = days.map((d, i) => `<div class="num ${d.getMonth() !== r.first.getMonth() ? "off" : ""} ${nccKey(d) === today ? "today" : ""}" style="grid-column:${i + 1}">${d.getDate()}</div>`).join("");
+      const bands = segs.map((g) => `<button class="band ${g.cs ? "cs" : ""} ${g.ce ? "ce" : ""} ${this._sel === g.s.id ? "sel" : ""}" data-id="${nccEsc(g.s.id)}" style="grid-column:${g.a + 1}/${g.b + 2};grid-row:${g.lane + 2};background:${nccEsc(g.s.color)}" title="${nccEsc(this._config.entities[g.s.idx].name || g.s.entity)}">${g.cs || g.a === 0 ? nccEsc(this._config.entities[g.s.idx].name || t.stay) : ""}</button>`).join("");
+      const base = lanes.length + 2, perDay = days.map(() => 0);
+      const slotHtml = this._slots.map((sl) => {
+        const i = days.findIndex((d) => nccKey(d) === sl.date); if (i < 0 || perDay[i] >= 3) return "";
+        const row = base + perDay[i]++;
+        return `<div class="slot" style="grid-column:${i + 1};grid-row:${row}" title="${nccEsc(sl.label)} · ${nccEsc(t.kind[sl.kind] || sl.kind)} · ${nccEsc(sl.from)}–${nccEsc(sl.until)}">${nccEsc(sl.from.slice(0, 2))}h ${nccEsc(sl.label)}</div>`;
+      }).join("");
+      weeks += `<div class="week"><div class="bg">${bg}</div><div class="fg">${nums}${bands}${slotHtml}</div></div>`;
+    }
+    const occ = this._occupancy(r);
+    const occHtml = this._config.show_occupancy ? `<div class="occ"><strong>${t.occupancy}</strong>${occ.map((o) => `<span><span class="dot" style="background:${nccEsc(o.cfg.color)}"></span>${nccEsc(o.cfg.name || o.cfg.entity)}<span class="meter"><i style="width:${o.pct}%;background:${nccEsc(o.cfg.color)}"></i></span>${o.pct} % (${o.n}/${r.dim} ${t.nights})</span>`).join("")}</div>` : "";
+    const legend = this._config.show_legend && (this._config.entities.length > 1 || this._slots.length) ? `<div class="legend">${this._config.entities.length > 1 ? this._config.entities.map((e) => `<span><span class="dot" style="background:${nccEsc(e.color)}"></span>${nccEsc(e.name || e.entity)}</span>`).join("") : ""}${this._slots.length ? `<span><span class="dot" style="background:repeating-linear-gradient(45deg,#546e7a,#546e7a 3px,#78909c 3px,#78909c 6px)"></span>${t.profiles}</span>` : ""}</div>` : "";
+    this.shadowRoot.innerHTML = `${style}<ha-card>
+      <div class="hd"><h2>${nccEsc(this._config.title ?? t.title)} · ${nccEsc(monthLabel)}</h2>
+        <button class="nav" data-nav="-1" title="${t.prev}">‹</button><button class="nav" data-nav="0">${t.today}</button><button class="nav" data-nav="1" title="${t.next}">›</button></div>
+      <div class="dows">${dows.map((d) => `<div>${nccEsc(d)}</div>`).join("")}</div>${weeks}${occHtml}${legend}${this._detail(t)}
+      ${this._error ? `<div class="err">${nccEsc(this._error)}</div>` : ""}</ha-card>`;
+    this.shadowRoot.querySelectorAll("[data-nav]").forEach((b) => b.addEventListener("click", () => { const n = Number(b.dataset.nav); n === 0 ? this._today() : this._nav(n); }));
+    this.shadowRoot.querySelectorAll(".band").forEach((b) => b.addEventListener("click", () => { this._sel = this._sel === b.dataset.id ? null : b.dataset.id; this._code = null; this._render(); }));
+    const cb = this.shadowRoot.querySelector("[data-code]"); if (cb) cb.addEventListener("click", () => this._toggleCode(this._stays.find((s) => s.id === this._sel)));
+    const x = this.shadowRoot.querySelector("[data-close]"); if (x) x.addEventListener("click", () => { this._sel = null; this._render(); });
+  }
+  _detail(t) {
+    const st = this._stays.find((s) => s.id === this._sel); if (!st) return "";
+    const cfg = this._config.entities[st.idx], info = st.info;
+    const nights = Math.max(1, nccDiff(st.first, st.depart));
+    const arrival = info ? info.start : st.allDay ? st.first : st.start;
+    const departure = info ? info.end : st.allDay ? st.depart : st.end;
+    const showing = this._code && this._code.id === st.id;
+    const admin = this._hass?.user?.is_admin;
+    return `<div class="detail"><h3><span><span class="dot" style="background:${nccEsc(st.color)}"></span>${nccEsc(cfg.name || cfg.entity)}</span><button class="nav" data-close title="${t.close}">✕</button></h3>
+      <div class="row"><span>${t.planned_arrival}</span><span>${this._fmt(arrival, !!info || !st.allDay)}</span></div>
+      <div class="row"><span>${t.real_arrival}</span><span>${info?.actual_arrival ? this._fmt(info.actual_arrival) : t.not_yet}</span></div>
+      <div class="row"><span>${t.departure}</span><span>${this._fmt(departure, !!info || !st.allDay)}</span></div>
+      <div class="row"><span>${t.nights}</span><span>${nights}</span></div>
+      ${info ? `<div class="row"><span>${t.code_status}</span><span class="chip ${info.code_status === "active" ? "ok" : info.code_status === "pending" ? "warn" : ""}">${nccEsc(t.st[info.code_status] || info.code_status)}</span></div>
+        <div class="row"><span>${t.code}</span><span class="code">${showing ? nccEsc(this._code.value) : "••••••"}</span></div>
+        ${admin && ["active", "planned", "pending"].includes(info.code_status) ? `<button class="sec" data-code>${showing ? t.hide_code : t.show_code}</button>` : ""}`
+        : `<div class="muted">${t.unmanaged}</div>`}</div>`;
+  }
+}
+
+class NukiAccesXaCalendarCardEditor extends HTMLElement {
+  setConfig(config) { this._config = config; this._render(); }
+  set hass(h) { this._hass = h; if (this._form) this._form.hass = h; }
+  _fire(cfg) { this._config = cfg; this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: cfg }, bubbles: true, composed: true })); }
+  _ents() { return (this._config.entities || []).map((e, i) => typeof e === "string" ? { entity: e, color: NCC_COLORS[i % NCC_COLORS.length] } : e); }
+  _render() {
+    if (!this._config) return;
+    const t = NCC_I18N[nccLang(this._hass, this._config)].ed;
+    if (!this._form) {
+      this._form = document.createElement("ha-form"); this.appendChild(this._form);
+      this._rows = document.createElement("div"); this._rows.style.marginTop = "12px"; this.appendChild(this._rows);
+      this._form.addEventListener("value-changed", (ev) => {
+        const v = ev.detail.value; const old = this._ents();
+        const entities = (v.entities || []).map((e, i) => old.find((o) => o.entity === e) || { entity: e, color: NCC_COLORS[i % NCC_COLORS.length] });
+        const next = { ...this._config, title: v.title || undefined, show_occupancy: v.show_occupancy, show_legend: v.show_legend, show_profiles: v.show_profiles, language: v.language || undefined, entities };
+        Object.keys(next).forEach((k) => next[k] === undefined && delete next[k]); this._fire(next);
+      });
+    }
+    this._form.hass = this._hass;
+    this._form.computeLabel = (s) => t[s.name] || s.name;
+    this._form.schema = [
+      { name: "title", selector: { text: {} } },
+      { name: "entities", selector: { entity: { domain: "calendar", multiple: true } } },
+      { type: "grid", name: "", schema: [{ name: "show_occupancy", selector: { boolean: {} } }, { name: "show_legend", selector: { boolean: {} } }, { name: "show_profiles", selector: { boolean: {} } }] },
+      { name: "language", selector: { select: { options: [{ value: "", label: t.auto }, { value: "fr", label: "Français" }, { value: "en", label: "English" }], mode: "dropdown" } } },
+    ];
+    this._form.data = { show_occupancy: true, show_legend: true, show_profiles: true, language: "", ...this._config, entities: this._ents().map((e) => e.entity) };
+    this._rows.innerHTML = this._ents().map((e, i) => `<div style="display:flex;gap:8px;align-items:center;margin:6px 0">
+      <span style="flex:0 0 38%;overflow:hidden;text-overflow:ellipsis;font-size:.85rem">${nccEsc(e.entity)}</span>
+      <input data-i="${i}" data-f="name" placeholder="${nccEsc(t.name)}" value="${nccEsc(e.name || "")}" style="flex:1;min-width:0">
+      <input data-i="${i}" data-f="color" type="color" value="${nccEsc(/^#[0-9a-f]{6}$/i.test(e.color || "") ? e.color : "#2196f3")}" title="${nccEsc(t.color)}">
+      <input data-i="${i}" data-f="property_id" placeholder="${nccEsc(t.property_id)}" value="${nccEsc(e.property_id || "")}" style="flex:1;min-width:0"></div>`).join("");
+    this._rows.querySelectorAll("input").forEach((inp) => inp.addEventListener("change", () => {
+      const ents = this._ents().map((x) => ({ ...x })); const e = ents[Number(inp.dataset.i)];
+      if (inp.value) e[inp.dataset.f] = inp.value; else delete e[inp.dataset.f];
+      this._fire({ ...this._config, entities: ents });
+    }));
+  }
+}
+
+customElements.get("nuki-accesxa-calendar-card") || customElements.define("nuki-accesxa-calendar-card", NukiAccesXaCalendarCard);
+customElements.get("nuki-accesxa-calendar-card-editor") || customElements.define("nuki-accesxa-calendar-card-editor", NukiAccesXaCalendarCardEditor);
+window.customCards = window.customCards || [];
+if (!window.customCards.some((c) => c.type === "nuki-accesxa-calendar-card")) {
+  window.customCards.push({ type: "nuki-accesxa-calendar-card", name: "Nuki Accès XA — Calendrier", preview: true, documentationURL: "https://github.com/XAV59213/nuki_accesxa",
+    description: "Vue mensuelle des séjours : bandes colorées par logement, détail, occupation." });
+}
+console.info(`%c NUKI-ACCESXA-CALENDAR-CARD %c ${NCC_VERSION} `, "color:#fff;background:#ff7043;font-weight:700", "color:#ff7043;background:#fff");

@@ -1,0 +1,168 @@
+# Auto-évaluation prudente (v0.3.0, 2026-12-05). Intégration personnalisée : aucune certification officielle.
+# Cible Silver, suivi Gold. Les règles « done » reposent sur la lecture du code et sur les tests de modules purs ;
+# ni hassfest, ni mypy, ni tests Home Assistant n'ont pu être exécutés localement (Home Assistant non installable ici).
+# À confirmer par la CI (hassfest, HACS) puis par des tests avec pytest-homeassistant-custom-component.
+# Décompte : 43 done / 5 todo / 6 exempt (54 règles).
+rules:
+  action-setup:
+    status: done
+    comment: "Les services sont enregistrés dans `async_setup` (services.py `async_setup_services`), une seule fois, et subsistent au déchargement d'une entrée ; ils retrouvent l'entrée chargée au moment de l'appel."
+  appropriate-polling:
+    status: done
+    comment: "Calendrier : 15 min (réglable 5–120). Journal d'activité : 5 min, 1 min autour d'une arrivée (réglable). Backoff exponentiel sur HTTP 429. Limites Nuki ≈ 4/s, 100/min, 1000/h respectées (pause de 0,5 s entre écritures)."
+  brands:
+    status: done
+    comment: "Images dans `custom_components/nuki_accesxa/brand/` (icon, logo, dark_logo, @2x ; HA ≥ 2026.3). Aucune marque Nuki dans l'icône. Règle satisfaite pour le canal personnalisé, pas une certification core."
+  common-modules:
+    status: done
+    comment: "`const.py` (constantes), `entity.py` (bases `PropertyEntity` et `LockEntityBase`), `data.py` (runtime_data typé), `coordinator.py` / `lock_coordinator.py`."
+  config-flow:
+    status: done
+    comment: "`config_flow.py` : jeton → type de logement → logement (→ profils) ; options (logements, profils, réglages) ; reauth et reconfigure. Constat structurel, pas preuve de couverture."
+  config-flow-test-coverage:
+    status: todo
+    comment: "Aucun test Home Assistant (`pytest-homeassistant-custom-component`) : le flux n'a été vérifié que par relecture et par les tests de modules purs. À faire avant de revendiquer Silver."
+  dependency-transparency:
+    status: exempt
+    comment: "`requirements: []` : aucune bibliothèque externe, le client Nuki (`api.py`) utilise l'`aiohttp` de Home Assistant."
+  docs-actions:
+    status: done
+    comment: "README, section Services : 19 services documentés avec champs, réponses et exemples ; `services.yaml` et traductions fr/en vérifiés par `tests/test_integrity.py`."
+  docs-conditions:
+    status: exempt
+    comment: "L'intégration ne fournit aucune condition d'automatisation."
+  docs-high-level-description:
+    status: done
+    comment: "README : présentation, matériel compatible, types de logement."
+  docs-installation-instructions:
+    status: done
+    comment: "README : installation via HACS (dépôt personnalisé) et manuelle ; prérequis et portées du jeton."
+  docs-removal-instructions:
+    status: done
+    comment: "README, section Désinstallation (supprimer l'intégration, retirer les cartes, révoquer le jeton, supprimer les codes `NA-`)."
+  docs-triggers:
+    status: exempt
+    comment: "Aucun déclencheur d'automatisation propre ; les événements du bus sont documentés (README, section Événements)."
+  entity-event-setup:
+    status: exempt
+    comment: "Les entités s'appuient sur des coordinateurs ; aucune souscription à des événements dans les entités."
+  entity-unique-id:
+    status: done
+    comment: "Chaque entité a un `unique_id` (`<logement>_<clé>`, `<serrure>_<clé>`, `<logement>_profile_<id>_<clé>`)."
+  has-entity-name:
+    status: done
+    comment: "`_attr_has_entity_name = True` sur toutes les bases d'entités ; noms via `translation_key`."
+  runtime-data:
+    status: done
+    comment: "`entry.runtime_data` typé (`NukiRuntimeData`, alias `NukiConfigEntry`)."
+  test-before-configure:
+    status: done
+    comment: "Le jeton est validé par `GET /smartlock` (401 → `invalid_auth`, réseau → `cannot_connect`) avant la création de l'entrée."
+  test-before-setup:
+    status: done
+    comment: "Première actualisation des deux coordinateurs dans `async_setup_entry` : `ConfigEntryAuthFailed` (reauth) ou `ConfigEntryNotReady`."
+  unique-config-entry:
+    status: done
+    comment: "`unique_id = nuki_accesxa` : une seule entrée (un jeton), plusieurs logements dans les options."
+  action-exceptions:
+    status: done
+    comment: "Services : `HomeAssistantError` traduites (`translation_domain` / `translation_key` / placeholders) via `_guard`."
+  config-entry-unloading:
+    status: done
+    comment: "`async_unload_platforms` ; les coordinateurs et abonnements sont libérés via `async_on_unload`."
+  docs-configuration-parameters:
+    status: done
+    comment: "README : options (logements, profils, préfixe, notifications, intervalles, mode « occupé », entité lock)."
+  docs-installation-parameters:
+    status: done
+    comment: "README : jeton, portées, type de logement, adresse et emplacement, calendrier."
+  entity-unavailable:
+    status: done
+    comment: "Entités `CoordinatorEntity` : indisponibles si la mise à jour échoue ; les entités de profil le sont si le profil n'existe plus."
+  integration-owner:
+    status: done
+    comment: "`manifest.json` : `codeowners: [\"@XAV59213\"]` ; `CODEOWNERS`."
+  log-when-unavailable:
+    status: done
+    comment: "`UpdateFailedUnreachable` (HA ≥ 2026.12, repli sur `UpdateFailed`) : un seul message au niveau info, un à la reprise."
+  parallel-updates:
+    status: done
+    comment: "`PARALLEL_UPDATES` : 0 pour les capteurs (coordinateur), 1 pour `lock` et `switch` (écritures)."
+  reauthentication-flow:
+    status: done
+    comment: "`async_step_reauth` / `reauth_confirm` ; déclenché par `ConfigEntryAuthFailed` et par un 401 sur un service. Non couvert par un test HA."
+  test-coverage:
+    status: todo
+    comment: "114 tests de modules purs et du client API (faux serveur local). Les plateformes, coordinateurs et flux n'ont aucun test avec Home Assistant ; l'objectif de 95 % n'est pas atteint."
+  devices:
+    status: done
+    comment: "Un appareil par logement et un par serrure (`DeviceInfo` construit avec ses champs, sans accès de type dict)."
+  diagnostics:
+    status: done
+    comment: "`diagnostics.py` : jeton, URL iCal, calendriers, identifiants de serrure, noms, codes, adresses, coordonnées et personnes liées sont masqués (`async_redact_data`). Pas de test HA."
+  discovery:
+    status: exempt
+    comment: "Service cloud : aucune découverte réseau possible."
+  discovery-update-info:
+    status: exempt
+    comment: "Service cloud : aucune découverte."
+  docs-data-update:
+    status: done
+    comment: "README : fréquences, tick à la minute, asynchronisme de l'API (≈ 16 s), backoff."
+  docs-examples:
+    status: done
+    comment: "README : accueil d'un voyageur, message à un intervenant, ménage piloté par calendrier, passage d'un proche."
+  docs-known-limitations:
+    status: done
+    comment: "README, section Limites connues (propagation, limite de 200 codes, Matter, Opener non géré…)."
+  docs-supported-devices:
+    status: done
+    comment: "README, Matériel compatible : Smart Lock Pro 5 + Keypad 2 NFC ; autres Smart Lock lues en lecture selon l'API (non testées)."
+  docs-supported-functions:
+    status: done
+    comment: "README et `docs/API_COVERAGE.md`."
+  docs-troubleshooting:
+    status: done
+    comment: "README, section Dépannage."
+  docs-use-cases:
+    status: done
+    comment: "README : un scénario par type de logement."
+  dynamic-devices:
+    status: todo
+    comment: "Les entités de profil et de serrure sont créées au chargement ; un nouveau profil ou logement déclenche un rechargement de l'entrée plutôt qu'une création à chaud."
+  entity-category:
+    status: done
+    comment: "Capteurs de configuration, firmware et matériel en `diagnostic`."
+  entity-device-class:
+    status: done
+    comment: "`device_class` sur batterie, connectivité, porte, occupation, horodatages, enums."
+  entity-disabled-by-default:
+    status: done
+    comment: "Le capteur matériel et le capteur binaire « porte » sont désactivés par défaut."
+  entity-translations:
+    status: done
+    comment: "`translation_key` partout ; `strings.json`, `translations/en.json` et `fr.json` synchronisés (test)."
+  exception-translations:
+    status: done
+    comment: "Toutes les `HomeAssistantError`, `ConfigEntryAuthFailed` et `UpdateFailed` portent `translation_key` (section `exceptions`)."
+  icon-translations:
+    status: done
+    comment: "`icons.json` : icônes d'entités, d'états et de services."
+  reconfiguration-flow:
+    status: done
+    comment: "`async_step_reconfigure` : remplacement du jeton sans supprimer l'intégration."
+  repair-issues:
+    status: done
+    comment: "`ir.async_create_issue` (liées à l'entrée) : calendrier injoignable, aucun Keypad, suppression massive bloquée, limite de codes ; nettoyées à chaque cycle."
+  stale-devices:
+    status: todo
+    comment: "Les entités de profils supprimés sont retirées au chargement ; les appareils d'un logement supprimé ne sont pas encore retirés du registre."
+  async-dependency:
+    status: done
+    comment: "Aucune dépendance synchrone : client `aiohttp` asynchrone."
+  inject-websession:
+    status: done
+    comment: "`async_get_clientsession(hass)` est passé à `NukiApi`."
+  strict-typing:
+    status: todo
+    comment: "`mypy.ini` (strict) fourni mais NON exécuté : Home Assistant ne s'installe pas dans l'environnement de développement actuel. Aucune revendication tant que mypy n'est pas passé en CI."

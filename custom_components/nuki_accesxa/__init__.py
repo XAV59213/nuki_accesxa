@@ -2,85 +2,61 @@
 
 from __future__ import annotations
 
-import voluptuous as vol
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
-from homeassistant.exceptions import HomeAssistantError
-import homeassistant.helpers.config_validation as cv
+from homeassistant.core import HomeAssistant
+import re
 
-from .const import (
-    DOMAIN, SERVICE_CLEANUP, SERVICE_GET_CODE, SERVICE_REFRESH, SERVICE_REGENERATE,
-)
+from homeassistant.helpers import config_validation as cv, entity_registry as er
+from homeassistant.helpers.typing import ConfigType
+
+from . import websocket
+from .const import DOMAIN
 from .coordinator import NukiLocationCoordinator
+from .data import NukiConfigEntry, NukiRuntimeData
+from .frontend import async_register_cards
+from .lock_coordinator import NukiLockCoordinator
+from .services import async_setup_services
 
-PLATFORMS = ["calendar", "sensor", "binary_sensor"]
+PLATFORMS: list[str] = ["binary_sensor", "calendar", "lock", "sensor", "switch"]
 
-type NukiLocationConfigEntry = ConfigEntry[NukiLocationCoordinator]
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
-_RES_SCHEMA = vol.Schema(
-    {vol.Required("property_id"): cv.string, vol.Required("reservation_key"): cv.string}
-)
+# Rétro-compatibilité des noms d'origine
+NukiLocationConfigEntry = NukiConfigEntry
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: NukiLocationConfigEntry) -> bool:
-    coordinator = NukiLocationCoordinator(hass, entry)
-    await coordinator.async_setup()
-    await coordinator.async_config_entry_first_refresh()
-    entry.runtime_data = coordinator
-    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    entry.async_on_unload(entry.add_update_listener(_async_reload))
-    _register_services(hass)
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Actions, API WebSocket et cartes : enregistrées une fois, indépendamment des entrées."""
+    async_setup_services(hass)
+    websocket.async_setup(hass)
+    await async_register_cards(hass)
     return True
 
 
-async def _async_reload(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    await hass.config_entries.async_reload(entry.entry_id)
+async def async_setup_entry(hass: HomeAssistant, entry: NukiConfigEntry) -> bool:
+    main = NukiLocationCoordinator(hass, entry)
+    await main.async_setup()
+    await main.async_config_entry_first_refresh()
+    locks = NukiLockCoordinator(hass, entry, main)
+    await locks.async_config_entry_first_refresh()
+    entry.runtime_data = NukiRuntimeData(main=main, locks=locks)
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    _async_remove_stale_profile_entities(hass, entry)
+    return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: NukiLocationConfigEntry) -> bool:
-    ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
-    if ok and not hass.config_entries.async_loaded_entries(DOMAIN):
-        for svc in (SERVICE_REFRESH, SERVICE_CLEANUP, SERVICE_REGENERATE, SERVICE_GET_CODE):
-            hass.services.async_remove(DOMAIN, svc)
-    return ok
+_PROFILE_UID = re.compile(r"^.+_profile_([0-9a-f]{8})_(?:status|enabled)$")
 
 
-def _coordinators(hass: HomeAssistant) -> list[NukiLocationCoordinator]:
-    return [e.runtime_data for e in hass.config_entries.async_loaded_entries(DOMAIN)]
+def _async_remove_stale_profile_entities(hass: HomeAssistant, entry: NukiConfigEntry) -> None:
+    """Supprime les entités des profils retirés de la configuration."""
+    main = entry.runtime_data.main
+    valid = {prof.id for p in main.properties for prof in main.profiles_of(p)}
+    registry = er.async_get(hass)
+    for ent in er.async_entries_for_config_entry(registry, entry.entry_id):
+        match = _PROFILE_UID.match(ent.unique_id or "")
+        if match and match.group(1) not in valid:
+            registry.async_remove(ent.entity_id)
 
 
-def _find(hass: HomeAssistant, property_id: str) -> NukiLocationCoordinator:
-    for coord in _coordinators(hass):
-        if any(p["id"] == property_id for p in coord.properties):
-            return coord
-    raise HomeAssistantError("Logement inconnu")
-
-
-def _register_services(hass: HomeAssistant) -> None:
-    if hass.services.has_service(DOMAIN, SERVICE_REFRESH):
-        return
-
-    async def refresh(call: ServiceCall) -> None:
-        for coord in _coordinators(hass):
-            await coord.async_refresh()
-
-    async def cleanup(call: ServiceCall) -> None:
-        for coord in _coordinators(hass):
-            await coord.async_cleanup_orphans()
-
-    async def regenerate(call: ServiceCall) -> None:
-        coord = _find(hass, call.data["property_id"])
-        await coord.async_regenerate(call.data["property_id"], call.data["reservation_key"])
-
-    async def get_code(call: ServiceCall) -> dict:
-        coord = _find(hass, call.data["property_id"])
-        code = coord.get_code(call.data["property_id"], call.data["reservation_key"])
-        return {"code": code}
-
-    hass.services.async_register(DOMAIN, SERVICE_REFRESH, refresh)
-    hass.services.async_register(DOMAIN, SERVICE_CLEANUP, cleanup)
-    hass.services.async_register(DOMAIN, SERVICE_REGENERATE, regenerate, schema=_RES_SCHEMA)
-    hass.services.async_register(
-        DOMAIN, SERVICE_GET_CODE, get_code, schema=_RES_SCHEMA,
-        supports_response=SupportsResponse.ONLY,
-    )
+async def async_unload_entry(hass: HomeAssistant, entry: NukiConfigEntry) -> bool:
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

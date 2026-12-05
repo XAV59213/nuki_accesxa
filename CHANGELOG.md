@@ -1,0 +1,60 @@
+# Changelog
+
+Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Les versions ne sont pas encore publiées
+(aucune release GitHub, aucune entrée dans la liste par défaut de HACS).
+
+## [0.3.0] — 2026-12-05
+
+### Ajouté
+- **Type de logement choisi dès le début du flux, par logement** : *Résidence principale* (profils d'accès récurrents)
+  ou *Résidence en location* (séjours des voyageurs depuis un calendrier, plus les mêmes profils). Pour des types
+  différents par serrure, créer un logement par serrure.
+- **Profils d'accès** : ménage, médecin, infirmière, gardien, amis, famille, personnalisé. Jours de la semaine,
+  plage horaire, dates de début/fin optionnelles, planification optionnelle depuis un calendrier Home Assistant,
+  activation / suspension (`enabled=false`, code conservé) / suppression via les options, les services et un
+  `switch` par profil. Codes Keypad créés automatiquement ; noms Nuki `NA-MEN-`, `NA-MED-`, `NA-INF-`, `NA-GAR-`,
+  `NA-AMI-`, `NA-FAM-`, `NA-PER-`, `NA-VOY-` + 8 caractères hexadécimaux, sans aucun nom de personne.
+- **Profil Famille** : personnes Home Assistant liées (`person.*`), un code par membre, passage attribué localement
+  à la personne, notification optionnelle sur son téléphone (`notify.mobile_app_*` déduit de la personne).
+- Passage d'un profil : dernier passage, historique local (200 entrées), événement `nuki_accesxa_profile_access`,
+  notification.
+- **Emplacement** : adresse et coordonnées par logement (`zone.home` par défaut pour une résidence principale) ;
+  liens Google Maps, Waze et Apple Plans.
+- Services : `get_access_info`, `create_profile`, `update_profile`, `delete_profile`, `set_profile_enabled`,
+  `list_profiles`, `get_profile_history` ; `get_code` renvoie aussi l'emplacement.
+- Événements : `nuki_accesxa_code_created` ; bloc `location` dans `arrival`, `departure`, `guest_arrived`.
+- Entités : `sensor` de statut par profil, `switch` d'activation par profil.
+- Cartes : intervenants (statut, dernier passage, bouton suspendre / activer) et section carte repliable dans la
+  carte principale ; créneaux des profils dans une couleur distincte dans la carte calendrier ; nouvelle carte
+  `nuki-accesxa-map-card` (Leaflet chargé à la demande, éditeur visuel).
+- Tests : 114 tests (profils, emplacement, activité, autorisations, correspondances Nuki, client API, cohérence
+  du paquet et des traductions, syntaxe des cartes JS, recherche de données privées).
+- `quality_scale.yaml` (auto-évaluation), `mypy.ini` (strict, non exécuté en CI), `docs/API_COVERAGE.md`.
+- `manifest.json` : `connectivity: ["cloud"]` (filtre du Marketplace).
+
+### Modifié
+- Liste d'options : le rechargement passe par `OptionsFlowWithReload` (plus d'écouteur de mise à jour, conformément
+  à la dépréciation de HA 2026.6).
+- Le nom d'un code voyageur devient `NA-VOY-<clé>` ; l'ancien format `NA-<clé>` est toujours reconnu.
+- Un logement « résidence principale » n'exige aucun calendrier.
+
+## [0.2.0] — 2026-12-05
+
+### Ajouté
+- Journal d'activité Nuki : événements `nuki_accesxa_activity`, arrivée réelle (`nuki_accesxa_guest_arrived`),
+  capteur « Arrivée réelle ».
+- Capteurs d'état (serrure, porte, batterie, mode, serveur, firmware, matériel, dernière activité, configuration,
+  autorisations, compte) et capteurs binaires (en ligne, batterie critique, Keypad critique, en charge, porte).
+- Entité `lock` optionnelle (désactivée par défaut : la serrure est peut-être déjà pilotée par Matter).
+- Couverture de l'API Nuki Web par services (`docs/API_COVERAGE.md`).
+- Cartes `nuki-accesxa-card` et `nuki-accesxa-calendar-card`.
+- Pratiques Home Assistant : `runtime_data` typé, `async_forward_entry_setups`, `has_entity_name`,
+  `translation_key`, `icons.json`, exceptions traduites, flux reauth / reconfigure, diagnostics masqués,
+  réparations, services dans `async_setup`.
+- CI : hassfest, validation HACS, tests ; modèles de tickets et de PR en français, Dependabot, `FUNDING.yml`.
+
+## [0.1.0] — 2026-12-05
+
+### Ajouté
+- Première version : un code Keypad par séjour, créé avant l'arrivée et supprimé au départ ; calendrier Home
+  Assistant ou URL iCal ; garde-fou de 190 codes ; événements d'arrivée et de départ.

@@ -112,9 +112,9 @@ def parse_ics(
         try:
             start, start_is_date = _parse_dt(*ev["DTSTART"], default_tz)
             if "DTEND" in ev:
-                end, end_is_date = _parse_dt(*ev["DTEND"], default_tz)
+                end, _ = _parse_dt(*ev["DTEND"], default_tz)
             else:
-                end, end_is_date = start, start_is_date
+                end = start
         except ValueError:
             continue
         if isinstance(start, datetime):

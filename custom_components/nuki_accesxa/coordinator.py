@@ -19,7 +19,9 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .api import NukiApi, NukiApiAuthError, NukiApiError, NukiApiRateLimitError, is_keypad_paired
-from .codes import generate_code, parse_managed_name, reservation_key
+from .activity import code_status
+from .authz import summarize_auths
+from .codes import generate_code, managed_name, parse_managed_name, reservation_key
 from .const import (
     CONF_CALENDAR_ENTITIES, CONF_CHECKIN, CONF_CHECKOUT, CONF_CREATE_DAYS,
     CONF_ICAL_URLS, CONF_IGNORE_PATTERNS, CONF_LOCKS, CONF_MARGIN_AFTER,
@@ -27,11 +29,19 @@ from .const import (
     CONF_PROP_NAME, CONF_PROPERTIES, CONF_SCAN_INTERVAL, CONF_TOKEN,
     DEFAULT_CHECKIN, DEFAULT_CHECKOUT, DEFAULT_CREATE_DAYS,
     DEFAULT_IGNORE_PATTERNS, DEFAULT_MARGIN_AFTER, DEFAULT_MARGIN_BEFORE,
-    DEFAULT_PREFIX, DEFAULT_SCAN_INTERVAL, DOMAIN, EVENT_ARRIVAL, EVENT_DEPARTURE,
+    CONF_SHOW_AUTH_NAMES, DEFAULT_PREFIX, DEFAULT_SCAN_INTERVAL, DOMAIN, EVENT_ARRIVAL, EVENT_DEPARTURE,
+    EVENT_GUEST_ARRIVED, EVENT_PROFILE_ACCESS, EVENT_CODE_CREATED, CONF_PROFILES, CONF_ADDRESS, CONF_LOCATION,
+    CONF_RESIDENCE_TYPE, RESIDENCE_RENTAL, RESIDENCE_PRIMARY, PROFILE_HISTORY_MAX,
     AUTH_PROPAGATION_INTERVAL, AUTH_PROPAGATION_TIMEOUT, KEYPAD_CODE_LIMIT,
     KEYPAD_CODE_SOFT_LIMIT, PENDING_TTL_SECONDS, STORAGE_VERSION,
 )
 from .ical import Reservation, parse_ics
+from .location import location_info
+from .profiles import (
+    Profile, Slot, desired, expand, load_profiles, new_profile_id, parse_profile, plan_profiles,
+    profile_to_dict, status as profile_status,
+)
+from .repairs import async_clear_issue, async_raise_issue
 from .rotation import (
     Plan, Settings, build_plan, keypad_auths, limit_destructive, occupancy, to_nuki_date,
     used_keypad_codes,
@@ -39,6 +49,9 @@ from .rotation import (
 
 _LOGGER = logging.getLogger(__name__)
 API_PAUSE = 0.5  # s entre deux écritures (limite ≈ 4 req/s)
+
+
+_UNLOCK_ACTIONS = frozenset({"unlock", "unlatch", "lock_n_go", "lock_n_go_unlatch"})
 
 
 @dataclass
@@ -51,6 +64,10 @@ class PropertyState:
     keypad_counts: dict[str, int] = field(default_factory=dict)  # par serrure
     pending_guard: int = 0
     last_error: str | None = None
+    auth_summaries: dict[str, dict[str, Any]] = field(default_factory=dict)  # par serrure, sans PIN
+    code_status: dict[str, str] = field(default_factory=dict)  # clé de réservation -> état du code
+    real_arrivals: dict[str, str] = field(default_factory=dict)  # clé -> date ISO (journal Nuki)
+    profiles: list[dict[str, Any]] = field(default_factory=list)  # vue des profils (sans code)
 
 
 def _parse_time(value: str, default: str) -> time:
@@ -74,9 +91,16 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
         self._store: Store[dict[str, Any]] = Store(
             hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}"
         )
-        self._stored: dict[str, Any] = {"codes": {}, "arrived": [], "departed": [], "pending": {}, "init": False}
+        self._stored: dict[str, Any] = {
+            "codes": {}, "arrived": [], "departed": [], "pending": {}, "init": False,
+            "real_arrivals": {}, "log_cursors": {}, "profile_last": {}, "profile_history": [],
+        }
+        self.auth_index: dict[str, dict[str, dict[str, Any]]] = {}  # serrure -> id -> {type}
         self._unsub_tick = None
         self._only_deletes = False
+        self._windows: dict[str, tuple[datetime, datetime] | None] = {}
+        self._issues: set[str] = set()  # problèmes (Repairs) actifs
+        self._raised: set[str] = set()  # relevés pendant le cycle courant
 
     # ------------------------------------------------------------ configuration
     @property
@@ -86,6 +110,62 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
     @property
     def prefix(self) -> str:
         return self.entry.options.get(CONF_PREFIX, DEFAULT_PREFIX)
+
+    @property
+    def show_auth_names(self) -> bool:
+        return bool(self.entry.options.get(CONF_SHOW_AUTH_NAMES, True))
+
+    def lock_ids(self) -> list[str]:
+        """Serrures configurées (uniques, dans l'ordre)."""
+        seen: list[str] = []
+        for prop in self.properties:
+            for lock in prop.get(CONF_LOCKS, []):
+                if str(lock) not in seen:
+                    seen.append(str(lock))
+        return seen
+
+    def properties_of_lock(self, lock_id: str) -> list[dict[str, Any]]:
+        return [p for p in self.properties if lock_id in [str(x) for x in p.get(CONF_LOCKS, [])]]
+
+    # ------------------------------------------------------------ profils & emplacement
+    def prop_by_id(self, property_id: str) -> dict[str, Any] | None:
+        return next((p for p in self.properties if p[CONF_PROP_ID] == property_id), None)
+
+    @staticmethod
+    def residence_type(prop: dict[str, Any]) -> str:
+        return prop.get(CONF_RESIDENCE_TYPE, RESIDENCE_RENTAL)
+
+    def profiles_of(self, prop: dict[str, Any]) -> list[Profile]:
+        return load_profiles(prop.get(CONF_PROFILES))
+
+    def slots_of(self, prop: dict[str, Any]) -> list[Slot]:
+        return [s for p in self.profiles_of(prop) for s in expand(p)]
+
+    def all_slot_keys(self) -> set[str]:
+        return {s.key for prop in self.properties for s in self.slots_of(prop)}
+
+    def location_of(self, prop: dict[str, Any] | None) -> dict[str, Any]:
+        """Adresse + coordonnées + liens ; repli sur la zone Home de Home Assistant."""
+        prop = prop or {}
+        loc = prop.get(CONF_LOCATION) or {}
+        lat, lon = loc.get("latitude"), loc.get("longitude")
+        if (lat is None or lon is None) and self.residence_type(prop) == RESIDENCE_PRIMARY and not prop.get(CONF_ADDRESS):
+            lat, lon = self.hass.config.latitude, self.hass.config.longitude  # défaut : zone.home
+        return location_info(prop.get(CONF_ADDRESS), lat, lon)
+
+    def person_name(self, entity_id: str | None) -> str | None:
+        """Nom lisible d'une personne HA : usage local uniquement (jamais envoyé à Nuki)."""
+        state = self.hass.states.get(entity_id) if entity_id else None
+        return state.attributes.get("friendly_name") if state else None
+
+    def mobile_notify_service(self, person: str) -> str | None:
+        """``notify.mobile_app_*`` déduit des suivis d'appareil de la personne, si le service existe."""
+        state = self.hass.states.get(person)
+        for tracker in (state.attributes.get("device_trackers") or []) if state else []:
+            name = f"mobile_app_{str(tracker).split('.', 1)[-1]}"
+            if self.hass.services.has_service("notify", name):
+                return f"notify.{name}"
+        return None
 
     def _settings(self, prop: dict[str, Any]) -> Settings:
         return Settings(
@@ -126,7 +206,8 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
                         text = await resp.text()
             except (aiohttp.ClientError, TimeoutError) as err:
                 # L'URL iCal est un secret (contient un jeton) : jamais dans les logs
-                raise UpdateFailed(f"Flux iCal inaccessible ({type(err).__name__})") from err
+                raise UpdateFailed(translation_domain=DOMAIN, translation_key="ical_unreachable",
+                                   translation_placeholders={"error": type(err).__name__}) from err
             for res in parse_ics(
                 text, default_tz=tz, checkin=checkin, checkout=checkout, ignore_patterns=patterns
             ):
@@ -151,6 +232,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
     async def _async_update_data(self) -> dict[str, PropertyState]:
         now = dt_util.utcnow()
         data: dict[str, PropertyState] = {}
+        self._raised = set()
         for prop in self.properties:
             state = PropertyState(prop[CONF_PROP_ID], prop[CONF_PROP_NAME])
             data[state.property_id] = state
@@ -159,13 +241,14 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
             except (UpdateFailed, HomeAssistantError) as err:
                 # Flux KO : on NE touche PAS aux codes (un flux vide supprimerait tout)
                 state.last_error = str(err)
+                self._raise_issue(f"calendar_{state.property_id}", "calendar_unreachable", {"property": state.name})
                 if self.data and state.property_id in self.data:
                     state.reservations = self.data[state.property_id].reservations
                 continue
             try:
                 await self._sync_property(now, prop, state)
             except NukiApiAuthError as err:
-                raise ConfigEntryAuthFailed("Jeton Nuki Web invalide") from err
+                raise ConfigEntryAuthFailed(translation_domain=DOMAIN, translation_key="auth_failed") from err
             except NukiApiRateLimitError:
                 state.last_error = "rate_limited"
                 _LOGGER.warning("Limite de requêtes Nuki atteinte, nouvelle tentative au prochain cycle")
@@ -173,8 +256,54 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
                 state.last_error = f"nuki_{err.status}"
                 _LOGGER.warning("Erreur API Nuki (%s) pour %s", err.status, state.name)
         self._prune_fired(data)
+        self._prune_arrivals(now)
+        self._clear_stale_issues()
+        for st in data.values():
+            st.real_arrivals = self._arrivals_of(st.property_id)
         await self._save()
         return data
+
+    def _arrivals_of(self, property_id: str) -> dict[str, str]:
+        prefix = f"{property_id}:"
+        return {k[len(prefix):]: v for k, v in self._stored.get("real_arrivals", {}).items() if k.startswith(prefix)}
+
+    def _prune_arrivals(self, now: datetime) -> None:
+        cutoff = (now - timedelta(days=120)).isoformat()
+        arrivals = self._stored.setdefault("real_arrivals", {})
+        for k in [k for k, v in arrivals.items() if v < cutoff]:
+            arrivals.pop(k, None)
+
+    async def async_note_arrival(self, property_id: str, key: str, when: datetime, *, silent: bool = False) -> None:
+        """Enregistre l'arrivée réelle d'un séjour (première ouverture par le code du séjour)."""
+        store_key = f"{property_id}:{key}"
+        arrivals = self._stored.setdefault("real_arrivals", {})
+        if store_key in arrivals:
+            return
+        arrivals[store_key] = when.isoformat()
+        await self._save()
+        state = (self.data or {}).get(property_id)
+        if state is not None:
+            state.real_arrivals[key] = when.isoformat()
+            if not silent:
+                res = next((r for r in state.reservations if reservation_key(property_id, r.uid) == key), None)
+                self.hass.bus.async_fire(EVENT_GUEST_ARRIVED, {
+                    "property_id": property_id, "property_name": state.name, "reservation_key": key,
+                    "arrived": when.isoformat(),
+                    "start": res.start.isoformat() if res else None, "end": res.end.isoformat() if res else None,
+                    "location": self.location_of(self.prop_by_id(property_id)),
+                })
+                self._notify(f"Arrivée réelle détectée au logement {state.name}.")
+            self.async_update_listeners()
+
+    def real_arrival(self, property_id: str, key: str) -> str | None:
+        return self._stored.get("real_arrivals", {}).get(f"{property_id}:{key}")
+
+    def get_cursor(self, lock_id: str) -> dict[str, Any] | None:
+        return self._stored.setdefault("log_cursors", {}).get(lock_id)
+
+    async def async_set_cursor(self, lock_id: str, cursor: dict[str, Any]) -> None:
+        self._stored.setdefault("log_cursors", {})[lock_id] = cursor
+        await self._save()
 
     def _pending_key(self, lock: str, name: str) -> str:
         return f"{lock}:{name}"
@@ -190,6 +319,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
         settings = self._settings(prop)
         locks = [str(x) for x in prop.get(CONF_LOCKS, [])]
         self._prune_pending(now)
+        self._windows.update(await self._profile_windows(now, prop))
         auths_by_lock = {lock: await self.api.async_get_auths(lock) for lock in locks}
         used = set()
         for auths in auths_by_lock.values():
@@ -200,33 +330,49 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
             except NukiApiError:
                 lock_info = {}
             if lock_info and not is_keypad_paired(lock_info):
-                self._notify_persistent(
-                    f"nokeypad_{lock}",
-                    f"{state.name} : aucun Keypad appairé à la serrure (keypadPaired / keypad2Paired). "
-                    "Les codes ne pourront pas être utilisés sur un clavier.",
-                )
+                self._raise_issue(f"nokeypad_{lock}", "no_keypad", {"property": state.name, "lock": lock[-4:]})
             plan = build_plan(now, state.reservations, auths, settings)
             # Évite un doublon si un PUT 204 n'est pas encore visible (~16 s observés)
             pending = self._stored.setdefault("pending", {})
             plan.creates = [c for c in plan.creates if self._pending_key(lock, c.name) not in pending]
             managed_total = sum(1 for a in keypad_auths(auths) if parse_managed_name(settings.prefix, a.get("name")))
             if limit_destructive(plan, managed_total):
-                self._notify_persistent(
-                    f"guard_{state.property_id}",
-                    f"{state.name} : suppression massive de codes bloquée (flux calendrier suspect).",
-                )
+                self._raise_issue(f"guard_{state.property_id}", "mass_delete_blocked", {"property": state.name})
             if self._only_deletes:
                 plan.creates.clear()
                 plan.updates.clear()
             state.pending_guard += len(plan.blocked_by_guard)
             if plan.blocked_by_guard:
-                self._notify_persistent(
-                    f"limit_{lock}",
-                    f"{state.name} : {len(keypad_auths(auths))}/{KEYPAD_CODE_LIMIT} codes Keypad sur la serrure, "
-                    "créations différées. Nettoyez les codes inutilisés.",
+                self._raise_issue(
+                    f"limit_{lock}", "code_limit",
+                    {"property": state.name, "count": str(len(keypad_auths(auths))), "limit": str(KEYPAD_CODE_LIMIT)},
                 )
             await self._execute(lock, settings, state, plan, used)
             state.keypad_counts[lock] = plan.keypad_count_after
+            if plan.creates or plan.updates or plan.deletes:
+                await asyncio.sleep(API_PAUSE)
+                auths_by_lock[lock] = await self.api.async_get_auths(lock)  # état après écritures
+        await self._sync_profiles(now, prop, state, auths_by_lock, used)
+        self._index_auths(state, settings, auths_by_lock, now)
+
+    def _index_auths(self, state: PropertyState, settings: Settings, auths_by_lock: dict[str, list[dict[str, Any]]], now: datetime) -> None:
+        """Résumés sans PIN, index des types et état du code de chaque séjour."""
+        pending = self._stored.setdefault("pending", {})
+        for lock, auths in auths_by_lock.items():
+            state.auth_summaries[lock] = summarize_auths(auths, settings.prefix, show_names=self.show_auth_names)
+            self.auth_index[lock] = {str(a["id"]): {"type": a.get("type")} for a in auths if a.get("id")}
+        for res in state.reservations:
+            key = reservation_key(settings.property_id, res.uid)
+            name = managed_name(settings.prefix, key)
+            found = []
+            for lock, auths in auths_by_lock.items():
+                present = {a.get("name") for a in keypad_auths(auths)}
+                pend = {k.split(":", 1)[1] for k in pending if k.startswith(f"{lock}:")}
+                found.append(code_status(now, res, settings, present, pend, name))
+            for wanted in ("pending", "active", "planned", "deleted"):
+                if wanted in found:
+                    state.code_status[key] = wanted
+                    break
 
     async def _execute(self, lock: str, s: Settings, state: PropertyState, plan: Plan, used: set) -> None:
         for d in plan.deletes:
@@ -238,7 +384,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
             if leftover is not None:
                 _LOGGER.warning("Suppression pas encore visible sur la serrure (id masqué)")
             self._stored["codes"].pop(f"{s.property_id}:{d.key}", None)
-            self._stored.setdefault("pending", {}).pop(self._pending_key(lock, f"{s.prefix}{d.key}" if d.key else ""), None)
+            self._stored.setdefault("pending", {}).pop(self._pending_key(lock, managed_name(s.prefix, d.key) if d.key else ""), None)
             await asyncio.sleep(API_PAUSE)
         for u in plan.updates:
             await self.api.async_update_auth_dates(
@@ -267,8 +413,276 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
                 _LOGGER.warning("Création acceptée (204) mais pas encore visible après %s s", AUTH_PROPAGATION_TIMEOUT)
             else:
                 self._stored.setdefault("pending", {}).pop(self._pending_key(lock, c.name), None)
+            self.hass.bus.async_fire(EVENT_CODE_CREATED, {
+                "property_id": s.property_id, "property_name": state.name, "kind": "guest", "key": c.key,
+                "reservation_key": c.key, "valid_from": c.allowed_from.isoformat(), "valid_until": c.allowed_until.isoformat(),
+                "location": self.location_of(self.prop_by_id(s.property_id)),
+            })
             self._notify(f"Code Keypad créé pour {state.name} (séjour du {c.allowed_from:%d/%m}).")
             await asyncio.sleep(API_PAUSE)
+
+    # ------------------------------------------------------------ profils d'accès
+    async def _profile_windows(self, now: datetime, prop: dict[str, Any]) -> dict[str, tuple[datetime, datetime] | None]:
+        """Fenêtre (en cours ou prochaine) des profils pilotés par un calendrier Home Assistant."""
+        out: dict[str, tuple[datetime, datetime] | None] = {}
+        tz = dt_util.get_default_time_zone()
+        for p in self.profiles_of(prop):
+            if not p.calendar_entity:
+                continue
+            out[p.id] = None
+            try:
+                resp = await self.hass.services.async_call(
+                    "calendar", "get_events",
+                    {"entity_id": p.calendar_entity, "start_date_time": now - timedelta(days=1),
+                     "end_date_time": now + timedelta(days=60)},
+                    blocking=True, return_response=True,
+                )
+            except HomeAssistantError:
+                continue
+            best: tuple[datetime, datetime] | None = None
+            for ev in (resp or {}).get(p.calendar_entity, {}).get("events", []):
+                s_raw, e_raw = str(ev["start"]), str(ev["end"])
+                s_dt = dt_util.parse_datetime(s_raw)
+                e_dt = dt_util.parse_datetime(e_raw)
+                if s_dt is None or e_dt is None:  # jour entier : toute la journée, fin exclusive
+                    d1, d2 = dt_util.parse_date(s_raw), dt_util.parse_date(e_raw)
+                    if d1 is None or d2 is None:
+                        continue
+                    s_dt = datetime.combine(d1, time(0, 0), tz)
+                    e_dt = datetime.combine(d2 - timedelta(days=1), time(23, 59), tz)
+                if e_dt > now and (best is None or s_dt < best[0]):
+                    best = (s_dt, e_dt)
+            out[p.id] = best
+        return out
+
+    async def _sync_profiles(
+        self, now: datetime, prop: dict[str, Any], state: PropertyState,
+        auths_by_lock: dict[str, list[dict[str, Any]]], used: set[Any],
+    ) -> None:
+        settings = self._settings(prop)
+        tz = dt_util.get_default_time_zone()
+        slots = self.slots_of(prop)
+        known = self.all_slot_keys()
+        for lock, auths in list(auths_by_lock.items()):
+            plan = plan_profiles(
+                now, slots, auths, prefix=settings.prefix, tz=tz, soft_limit=KEYPAD_CODE_SOFT_LIMIT,
+                known_keys=known, create_days=settings.create_days_before, windows=self._windows,
+            )
+            pending = self._stored.setdefault("pending", {})
+            plan.creates = [c for c in plan.creates if self._pending_key(lock, c.want.name) not in pending]
+            if self._only_deletes:
+                plan.creates.clear()
+                plan.updates.clear()
+            if plan.blocked:
+                self._raise_issue(
+                    f"limit_{lock}", "code_limit",
+                    {"property": state.name, "count": str(len(keypad_auths(auths))), "limit": str(KEYPAD_CODE_LIMIT)},
+                )
+            if not (plan.creates or plan.updates or plan.deletes):
+                continue
+            await self._execute_profiles(lock, prop, state, plan, used)
+            await asyncio.sleep(API_PAUSE)
+            auths_by_lock[lock] = await self.api.async_get_auths(lock)
+            state.keypad_counts[lock] = len(keypad_auths(auths_by_lock[lock]))
+        state.profiles = self._profile_view(now, prop, auths_by_lock)
+
+    async def _execute_profiles(self, lock: str, prop: dict[str, Any], state: PropertyState, plan: Any, used: set[Any]) -> None:
+        pid = state.property_id
+        for d in plan.deletes:
+            await self.api.async_delete_auth(lock, d.auth_id)
+            await self.api.async_wait_for_auth(
+                lock, auth_id=d.auth_id, present=False, timeout=AUTH_PROPAGATION_TIMEOUT, interval=AUTH_PROPAGATION_INTERVAL)
+            if d.reason != "rebuild":  # « rebuild » garde le même code
+                self._stored["codes"].pop(f"{pid}:{d.key}", None)
+            await asyncio.sleep(API_PAUSE)
+        for u in plan.updates:
+            await self.api.async_update_auth(lock, u.auth_id, u.payload)
+            await asyncio.sleep(API_PAUSE)
+        for c in plan.creates:
+            skey = f"{pid}:{c.key}"
+            code = self._stored["codes"].get(skey)
+            if code is None:
+                code = generate_code(used)
+                self._stored["codes"][skey] = code  # persistant AVANT l'appel API
+                await self._save()
+            used.add(code)
+            w = c.want
+            await self.api.async_create_keypad_code(
+                lock, name=w.name, code=code,
+                allowed_from=to_nuki_date(w.frm) if w.frm else None,
+                allowed_until=to_nuki_date(w.until) if w.until else None,
+                allowed_weekdays=w.weekdays, allowed_from_time=w.time_from, allowed_until_time=w.time_until,
+            )
+            appeared = await self.api.async_wait_for_auth(
+                lock, name=w.name, present=True, timeout=AUTH_PROPAGATION_TIMEOUT, interval=AUTH_PROPAGATION_INTERVAL)
+            pending = self._stored.setdefault("pending", {})
+            if appeared is None:
+                pending[self._pending_key(lock, w.name)] = dt_util.utcnow().timestamp()
+            else:
+                pending.pop(self._pending_key(lock, w.name), None)
+            self.hass.bus.async_fire(EVENT_CODE_CREATED, {
+                "property_id": pid, "property_name": state.name, "kind": c.kind, "key": c.key,
+                "profile_id": c.profile_id, "member": c.person, "member_name": self.person_name(c.person),
+                "valid_from": w.frm.isoformat() if w.frm else None, "valid_until": w.until.isoformat() if w.until else None,
+                "location": self.location_of(prop),
+            })
+            await asyncio.sleep(API_PAUSE)
+
+    def _profile_view(self, now: datetime, prop: dict[str, Any], auths_by_lock: dict[str, list[dict[str, Any]]]) -> list[dict[str, Any]]:
+        """Vue exposable des profils : statut agrégé, dernier passage, membres (aucun code, aucun nom Nuki)."""
+        tz = dt_util.get_default_time_zone()
+        settings = self._settings(prop)
+        pid = prop[CONF_PROP_ID]
+        pending = self._stored.get("pending", {})
+        last = self._stored.get("profile_last", {})
+        out: list[dict[str, Any]] = []
+        for p in self.profiles_of(prop):
+            window = self._windows.get(p.id) if p.calendar_entity else None
+            members: list[dict[str, Any]] = []
+            statuses: list[str] = []
+            for slot in expand(p):
+                name = desired(p, settings.prefix, tz, window, slot.key).name
+                per_lock = []
+                for lock, auths in auths_by_lock.items():
+                    present = any(a.get("name") == name for a in keypad_auths(auths)) or f"{lock}:{name}" in pending
+                    per_lock.append(profile_status(now, p, tz, present=present, window=window, create_days=settings.create_days_before))
+                st = "pending" if "pending" in per_lock else (per_lock[0] if per_lock else "scheduled")
+                statuses.append(st)
+                members.append({
+                    "key": slot.key, "entity": slot.person, "name": self.person_name(slot.person) if slot.person else None,
+                    "status": st, "last_pass": last.get(f"{pid}:{slot.key}"),
+                })
+            agg = "pending" if "pending" in statuses else (statuses[0] if statuses else "scheduled")
+            passes = [m["last_pass"] for m in members if m["last_pass"]]
+            out.append({
+                "id": p.id, "kind": p.kind, "label": p.label, "enabled": p.enabled, "status": agg,
+                "weekdays": list(p.weekdays), "time_from": profile_to_dict(p)["time_from"], "time_until": profile_to_dict(p)["time_until"],
+                "date_from": p.date_from.isoformat() if p.date_from else None, "date_to": p.date_to.isoformat() if p.date_to else None,
+                "calendar_entity": p.calendar_entity, "notify": p.notify, "notify_member": p.notify_member,
+                "window": [window[0].isoformat(), window[1].isoformat()] if window else None,
+                "members": members if p.members else [], "last_pass": max(passes) if passes else None,
+            })
+        return out
+
+    async def async_note_profile_pass(self, lock_id: str, ev: Any, *, silent: bool) -> None:
+        """Enregistre un passage d'un code de profil (dernier passage, historique, événement, notifications)."""
+        if not (ev.profile_key and ev.category == "lock" and ev.success and ev.trigger == "keypad" and ev.action in _UNLOCK_ACTIONS):
+            return
+        for prop in self.properties_of_lock(lock_id):
+            slot = next((s for s in self.slots_of(prop) if s.key == ev.profile_key), None)
+            if slot is None:
+                continue
+            pid = prop[CONF_PROP_ID]
+            skey = f"{pid}:{slot.key}"
+            when = ev.date.isoformat()
+            last = self._stored.setdefault("profile_last", {})
+            if last.get(skey) and last[skey] >= when:
+                return
+            last[skey] = when
+            hist = self._stored.setdefault("profile_history", [])
+            hist.append({"date": when, "property_id": pid, "profile_id": slot.profile.id, "key": slot.key,
+                         "kind": slot.profile.kind, "member": slot.person, "action": ev.action})
+            del hist[:-PROFILE_HISTORY_MAX]
+            await self._save()
+            state = (self.data or {}).get(pid)
+            if state is not None:
+                for view in state.profiles:
+                    if view["id"] == slot.profile.id:
+                        view["last_pass"] = when
+                        for m in view["members"]:
+                            if m["key"] == slot.key:
+                                m["last_pass"] = when
+            self.async_update_listeners()
+            if silent:
+                return
+            who = self.person_name(slot.person) or slot.profile.label  # local uniquement
+            self.hass.bus.async_fire(EVENT_PROFILE_ACCESS, {
+                "property_id": pid, "property_name": prop[CONF_PROP_NAME], "profile_id": slot.profile.id,
+                "kind": slot.profile.kind, "label": slot.profile.label, "member": slot.person, "member_name": self.person_name(slot.person),
+                "date": when, "action": ev.action, "location": self.location_of(prop),
+            })
+            if slot.profile.notify:
+                self._notify(f"{who} : passage à {dt_util.as_local(ev.date):%H:%M} ({prop[CONF_PROP_NAME]}).")
+            if slot.profile.notify_member and slot.person and (svc := self.mobile_notify_service(slot.person)):
+                self._notify_service(svc, f"Accès {prop[CONF_PROP_NAME]} : passage enregistré à {dt_util.as_local(ev.date):%H:%M}.")
+            return
+
+    def profile_history(self, property_id: str | None = None, limit: int = 50) -> list[dict[str, Any]]:
+        """Historique local (plus récent d'abord) avec libellés résolus localement."""
+        out = []
+        for h in reversed(self._stored.get("profile_history", [])):
+            if property_id and h["property_id"] != property_id:
+                continue
+            prop = self.prop_by_id(h["property_id"])
+            prof = next((p for p in self.profiles_of(prop) if p.id == h["profile_id"]), None) if prop else None
+            out.append({**h, "label": prof.label if prof else None, "member_name": self.person_name(h.get("member"))})
+            if len(out) >= limit:
+                break
+        return out
+
+    # --- CRUD (options de l'entrée ; rechargement seulement si des entités doivent changer) ---
+    async def _write_profiles(self, property_id: str, profiles: list[Profile], *, reload: bool = True) -> None:
+        props = []
+        for p in self.properties:
+            if p[CONF_PROP_ID] == property_id:
+                p = {**p, CONF_PROFILES: [profile_to_dict(x) for x in profiles]}
+            props.append(p)
+        changed = self.hass.config_entries.async_update_entry(
+            self.entry, options={**self.entry.options, "properties": props})
+        if changed and reload:
+            # Pas d'écouteur de mise à jour : le rechargement (nouvelles entités) est demandé explicitement.
+            self.hass.config_entries.async_schedule_reload(self.entry.entry_id)
+        else:
+            await self.async_request_refresh()
+
+    async def async_upsert_profile(self, property_id: str, data: dict[str, Any], profile_id: str | None = None) -> str:
+        prop = self.prop_by_id(property_id)
+        if prop is None:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="unknown_property")
+        profiles = self.profiles_of(prop)
+        existing = next((p for p in profiles if p.id == profile_id), None) if profile_id else None
+        if profile_id and existing is None:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="profile_not_found")
+        merged = {**(profile_to_dict(existing) if existing else {}), **{k: v for k, v in data.items() if v is not None}}
+        new = parse_profile(merged, profile_id=profile_id or new_profile_id())
+        reload = existing is None or existing.label != new.label or existing.members != new.members
+        await self._write_profiles(
+            property_id, [new if p.id == new.id else p for p in profiles] if existing else [*profiles, new], reload=reload)
+        return new.id
+
+    async def async_delete_profile(self, property_id: str, profile_id: str) -> None:
+        prop = self.prop_by_id(property_id)
+        profiles = self.profiles_of(prop) if prop else []
+        if not any(p.id == profile_id for p in profiles):
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="profile_not_found")
+        await self._write_profiles(property_id, [p for p in profiles if p.id != profile_id])
+
+    async def async_set_profile_enabled(self, property_id: str, profile_id: str, enabled: bool) -> None:
+        await self.async_upsert_profile(property_id, {"enabled": enabled}, profile_id)
+
+    def access_info(self, property_id: str, *, key: str | None = None, profile_id: str | None = None, person: str | None = None) -> dict[str, Any]:
+        """Code (si présent) + adresse + liens pour un message d'accueil. Réservé aux administrateurs."""
+        prop = self.prop_by_id(property_id)
+        if prop is None:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="unknown_property")
+        slot_key, kind = key, "guest"
+        if profile_id:
+            profile = next((p for p in self.profiles_of(prop) if p.id == profile_id), None)
+            if profile is None:
+                raise HomeAssistantError(translation_domain=DOMAIN, translation_key="profile_not_found")
+            slots = expand(profile)
+            slot = next((s for s in slots if s.person == person), slots[0]) if person else slots[0]
+            slot_key, kind = slot.key, profile.kind
+        info: dict[str, Any] = {
+            "property_id": property_id, "property_name": prop[CONF_PROP_NAME], "kind": kind,
+            "code": self._stored["codes"].get(f"{property_id}:{slot_key}") if slot_key else None,
+            "location": self.location_of(prop),
+        }
+        state = (self.data or {}).get(property_id)
+        res = next((r for r in (state.reservations if state else []) if key and reservation_key(property_id, r.uid) == key), None)
+        if res:
+            info.update(arrival=res.start.isoformat(), departure=res.end.isoformat())
+        return info
 
     # ------------------------------------------------------------ événements
     def _prune_fired(self, data: dict[str, PropertyState]) -> None:
@@ -290,6 +704,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
                     "reservation_key": key.split(":")[1],
                     "start": res.start.isoformat(), "end": res.end.isoformat(),
                     "nights": max(1, (res.end.date() - res.start.date()).days),
+                    "location": self.location_of(self.prop_by_id(state.property_id)),
                 }
                 if res.start <= now < res.end and key not in self._stored["arrived"]:
                     self._stored["arrived"].append(key)
@@ -323,7 +738,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
         prop = next((p for p in self.properties if p[CONF_PROP_ID] == property_id), None)
         if prop is None:
             raise HomeAssistantError("Logement inconnu")
-        name = f"{self.prefix}{key}"
+        name = managed_name(self.prefix, key)
         for lock in prop.get(CONF_LOCKS, []):
             for a in keypad_auths(await self.api.async_get_auths(lock)):
                 if a.get("name") == name:
@@ -339,7 +754,9 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
 
     # ------------------------------------------------------------ notifications
     def _notify(self, message: str) -> None:
-        service = self.entry.options.get(CONF_NOTIFY_SERVICE)
+        self._notify_service(self.entry.options.get(CONF_NOTIFY_SERVICE), message)
+
+    def _notify_service(self, service: str | None, message: str) -> None:
         if not service or "." not in service:
             return
         domain, _, name = service.partition(".")
@@ -347,14 +764,22 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
             self.hass.services.async_call(domain, name, {"title": "Nuki Accès XA", "message": message})
         )
 
-    def _notify_persistent(self, notif_id: str, message: str) -> None:
-        self.hass.async_create_task(
-            self.hass.services.async_call(
-                "persistent_notification", "create",
-                {"title": "Nuki Accès XA", "message": message, "notification_id": f"{DOMAIN}_{notif_id}"},
-            )
-        )
+    def _raise_issue(self, issue_id: str, key: str, placeholders: dict[str, str]) -> None:
+        """Signale un problème actionnable dans Réparations (idempotent, relevé à chaque cycle)."""
+        self._raised.add(issue_id)
+        self._issues.add(issue_id)
+        async_raise_issue(self.hass, self.entry, issue_id, key, placeholders)
+
+    def _clear_stale_issues(self) -> None:
+        """Retire les problèmes qui ne se sont pas reproduits pendant ce cycle."""
+        for issue_id in self._issues - self._raised:
+            async_clear_issue(self.hass, self.entry, issue_id)
+        self._issues &= self._raised
 
     def current_occupancy(self, property_id: str) -> dict[str, Any]:
         state = (self.data or {}).get(property_id)
-        return occupancy(dt_util.utcnow(), state.reservations if state else [])
+        info = occupancy(dt_util.utcnow(), state.reservations if state else [])
+        cur = info["current"]
+        info["current_key"] = reservation_key(property_id, cur.uid) if cur else None
+        info["next_key"] = reservation_key(property_id, info["next"].uid) if info["next"] else None
+        return info

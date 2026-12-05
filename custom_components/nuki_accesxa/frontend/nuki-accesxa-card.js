@@ -1,0 +1,367 @@
+/* Nuki Accès XA — carte principale (serrure, séjour, accès, activité).
+ * JS pur (aucune dépendance), thèmes clair/sombre via les variables CSS de Home Assistant.
+ * Aucune donnée personnelle : pas de nom de voyageur ; le code n'est lu qu'à la demande, par un administrateur. */
+const NAC_VERSION = "0.3.0";
+const NAC_I18N = {
+  fr: {
+    title: "Nuki Accès XA", online: "En ligne", offline: "Hors ligne", battery: "Batterie", keypad: "Keypad",
+    keypad_critical: "Batterie du Keypad critique", battery_critical: "Batterie critique", charging: "En charge",
+    lock: "Verrouiller", unlock: "Déverrouiller", unlatch: "Ouvrir la porte", lock_n_go: "Lock'n'Go",
+    confirm_unlatch: "Ouvrir le loquet de la porte ?", yes: "Oui, ouvrir", cancel: "Annuler",
+    current_stay: "Séjour en cours", next_stay: "Prochain séjour", no_stay: "Aucun séjour à venir",
+    planned_arrival: "Arrivée prévue", real_arrival: "Arrivée réelle", departure: "Départ", nights: "nuit(s)",
+    code: "Code", show_code: "Afficher le code", hide_code: "Masquer", code_status: "État du code",
+    accesses: "Accès", keypad_codes: "Codes Keypad", activity: "Activité récente", no_activity: "Aucune activité récente",
+    loading: "Chargement…", error: "Erreur", not_found: "Logement ou serrure introuvable", not_yet: "pas encore",
+    door: "Porte", lock_state: "Serrure", optimistic: "confirmation en cours…", admin_only: "Réservé aux administrateurs",
+    profiles: "Intervenants", last_pass: "Dernier passage", no_pass: "aucun passage", suspend: "Suspendre", resume: "Activer", map: "Carte", no_profiles: "Aucun intervenant", every_day: "tous les jours",
+    pst: { active: "Actif", pending: "En attente", scheduled: "Planifié", suspended: "Suspendu", expired: "Expiré" },
+    kind: { cleaning: "Ménage", doctor: "Médecin", nurse: "Infirmière", guardian: "Gardien", friends: "Amis", family: "Famille", custom: "Personnalisé" },
+    wd: { mon: "Lun", tue: "Mar", wed: "Mer", thu: "Jeu", fri: "Ven", sat: "Sam", sun: "Dim" },
+    st: { planned: "Planifié", active: "Actif", deleted: "Supprimé", pending: "En attente", none: "Aucun" },
+    ls: { uncalibrated: "Non calibrée", locked: "Verrouillée", unlocking: "Déverrouillage…", unlocked: "Déverrouillée", locking: "Verrouillage…", unlatched: "Porte ouverte", unlocked_lock_n_go: "Déverrouillée (lock'n'go)", unlatching: "Ouverture…", error_wrong_code: "Code erroné", error_wrong_fingerprint: "Empreinte erronée", motor_blocked: "Moteur bloqué", undefined: "Indéfini", unknown: "Inconnu" },
+    ds: { unavailable: "Indisponible", deactivated: "Désactivé", closed: "Fermée", opened: "Ouverte", unknown: "Inconnu", calibrating: "Calibrage", uncalibrated: "Non calibré", removed: "Retiré" },
+    ev: { lock: "Verrouillage", unlock: "Déverrouillage", unlatch: "Ouverture du loquet", lock_n_go: "Lock'n'Go", door_opened: "Porte ouverte", door_closed: "Porte fermée" },
+    actor: { profile_code: "code d'un intervenant", managed_code: "code d'un séjour", keypad_code: "code Keypad", app: "application", fob: "télécommande", keypad_nfc: "Keypad NFC", unknown: "inconnu", none: "" },
+    by_type: { app: "Appli", bridge: "Bridge", fob: "Télécommande", keypad: "Keypad", keypad_nfc: "Keypad NFC", keypad_code: "Codes", z_key: "Z-Key", virtual: "Virtuel" },
+    ed: { title: "Titre", property: "Logement", lock: "Serrure", auto: "Automatique", show_buttons: "Boutons de commande", show_stay: "Séjour", show_activity: "Journal d'activité", show_profiles: "Intervenants", show_map: "Section carte (repliable)", show_battery: "Batterie et état", activity_count: "Entrées d'activité", accent_color: "Couleur d'accent", language: "Langue" },
+  },
+  en: {
+    title: "Nuki Accès XA", online: "Online", offline: "Offline", battery: "Battery", keypad: "Keypad",
+    keypad_critical: "Keypad battery critical", battery_critical: "Battery critical", charging: "Charging",
+    lock: "Lock", unlock: "Unlock", unlatch: "Open door", lock_n_go: "Lock'n'Go",
+    confirm_unlatch: "Unlatch the door?", yes: "Yes, unlatch", cancel: "Cancel",
+    current_stay: "Current stay", next_stay: "Next stay", no_stay: "No upcoming stay",
+    planned_arrival: "Planned arrival", real_arrival: "Actual arrival", departure: "Departure", nights: "night(s)",
+    code: "Code", show_code: "Show code", hide_code: "Hide", code_status: "Code status",
+    accesses: "Accesses", keypad_codes: "Keypad codes", activity: "Recent activity", no_activity: "No recent activity",
+    loading: "Loading…", error: "Error", not_found: "Property or lock not found", not_yet: "not yet",
+    door: "Door", lock_state: "Lock", optimistic: "confirming…", admin_only: "Administrators only",
+    profiles: "Visitors & services", last_pass: "Last passage", no_pass: "no passage yet", suspend: "Suspend", resume: "Resume", map: "Map", no_profiles: "No access profile", every_day: "every day",
+    pst: { active: "Active", pending: "Pending", scheduled: "Scheduled", suspended: "Suspended", expired: "Expired" },
+    kind: { cleaning: "Cleaning", doctor: "Doctor", nurse: "Nurse", guardian: "Caretaker", friends: "Friends", family: "Family", custom: "Custom" },
+    wd: { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" },
+    st: { planned: "Planned", active: "Active", deleted: "Deleted", pending: "Pending", none: "None" },
+    ls: { uncalibrated: "Not calibrated", locked: "Locked", unlocking: "Unlocking…", unlocked: "Unlocked", locking: "Locking…", unlatched: "Door open", unlocked_lock_n_go: "Unlocked (lock'n'go)", unlatching: "Unlatching…", error_wrong_code: "Wrong code", error_wrong_fingerprint: "Wrong fingerprint", motor_blocked: "Motor blocked", undefined: "Undefined", unknown: "Unknown" },
+    ds: { unavailable: "Unavailable", deactivated: "Deactivated", closed: "Closed", opened: "Open", unknown: "Unknown", calibrating: "Calibrating", uncalibrated: "Not calibrated", removed: "Removed" },
+    ev: { lock: "Locked", unlock: "Unlocked", unlatch: "Unlatched", lock_n_go: "Lock'n'Go", door_opened: "Door opened", door_closed: "Door closed" },
+    actor: { profile_code: "access profile code", managed_code: "stay code", keypad_code: "Keypad code", app: "app", fob: "fob", keypad_nfc: "Keypad NFC", unknown: "unknown", none: "" },
+    by_type: { app: "App", bridge: "Bridge", fob: "Fob", keypad: "Keypad", keypad_nfc: "Keypad NFC", keypad_code: "Codes", z_key: "Z-Key", virtual: "Virtual" },
+    ed: { title: "Title", property: "Property", lock: "Lock", auto: "Automatic", show_buttons: "Control buttons", show_stay: "Stay", show_activity: "Activity log", show_profiles: "Visitors & services", show_map: "Map section (collapsible)", show_battery: "Battery and status", activity_count: "Activity entries", accent_color: "Accent color", language: "Language" },
+  },
+};
+const NAC_ICON = {
+  locked: "mdi:lock", unlocked: "mdi:lock-open-variant", unlatched: "mdi:lock-open", unlocking: "mdi:lock-clock",
+  locking: "mdi:lock-clock", unlatching: "mdi:lock-clock", motor_blocked: "mdi:lock-alert", uncalibrated: "mdi:lock-alert",
+};
+const nacEsc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function nacLang(hass, cfg) {
+  const l = (cfg && cfg.language) || (hass && (hass.locale?.language || hass.language)) || "en";
+  return String(l).toLowerCase().startsWith("fr") ? "fr" : "en";
+}
+
+class NukiAccesXaCard extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._data = null; this._error = null; this._timer = null; this._confirm = false;
+    this._code = null; this._codeTimer = null; this._busy = false; this._lastFetch = 0; this._mapOpen = false; this._mapHandle = null;
+  }
+  setConfig(config) {
+    this._config = { show_buttons: true, show_stay: true, show_activity: true, show_battery: true, show_profiles: true, show_map: true, activity_count: 5, ...config };
+    this._render();
+  }
+  set hass(hass) {
+    const first = !this._hass;
+    this._hass = hass;
+    if (first || Date.now() - this._lastFetch > 30000) this._load();
+  }
+  connectedCallback() { this._timer = setInterval(() => this._load(), 60000); }
+  disconnectedCallback() { clearInterval(this._timer); clearTimeout(this._codeTimer); if (this._mapHandle) { this._mapHandle.destroy(); this._mapHandle = null; } }
+  getCardSize() { return 6; }
+  getGridOptions() { return { columns: 12, min_columns: 6, rows: "auto" }; }
+  static getConfigElement() { return document.createElement("nuki-accesxa-card-editor"); }
+  static getStubConfig() { return { show_buttons: true, show_stay: true, show_activity: true, show_battery: true }; }
+
+  async _load() {
+    if (!this._hass || this._loading) return;
+    this._loading = true;
+    try {
+      this._data = await this._hass.callWS({ type: "nuki_accesxa/overview" });
+      this._error = null; this._lastFetch = Date.now();
+    } catch (e) { this._error = e?.message || String(e); }
+    this._loading = false;
+    this._render();
+  }
+  _pick() {
+    const d = this._data; if (!d) return {};
+    const c = this._config;
+    const prop = d.properties.find((p) => p.id === c.property) || (c.property ? null : d.properties[0]) || null;
+    const lockId = c.lock || (prop && prop.locks[0]) || Object.keys(d.locks)[0];
+    return { prop, lockId, lock: d.locks[lockId] };
+  }
+  async _action(action) {
+    const { lockId } = this._pick();
+    if (!lockId || this._busy) return;
+    this._busy = true; this._confirm = false; this._render();
+    try {
+      await this._hass.callService("nuki_accesxa", "lock_action", { smartlock_id: lockId, action });
+      [4000, 9000, 16000].forEach((ms) => setTimeout(() => this._load(), ms));
+    } catch (e) { this._error = e?.message || String(e); }
+    this._busy = false; this._load();
+  }
+  async _toggleProfile(propId, profileId, enable) {
+    if (this._busy) return;
+    this._busy = true; this._render();
+    try {
+      await this._hass.callService("nuki_accesxa", "set_profile_enabled", { property_id: propId, profile_id: profileId, enabled: enable });
+      [1500, 6000, 18000].forEach((ms) => setTimeout(() => this._load(), ms));
+    } catch (e) { this._error = e?.message || String(e); }
+    this._busy = false; this._load();
+  }
+  _schedule(t, p) {
+    const days = p.weekdays.length === 7 ? t.every_day : p.weekdays.map((d) => t.wd[d] || d).join(" ");
+    const dates = p.date_from || p.date_to ? ` · ${p.date_from ? this._fmt(p.date_from, false) : "…"} → ${p.date_to ? this._fmt(p.date_to, false) : "…"}` : "";
+    return `${days} · ${p.time_from}–${p.time_until}${dates}`;
+  }
+  _profilesHtml(t, prop, admin) {
+    const list = prop.profiles || [];
+    let h = `<div class="sec-t">${t.profiles}</div>`;
+    if (!list.length) return h + `<div class="muted">${t.no_profiles}</div>`;
+    const icon = { cleaning: "mdi:broom", doctor: "mdi:stethoscope", nurse: "mdi:medical-bag", guardian: "mdi:shield-home", friends: "mdi:account-group", family: "mdi:human-family", custom: "mdi:account-key" };
+    h += `<div class="plist">` + list.map((p) => {
+      const cls = p.status === "active" ? "ok" : p.status === "pending" ? "warn" : p.status === "suspended" || p.status === "expired" ? "bad" : "";
+      const who = (p.members || []).map((m) => `<span class="chip" title="${nacEsc(t.last_pass)}: ${m.last_pass ? nacEsc(this._fmt(m.last_pass)) : t.no_pass}">${nacEsc(m.name || m.entity)}</span>`).join("");
+      return `<div class="prof"><div class="ph"><span class="pt"><ha-icon icon="${icon[p.kind] || icon.custom}"></ha-icon><b>${nacEsc(p.label)}</b> <span class="muted">${nacEsc(t.kind[p.kind] || p.kind)}</span></span>
+        <span class="chip ${cls}">${nacEsc(t.pst[p.status] || p.status)}</span></div>
+        <div class="muted">${nacEsc(this._schedule(t, p))}</div>
+        <div class="muted">${t.last_pass} : ${p.last_pass ? nacEsc(this._fmt(p.last_pass)) : t.no_pass}</div>
+        ${who ? `<div class="chips">${who}</div>` : ""}
+        ${admin ? `<button class="sec" data-act="profile" data-prop="${nacEsc(prop.id)}" data-pid="${nacEsc(p.id)}" data-enable="${p.enabled ? "0" : "1"}" ${this._busy ? "disabled" : ""}><ha-icon icon="${p.enabled ? "mdi:pause-circle-outline" : "mdi:play-circle-outline"}"></ha-icon> ${p.enabled ? t.suspend : t.resume}</button>` : ""}</div>`;
+    }).join("") + `</div>`;
+    return h;
+  }
+  _mapHtml(t, prop) {
+    const M = window.NukiAccesXaMap;
+    if (!M || !prop) return "";
+    const pts = M.points(this._data, this._hass, { properties: [prop.id] });
+    if (!pts.length) return "";
+    return `<details class="mapsec" ${this._mapOpen ? "open" : ""}><summary>${t.map}</summary><div id="nac-map"></div></details>`;
+  }
+  _mountMap() {
+    const M = window.NukiAccesXaMap, el = this.shadowRoot.getElementById("nac-map");
+    if (this._mapHandle) { this._mapHandle.destroy(); this._mapHandle = null; }
+    this.shadowRoot.querySelectorAll(".nac-links").forEach((n) => n.remove());
+    if (!M || !el || !this._mapOpen) return;
+    const { prop } = this._pick();
+    const t = M.i18n[M.lang(this._hass, this._config)];
+    const pts = M.points(this._data, this._hass, { properties: [prop.id] });
+    M.mount(el, pts, { zoom: 15, height: 220, dark: !!this._hass?.themes?.darkMode, t }).then((h) => { this._mapHandle = h; });
+    el.insertAdjacentHTML("afterend", pts.filter((p) => p.kind === "property" && p.links && p.links.google_maps).map((p) => `<div class="mlinks nac-links">${M.linksHtml(p.links, t)}</div>`).join(""));
+  }
+  async _showCode(prop, key) {
+    if (this._code) { this._code = null; clearTimeout(this._codeTimer); this._render(); return; }
+    try {
+      const r = await this._hass.callWS({ type: "nuki_accesxa/get_code", property_id: prop, reservation_key: key });
+      this._code = { key, value: r.code };
+      clearTimeout(this._codeTimer);
+      this._codeTimer = setTimeout(() => { this._code = null; this._render(); }, 15000);
+    } catch (e) { this._error = e?.message || String(e); }
+    this._render();
+  }
+  _fmt(iso, withTime = true) {
+    if (!iso) return "—";
+    const d = new Date(iso); if (isNaN(d)) return "—";
+    const lang = nacLang(this._hass, this._config);
+    return d.toLocaleString(lang, withTime ? { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" } : { day: "2-digit", month: "short" });
+  }
+  _render() {
+    if (!this._config) return;
+    const t = NAC_I18N[nacLang(this._hass, this._config)];
+    const accent = nacEsc(this._config.accent_color || "var(--primary-color)");
+    const style = `<style>
+      :host{display:block}
+      ha-card{padding:16px;--nac-accent:${accent}}
+      .hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+      .hd h2{margin:0;font-size:1.15rem;font-weight:500}
+      .chip{display:inline-flex;align-items:center;gap:4px;padding:2px 10px;border-radius:12px;font-size:.78rem;background:var(--secondary-background-color);color:var(--primary-text-color)}
+      .chip.ok{background:color-mix(in srgb,var(--success-color,#43a047) 20%,transparent);color:var(--success-color,#43a047)}
+      .chip.bad{background:color-mix(in srgb,var(--error-color,#db4437) 20%,transparent);color:var(--error-color,#db4437)}
+      .chip.warn{background:color-mix(in srgb,var(--warning-color,#ffa600) 22%,transparent);color:var(--warning-color,#ffa600)}
+      .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:12px}
+      .tile{background:var(--secondary-background-color);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:2px;min-width:0}
+      .tile .lb{font-size:.72rem;color:var(--secondary-text-color);text-transform:uppercase;letter-spacing:.04em}
+      .tile .vl{display:flex;align-items:center;gap:6px;font-size:1rem;font-weight:500}
+      .bar{height:6px;border-radius:3px;background:var(--divider-color);overflow:hidden;margin-top:4px}
+      .bar>i{display:block;height:100%;background:var(--nac-accent)}
+      .btns{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-bottom:12px}
+      button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:10px;background:var(--nac-accent);color:var(--text-primary-color,#fff)}
+      button.sec{background:var(--secondary-background-color);color:var(--primary-text-color)}
+      button:disabled{opacity:.5;cursor:default}
+      .confirm{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px;border-radius:10px;background:color-mix(in srgb,var(--warning-color,#ffa600) 18%,transparent);margin-bottom:12px}
+      .sec-t{font-size:.8rem;font-weight:600;color:var(--secondary-text-color);text-transform:uppercase;letter-spacing:.04em;margin:12px 0 6px}
+      .stay{background:var(--secondary-background-color);border-radius:12px;padding:10px}
+      .row{display:flex;justify-content:space-between;gap:8px;padding:2px 0;font-size:.9rem}
+      .row span:first-child{color:var(--secondary-text-color)}
+      .code{font-family:var(--code-font-family,monospace);letter-spacing:.15em;font-size:1.05rem}
+      .chips{display:flex;flex-wrap:wrap;gap:6px}
+      ul.log{list-style:none;margin:0;padding:0}
+      ul.log li{display:flex;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--divider-color);font-size:.85rem}
+      ul.log li:last-child{border-bottom:0}
+      ul.log time{color:var(--secondary-text-color);min-width:92px}
+      .plist{display:flex;flex-direction:column;gap:8px}
+      .prof{background:var(--secondary-background-color);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:4px}
+      .ph{display:flex;justify-content:space-between;align-items:center;gap:8px}
+      .pt{display:flex;align-items:center;gap:6px;min-width:0}
+      .prof button{align-self:flex-start;margin-top:4px;padding:6px 12px;font-size:.85rem}
+      details.mapsec{margin-top:12px;background:var(--secondary-background-color);border-radius:12px;padding:8px 10px}
+      details.mapsec summary{cursor:pointer;font-weight:600;font-size:.8rem;color:var(--secondary-text-color);text-transform:uppercase;letter-spacing:.04em}
+      details.mapsec #nac-map{margin-top:8px}
+      ${window.NukiAccesXaMap ? window.NukiAccesXaMap.css : ""}
+      .err{color:var(--error-color,#db4437);font-size:.85rem;padding:6px 0}
+      .muted{color:var(--secondary-text-color);font-size:.9rem}
+    </style>`;
+    let body;
+    if (!this._data && !this._error) body = `<div class="muted">${t.loading}</div>`;
+    else if (!this._data) body = `<div class="err">${t.error}: ${nacEsc(this._error)}</div>`;
+    else {
+      const { prop, lockId, lock } = this._pick();
+      if (!lock) body = `<div class="muted">${t.not_found}</div>`;
+      else body = this._body(t, prop, lockId, lock);
+    }
+    const title = this._config.title ?? ((this._pick().prop && this._pick().prop.name) || t.title);
+    this.shadowRoot.innerHTML = `${style}<ha-card><div class="hd"><h2>${nacEsc(title)}</h2>${this._head(t)}</div>${body}${this._error && this._data ? `<div class="err">${nacEsc(this._error)}</div>` : ""}</ha-card>`;
+    this._bind();
+  }
+  _head(t) {
+    const { lock } = this._pick(); if (!lock) return "";
+    const online = lock.snapshot?.online;
+    return `<span class="chip ${online ? "ok" : "bad"}"><ha-icon icon="mdi:${online ? "cloud-check-outline" : "cloud-off-outline"}"></ha-icon>${online ? t.online : t.offline}</span>`;
+  }
+  _body(t, prop, lockId, lock) {
+    const c = this._config, s = lock.snapshot || {}, admin = this._data.is_admin;
+    const ls = s.lock_state || "unknown";
+    let h = "";
+    if (c.show_battery) {
+      const pct = s.battery_pct, crit = s.battery_critical;
+      h += `<div class="tiles">
+        <div class="tile"><span class="lb">${t.lock_state}</span><span class="vl"><ha-icon icon="${NAC_ICON[ls] || "mdi:lock-question"}"></ha-icon>${nacEsc(t.ls[ls] || ls)}</span>${lock.optimistic ? `<span class="muted">${t.optimistic}</span>` : ""}</div>
+        <div class="tile"><span class="lb">${t.door}</span><span class="vl"><ha-icon icon="mdi:${s.door_state === "opened" ? "door-open" : "door-closed"}"></ha-icon>${nacEsc(t.ds[s.door_state] || s.door_state || "—")}</span></div>
+        <div class="tile"><span class="lb">${t.battery}</span><span class="vl">${pct ?? "—"}${pct != null ? " %" : ""}</span>${pct != null ? `<div class="bar"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></div>` : ""}
+          <span class="chips">${crit ? `<span class="chip bad">${t.battery_critical}</span>` : ""}${s.battery_charging ? `<span class="chip ok">${t.charging}</span>` : ""}${s.keypad_paired && s.keypad_battery_critical ? `<span class="chip bad">${t.keypad_critical}</span>` : ""}</span></div>
+      </div>`;
+    }
+    if (c.show_buttons && admin && !s.is_opener) {
+      h += this._confirm
+        ? `<div class="confirm"><span>${t.confirm_unlatch}</span><button data-act="unlatch_yes">${t.yes}</button><button class="sec" data-act="cancel">${t.cancel}</button></div>`
+        : `<div class="btns">
+            <button data-act="lock" ${this._busy ? "disabled" : ""}><ha-icon icon="mdi:lock"></ha-icon> ${t.lock}</button>
+            <button data-act="unlock" ${this._busy ? "disabled" : ""}><ha-icon icon="mdi:lock-open-variant"></ha-icon> ${t.unlock}</button>
+            <button class="sec" data-act="unlatch" ${this._busy ? "disabled" : ""}><ha-icon icon="mdi:door-open"></ha-icon> ${t.unlatch}</button>
+            <button class="sec" data-act="lock_n_go" ${this._busy ? "disabled" : ""}><ha-icon icon="mdi:lock-clock"></ha-icon> ${t.lock_n_go}</button>
+          </div>`;
+    }
+    if (c.show_stay && prop && prop.residence_type !== "primary") {
+      const st = prop.current || prop.next;
+      h += `<div class="sec-t">${prop.current ? t.current_stay : t.next_stay}</div>`;
+      if (!st) h += `<div class="muted">${t.no_stay}</div>`;
+      else {
+        const showing = this._code && this._code.key === st.key;
+        h += `<div class="stay">
+          <div class="row"><span>${t.planned_arrival}</span><span>${this._fmt(st.start)}</span></div>
+          <div class="row"><span>${t.real_arrival}</span><span>${st.actual_arrival ? this._fmt(st.actual_arrival) : t.not_yet}</span></div>
+          <div class="row"><span>${t.departure}</span><span>${this._fmt(st.end)}</span></div>
+          <div class="row"><span>${t.nights}</span><span>${st.nights}</span></div>
+          <div class="row"><span>${t.code_status}</span><span class="chip ${st.code_status === "active" ? "ok" : st.code_status === "pending" ? "warn" : ""}">${nacEsc(t.st[st.code_status] || st.code_status)}</span></div>
+          ${admin ? `<div class="row"><span>${t.code}</span><span class="code">${showing ? nacEsc(this._code.value) : "••••••"}</span></div>
+          <button class="sec" data-act="code" data-prop="${nacEsc(prop.id)}" data-key="${nacEsc(st.key)}">${showing ? t.hide_code : t.show_code}</button>` : ""}
+        </div>`;
+      }
+    }
+    if (c.show_profiles !== false && prop && (prop.profiles?.length || prop.residence_type === "primary")) h += this._profilesHtml(t, prop, admin);
+    if (c.show_map !== false) h += this._mapHtml(t, prop);
+    if (lock.auths) {
+      const a = lock.auths;
+      h += `<div class="sec-t">${t.accesses}</div><div class="chips">
+        <span class="chip ${a.keypad_codes >= a.limit - 10 ? "warn" : ""}">${t.keypad_codes}: ${a.keypad_codes}/${a.limit}</span>
+        ${Object.entries(a.by_type).filter(([k]) => k !== "keypad_code").map(([k, n]) => `<span class="chip">${nacEsc(t.by_type[k] || k)}: ${n}</span>`).join("")}</div>`;
+    }
+    if (c.show_activity) {
+      const items = (lock.recent || []).slice(0, Number(c.activity_count) || 5);
+      h += `<div class="sec-t">${t.activity}</div>`;
+      h += items.length ? `<ul class="log">${items.map((e) => {
+        const lbl = t.ev[e.action] || e.action;
+        const who = t.actor[e.actor_type] ?? "";
+        return `<li><time>${this._fmt(e.date)}</time><span>${nacEsc(lbl)}${who ? ` · ${nacEsc(who)}` : ""}${e.success === false ? " ⚠" : ""}</span></li>`;
+      }).join("")}</ul>` : `<div class="muted">${t.no_activity}</div>`;
+    }
+    return h;
+  }
+  _bind() {
+    this.shadowRoot.querySelectorAll("button[data-act]").forEach((b) => b.addEventListener("click", () => {
+      const a = b.dataset.act;
+      if (a === "unlatch") { this._confirm = true; this._render(); }
+      else if (a === "cancel") { this._confirm = false; this._render(); }
+      else if (a === "unlatch_yes") this._action("unlatch");
+      else if (a === "code") this._showCode(b.dataset.prop, b.dataset.key);
+      else if (a === "profile") this._toggleProfile(b.dataset.prop, b.dataset.pid, b.dataset.enable === "1");
+      else this._action(a);
+    }));
+    const det = this.shadowRoot.querySelector("details.mapsec");
+    if (det) det.addEventListener("toggle", () => { this._mapOpen = det.open; this._mountMap(); });
+    this._mountMap();
+  }
+}
+
+class NukiAccesXaCardEditor extends HTMLElement {
+  setConfig(config) { this._config = config; this._render(); }
+  set hass(hass) {
+    this._hass = hass;
+    if (!this._overview && !this._asked) {
+      this._asked = true;
+      hass.callWS({ type: "nuki_accesxa/overview" }).then((o) => { this._overview = o; this._render(); }).catch(() => {});
+    }
+    if (this._form) this._form.hass = hass;
+  }
+  _render() {
+    if (!this._config) return;
+    const t = NAC_I18N[nacLang(this._hass, this._config)].ed;
+    const props = (this._overview?.properties || []).map((p) => ({ value: p.id, label: p.name }));
+    const locks = Object.keys(this._overview?.locks || {}).map((id) => ({ value: id, label: `…${id.slice(-4)}` }));
+    const schema = [
+      { name: "title", selector: { text: {} } },
+      { name: "property", selector: { select: { options: [{ value: "", label: t.auto }, ...props], mode: "dropdown" } } },
+      { name: "lock", selector: { select: { options: [{ value: "", label: t.auto }, ...locks], mode: "dropdown" } } },
+      { type: "grid", name: "", schema: [
+        { name: "show_battery", selector: { boolean: {} } }, { name: "show_buttons", selector: { boolean: {} } },
+        { name: "show_stay", selector: { boolean: {} } }, { name: "show_activity", selector: { boolean: {} } },
+        { name: "show_profiles", selector: { boolean: {} } }, { name: "show_map", selector: { boolean: {} } } ] },
+      { name: "activity_count", selector: { number: { min: 1, max: 15, mode: "box" } } },
+      { name: "accent_color", selector: { text: {} } },
+      { name: "language", selector: { select: { options: [{ value: "", label: t.auto }, { value: "fr", label: "Français" }, { value: "en", label: "English" }], mode: "dropdown" } } },
+    ];
+    if (!this._form) {
+      this._form = document.createElement("ha-form");
+      this._form.computeLabel = (s) => t[s.name] || s.name;
+      this._form.addEventListener("value-changed", (ev) => {
+        const v = { ...ev.detail.value };
+        ["property", "lock", "language", "title", "accent_color"].forEach((k) => { if (v[k] === "" || v[k] == null) delete v[k]; });
+        this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: { ...this._config, ...v } }, bubbles: true, composed: true }));
+      });
+      this.appendChild(this._form);
+    }
+    this._form.hass = this._hass;
+    this._form.computeLabel = (s) => t[s.name] || s.name;
+    this._form.schema = schema;
+    this._form.data = { show_battery: true, show_buttons: true, show_stay: true, show_activity: true, show_profiles: true, show_map: true, activity_count: 5, property: "", lock: "", language: "", ...this._config };
+  }
+}
+
+customElements.get("nuki-accesxa-card") || customElements.define("nuki-accesxa-card", NukiAccesXaCard);
+customElements.get("nuki-accesxa-card-editor") || customElements.define("nuki-accesxa-card-editor", NukiAccesXaCardEditor);
+window.customCards = window.customCards || [];
+if (!window.customCards.some((c) => c.type === "nuki-accesxa-card")) {
+  window.customCards.push({ type: "nuki-accesxa-card", name: "Nuki Accès XA", preview: true, documentationURL: "https://github.com/XAV59213/nuki_accesxa",
+    description: "Serrure Nuki : état, batterie, commandes, séjour, intervenants, carte, accès et activité." });
+}
+console.info(`%c NUKI-ACCESXA-CARD %c ${NAC_VERSION} `, "color:#fff;background:#2196f3;font-weight:700", "color:#2196f3;background:#fff");

@@ -1,13 +1,22 @@
 {
   "domain": "nuki_accesxa",
   "name": "Nuki Accès XA",
-  "codeowners": ["@XAV59213"],
+  "codeowners": [
+    "@XAV59213"
+  ],
   "config_flow": true,
-  "dependencies": [],
+  "connectivity": [
+    "cloud"
+  ],
+  "dependencies": [
+    "frontend",
+    "http",
+    "websocket_api"
+  ],
   "documentation": "https://github.com/XAV59213/nuki_accesxa",
-  "integration_type": "service",
+  "integration_type": "hub",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/XAV59213/nuki_accesxa/issues",
   "requirements": [],
-  "version": "0.1.0"
+  "version": "0.3.0"
 }

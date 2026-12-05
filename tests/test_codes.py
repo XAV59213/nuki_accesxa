@@ -45,11 +45,13 @@ def test_managed_name_roundtrip_and_privacy():
     assert len(key) == 8 and key == reservation_key("gite", "UID-1@airbnb.com")
     assert key != reservation_key("autre", "UID-1@airbnb.com")
     name = managed_name("NA-", key)
-    assert name == f"NA-{key}" and len(name) <= 32
+    assert name == f"NA-VOY-{key}" and len(name) <= 32
     assert parse_managed_name("NA-", name) == key
     assert parse_managed_name("NA-", "Jean Dupont") is None
     assert parse_managed_name("NA-", "NA-zzzzzzzz") is None
     assert parse_managed_name("NA-", None) is None
+    assert parse_managed_name("NA-", f"NA-{key}") == key  # ancien format voyageur
+    assert parse_managed_name("NA-", "NA-MEN-" + key) is None  # un profil n'est pas un séjour
 
 
 def test_prefix_too_long():

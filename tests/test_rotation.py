@@ -30,7 +30,7 @@ def test_create_at_j_minus_2_with_margins():
     c = plan.creates[0]
     assert c.allowed_from == R1.start - timedelta(minutes=30)
     assert c.allowed_until == R1.end + timedelta(minutes=30)
-    assert c.name == f"NA-{reservation_key('gite', 'r1')}" and len(c.name) <= 32
+    assert c.name == f"NA-VOY-{reservation_key('gite', 'r1')}" and len(c.name) <= 32
 
 
 def test_no_create_too_early_or_after_end():

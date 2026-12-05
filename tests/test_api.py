@@ -16,7 +16,6 @@ async def server(aiohttp_server=None):
     async def handler(request: web.Request):
         seen.append((request.method, request.path, request.headers.get("Authorization"),
                      await request.read()))
-        mode = request.headers.get("X-Mode")
         if request.path == "/smartlock/auth" and request.method == "PUT":
             return web.Response(status=204)
         if request.path == "/smartlock":

@@ -3,51 +3,105 @@
     "step": {
       "user": {
         "title": "Nuki Accès XA",
-        "description": "Créez un jeton sur web.nuki.io → API → Jetons d'API. Portées requises : smartlock, smartlock.auth, smartlock.log.",
+        "description": "Create a token on web.nuki.io → API → API tokens. Required scopes: smartlock, smartlock.auth, smartlock.log.",
         "data": {
-          "token": "Jeton d'API Nuki Web"
+          "token": "Nuki Web API token"
         }
       },
       "property": {
-        "title": "Logement",
-        "description": "Source recommandée : un calendrier Home Assistant (entité calendar.*). Vous pouvez aussi ajouter une URL iCal en option. Au moins une source est requise.",
+        "title": "Property",
+        "description": "Rental properties need a Home Assistant calendar (or an iCal URL). Primary residences need no calendar. Address and location are optional and used in welcome messages.",
         "data": {
-          "name": "Nom du logement",
-          "smartlock_ids": "Serrures",
-          "calendar_entities": "Calendriers Home Assistant (recommandé)",
-          "ical_urls": "URL iCal (optionnel)",
-          "checkin_time": "Heure d'arrivée par défaut",
-          "checkout_time": "Heure de départ par défaut",
-          "margin_before_min": "Marge avant l'arrivée (min)",
-          "margin_after_min": "Marge après le départ (min)",
-          "create_days_before": "Créer le code N jours avant l'arrivée"
+          "name": "Property name",
+          "smartlock_ids": "Locks",
+          "calendar_entities": "Home Assistant calendars (recommended)",
+          "ical_urls": "iCal URLs (optional)",
+          "checkin_time": "Default check-in time",
+          "checkout_time": "Default check-out time",
+          "margin_before_min": "Margin before arrival (min)",
+          "margin_after_min": "Margin after departure (min)",
+          "create_days_before": "Create the code N days before arrival",
+          "address": "Address (for welcome messages)",
+          "location": "Location"
+        },
+        "data_description": {
+          "address": "Optional. Used for Google Maps / Waze / Apple Maps links.",
+          "location": "Defaults to your Home Assistant home for a primary residence; set one per rental property."
         }
       },
       "more": {
-        "title": "Ajouter un autre logement ?",
+        "title": "Add anything else?",
         "menu_options": {
-          "property": "Ajouter un logement",
-          "finish": "Terminer"
+          "residence": "Add a property",
+          "profile": "Add an access profile",
+          "finish": "Finish"
         }
       },
       "reauth_confirm": {
-        "title": "Jeton Nuki expiré",
-        "description": "Entrez un nouveau jeton d'API Nuki Web.",
+        "title": "Nuki token expired",
+        "description": "Enter a new Nuki Web API token.",
         "data": {
-          "token": "Jeton d'API Nuki Web"
+          "token": "Nuki Web API token"
+        }
+      },
+      "reconfigure": {
+        "title": "Replace the token",
+        "description": "Enter a new Nuki Web API token. Required scopes: smartlock, smartlock.auth, smartlock.log (and smartlock.action for the lock entity).",
+        "data": {
+          "token": "Nuki Web API token"
+        }
+      },
+      "residence": {
+        "title": "Type of property",
+        "description": "Choose per property (one property per lock if types differ). A primary residence uses recurring access profiles; a rental also handles guest stays from calendars.",
+        "data": {
+          "residence_type": "Type of property"
+        }
+      },
+      "profile": {
+        "title": "Access profile",
+        "description": "Recurring access for a cleaner, doctor, nurse, caretaker, friends or family. A Keypad code is created automatically with the allowed days and hours.",
+        "data": {
+          "property": "Property",
+          "kind": "Profile type",
+          "label": "Label (stays in Home Assistant)",
+          "weekdays": "Allowed days",
+          "time_from": "From",
+          "time_until": "Until",
+          "date_from": "Start date (optional)",
+          "date_to": "End date (optional)",
+          "calendar_entity": "Schedule from a calendar (optional)",
+          "members": "Linked people (family only)",
+          "notify": "Notify on each passage",
+          "notify_member": "Also notify the person on their phone"
+        },
+        "data_description": {
+          "kind": "Short type used in the Nuki code name (NA-MEN-…, NA-MED-…). No personal name is ever sent to Nuki.",
+          "label": "Readable name shown in cards and notifications, e.g. the company or person. Never sent to Nuki.",
+          "time_from": "Start of the daily time range.",
+          "time_until": "End of the daily time range.",
+          "date_from": "The code is created a few days before this date.",
+          "date_to": "The code is deleted after this date.",
+          "calendar_entity": "Use the current or next event of this Home Assistant calendar as the access window.",
+          "members": "Each person gets their own code; passages are attributed to them locally.",
+          "notify_member": "Uses notify.mobile_app_* deduced from the person when it exists."
         }
       }
     },
     "error": {
-      "invalid_auth": "Jeton refusé par Nuki (401).",
-      "cannot_connect": "Impossible de joindre api.nuki.io.",
-      "no_locks": "Aucune serrure trouvée avec ce jeton.",
-      "no_lock": "Choisissez au moins une serrure.",
-      "no_source": "Choisissez un calendrier Home Assistant, ou une URL iCal en option."
+      "invalid_auth": "Token rejected by Nuki (401).",
+      "cannot_connect": "Cannot reach api.nuki.io.",
+      "no_locks": "No lock found with this token.",
+      "no_lock": "Pick at least one lock.",
+      "no_source": "Pick a Home Assistant calendar, or optionally an iCal URL (rental properties).",
+      "invalid_profile": "Invalid profile: check days, hours and dates.",
+      "members_family_only": "Linked people are only available for the Family type.",
+      "already_exists": "A property with this name already exists."
     },
     "abort": {
-      "already_configured": "Nuki Accès XA est déjà configuré.",
-      "reauth_successful": "Jeton mis à jour."
+      "already_configured": "Nuki Accès XA is already configured.",
+      "reauth_successful": "Token updated.",
+      "reconfigure_successful": "Token updated."
     }
   },
   "options": {
@@ -55,135 +109,842 @@
       "init": {
         "title": "Nuki Accès XA",
         "menu_options": {
-          "add_property": "Ajouter un logement",
-          "edit_property": "Modifier un logement",
-          "remove_property": "Supprimer un logement",
-          "settings": "Réglages généraux"
+          "add_property": "Add a property",
+          "edit_property": "Edit a property",
+          "remove_property": "Remove a property",
+          "settings": "General settings",
+          "add_profile": "Add an access profile",
+          "edit_profile": "Edit / suspend a profile",
+          "remove_profile": "Remove a profile"
         }
       },
       "add_property": {
-        "title": "Nouveau logement",
+        "title": "Type of property",
+        "description": "Choose per property (one property per lock if types differ). A primary residence uses recurring access profiles; a rental also handles guest stays from calendars.",
         "data": {
-          "name": "Nom du logement",
-          "smartlock_ids": "Serrures",
-          "calendar_entities": "Calendriers Home Assistant (recommandé)",
-          "ical_urls": "URL iCal (optionnel)",
-          "checkin_time": "Heure d'arrivée par défaut",
-          "checkout_time": "Heure de départ par défaut",
-          "margin_before_min": "Marge avant l'arrivée (min)",
-          "margin_after_min": "Marge après le départ (min)",
-          "create_days_before": "Créer le code N jours avant l'arrivée"
-        },
-        "description": "Source recommandée : un calendrier Home Assistant (entité calendar.*). Vous pouvez aussi ajouter une URL iCal en option. Au moins une source est requise."
+          "residence_type": "Type of property"
+        }
       },
       "edit_property": {
-        "title": "Modifier un logement",
+        "title": "Edit a property",
         "data": {
-          "property": "Logement"
+          "property": "Property"
         }
       },
       "edit_property_form": {
-        "title": "Modifier le logement",
+        "title": "Edit property",
         "data": {
-          "name": "Nom du logement",
-          "smartlock_ids": "Serrures",
-          "calendar_entities": "Calendriers Home Assistant (recommandé)",
-          "ical_urls": "URL iCal (optionnel)",
-          "checkin_time": "Heure d'arrivée par défaut",
-          "checkout_time": "Heure de départ par défaut",
-          "margin_before_min": "Marge avant l'arrivée (min)",
-          "margin_after_min": "Marge après le départ (min)",
-          "create_days_before": "Créer le code N jours avant l'arrivée"
+          "name": "Property name",
+          "smartlock_ids": "Locks",
+          "calendar_entities": "Home Assistant calendars (recommended)",
+          "ical_urls": "iCal URLs (optional)",
+          "checkin_time": "Default check-in time",
+          "checkout_time": "Default check-out time",
+          "margin_before_min": "Margin before arrival (min)",
+          "margin_after_min": "Margin after departure (min)",
+          "create_days_before": "Create the code N days before arrival",
+          "address": "Address (for welcome messages)",
+          "location": "Location"
         },
-        "description": "Source recommandée : un calendrier Home Assistant (entité calendar.*). Vous pouvez aussi ajouter une URL iCal en option. Au moins une source est requise."
+        "description": "Rental properties need a Home Assistant calendar (or an iCal URL). Primary residences need no calendar. Address and location are optional and used in welcome messages.",
+        "data_description": {
+          "address": "Optional. Used for Google Maps / Waze / Apple Maps links.",
+          "location": "Defaults to your Home Assistant home for a primary residence; set one per rental property."
+        }
       },
       "remove_property": {
-        "title": "Supprimer des logements",
-        "description": "Les codes déjà créés sont nettoyés à leur échéance ; utilisez le service cleanup_orphans pour les supprimer tout de suite.",
+        "title": "Remove properties",
+        "description": "Existing codes are cleaned at expiry; use the cleanup_orphans service to delete them now.",
         "data": {
-          "properties": "Logements"
+          "properties": "Properties"
         }
       },
       "settings": {
-        "title": "Réglages généraux",
+        "title": "General settings",
         "data": {
-          "prefix": "Préfixe des codes gérés",
-          "notify_service": "Service de notification (ex. notify.mobile_app_xxx)",
-          "scan_interval_minutes": "Fréquence d'actualisation (min)"
+          "prefix": "Prefix of managed codes",
+          "notify_service": "Notification service (e.g. notify.mobile_app_xxx)",
+          "scan_interval_minutes": "Calendar refresh interval (min)",
+          "activity_interval_minutes": "Activity log polling interval (min)",
+          "arrival_interval_minutes": "Polling interval around arrival (min)",
+          "occupied_mode": "Occupied sensor based on",
+          "enable_lock_entity": "Create the lock entity (lock/unlock via the API)",
+          "show_auth_names": "Show authorization names to administrators"
+        },
+        "description": "Intervals respect Nuki's rate limits (backoff on HTTP 429). The lock entity is off by default: your lock may already be driven by Matter."
+      },
+      "add_property_form": {
+        "title": "New property",
+        "data": {
+          "name": "Property name",
+          "smartlock_ids": "Locks",
+          "calendar_entities": "Home Assistant calendars (recommended)",
+          "ical_urls": "iCal URLs (optional)",
+          "checkin_time": "Default check-in time",
+          "checkout_time": "Default check-out time",
+          "margin_before_min": "Margin before arrival (min)",
+          "margin_after_min": "Margin after departure (min)",
+          "create_days_before": "Create the code N days before arrival",
+          "address": "Address (for welcome messages)",
+          "location": "Location"
+        },
+        "description": "Rental properties need a Home Assistant calendar (or an iCal URL). Primary residences need no calendar. Address and location are optional and used in welcome messages.",
+        "data_description": {
+          "address": "Optional. Used for Google Maps / Waze / Apple Maps links.",
+          "location": "Defaults to your Home Assistant home for a primary residence; set one per rental property."
+        }
+      },
+      "add_profile": {
+        "title": "Access profile",
+        "description": "Recurring access for a cleaner, doctor, nurse, caretaker, friends or family. A Keypad code is created automatically with the allowed days and hours.",
+        "data": {
+          "property": "Property",
+          "kind": "Profile type",
+          "label": "Label (stays in Home Assistant)",
+          "weekdays": "Allowed days",
+          "time_from": "From",
+          "time_until": "Until",
+          "date_from": "Start date (optional)",
+          "date_to": "End date (optional)",
+          "calendar_entity": "Schedule from a calendar (optional)",
+          "members": "Linked people (family only)",
+          "notify": "Notify on each passage",
+          "notify_member": "Also notify the person on their phone"
+        },
+        "data_description": {
+          "kind": "Short type used in the Nuki code name (NA-MEN-…, NA-MED-…). No personal name is ever sent to Nuki.",
+          "label": "Readable name shown in cards and notifications, e.g. the company or person. Never sent to Nuki.",
+          "time_from": "Start of the daily time range.",
+          "time_until": "End of the daily time range.",
+          "date_from": "The code is created a few days before this date.",
+          "date_to": "The code is deleted after this date.",
+          "calendar_entity": "Use the current or next event of this Home Assistant calendar as the access window.",
+          "members": "Each person gets their own code; passages are attributed to them locally.",
+          "notify_member": "Uses notify.mobile_app_* deduced from the person when it exists."
+        }
+      },
+      "edit_profile": {
+        "title": "Edit a profile",
+        "data": {
+          "profile": "Profile"
+        }
+      },
+      "edit_profile_form": {
+        "title": "Edit a profile",
+        "description": "Recurring access for a cleaner, doctor, nurse, caretaker, friends or family. A Keypad code is created automatically with the allowed days and hours.",
+        "data": {
+          "kind": "Profile type",
+          "label": "Label (stays in Home Assistant)",
+          "weekdays": "Allowed days",
+          "time_from": "From",
+          "time_until": "Until",
+          "date_from": "Start date (optional)",
+          "date_to": "End date (optional)",
+          "calendar_entity": "Schedule from a calendar (optional)",
+          "members": "Linked people (family only)",
+          "notify": "Notify on each passage",
+          "notify_member": "Also notify the person on their phone",
+          "enabled": "Active (uncheck to suspend)"
+        },
+        "data_description": {
+          "kind": "Short type used in the Nuki code name (NA-MEN-…, NA-MED-…). No personal name is ever sent to Nuki.",
+          "label": "Readable name shown in cards and notifications, e.g. the company or person. Never sent to Nuki.",
+          "time_from": "Start of the daily time range.",
+          "time_until": "End of the daily time range.",
+          "date_from": "The code is created a few days before this date.",
+          "date_to": "The code is deleted after this date.",
+          "calendar_entity": "Use the current or next event of this Home Assistant calendar as the access window.",
+          "members": "Each person gets their own code; passages are attributed to them locally.",
+          "notify_member": "Uses notify.mobile_app_* deduced from the person when it exists.",
+          "enabled": "Suspending sets enabled=false at Nuki and keeps the code for resuming."
+        }
+      },
+      "remove_profile": {
+        "title": "Remove profiles",
+        "description": "The matching Keypad codes are deleted at Nuki.",
+        "data": {
+          "profiles": "Remove profiles"
         }
       }
     },
     "error": {
-      "no_lock": "Choisissez au moins une serrure.",
-      "no_source": "Ajoutez au moins une source de calendrier.",
-      "already_exists": "Un logement du même nom existe déjà.",
-      "prefix_too_long": "Préfixe trop long (Nuki limite les noms à 32 caractères)."
+      "no_lock": "Pick at least one lock.",
+      "no_source": "Pick a Home Assistant calendar, or optionally an iCal URL (rental properties).",
+      "already_exists": "A property with this name already exists.",
+      "prefix_too_long": "Prefix too long (Nuki limits names to 32 characters).",
+      "invalid_profile": "Invalid profile: check days, hours and dates.",
+      "members_family_only": "Linked people are only available for the Family type."
+    },
+    "abort": {
+      "no_property": "Add a property first.",
+      "no_profile": "No profile configured."
     }
   },
   "entity": {
     "calendar": {
       "reservations": {
-        "name": "Réservations"
+        "name": "Reservations"
       }
     },
     "binary_sensor": {
       "occupied": {
-        "name": "Occupé"
+        "name": "Occupied"
+      },
+      "keypad_battery_critical": {
+        "name": "Keypad battery critical"
       }
     },
     "sensor": {
       "occupancy": {
-        "name": "Occupation",
+        "name": "Occupancy",
         "state": {
-          "vacant": "Libre",
-          "occupied": "Occupé",
-          "arrival_today": "Arrivée aujourd'hui",
-          "departure_today": "Départ aujourd'hui"
+          "vacant": "Vacant",
+          "occupied": "Occupied",
+          "arrival_today": "Arrival today",
+          "departure_today": "Departure today"
         }
       },
       "next_arrival": {
-        "name": "Prochaine arrivée"
+        "name": "Next arrival"
+      },
+      "actual_arrival": {
+        "name": "Actual arrival"
+      },
+      "current_stay": {
+        "name": "Current stay (departure)"
       },
       "keypad_codes": {
-        "name": "Codes Keypad serrure {lock}"
+        "name": "Keypad codes lock {lock}"
+      },
+      "lock_state": {
+        "name": "Lock state",
+        "state": {
+          "uncalibrated": "Not calibrated",
+          "locked": "Locked",
+          "unlocking": "Unlocking",
+          "unlocked": "Unlocked",
+          "locking": "Locking",
+          "unlatched": "Unlatched",
+          "unlocked_lock_n_go": "Unlocked (lock'n'go)",
+          "unlatching": "Unlatching",
+          "error_wrong_code": "Wrong code",
+          "error_wrong_fingerprint": "Wrong fingerprint",
+          "motor_blocked": "Motor blocked",
+          "undefined": "Undefined",
+          "untrained": "Untrained",
+          "online": "Online",
+          "ring_to_open_active": "Ring to Open active",
+          "open": "Open",
+          "opening": "Opening",
+          "boot_run": "Starting"
+        }
+      },
+      "door_state": {
+        "name": "Door state",
+        "state": {
+          "unavailable": "Unavailable",
+          "deactivated": "Deactivated",
+          "closed": "Closed",
+          "opened": "Open",
+          "unknown": "Unknown",
+          "calibrating": "Calibrating",
+          "uncalibrated": "Not calibrated",
+          "removed": "Removed"
+        }
+      },
+      "mode": {
+        "name": "Mode",
+        "state": {
+          "uninitialized": "Uninitialized",
+          "pairing": "Pairing",
+          "door": "Door mode",
+          "continuous": "Continuous mode",
+          "maintenance": "Maintenance",
+          "off_door_charging": "Off (charging)",
+          "unknown": "Unknown"
+        }
+      },
+      "server_state": {
+        "name": "Nuki Web connection",
+        "state": {
+          "ok": "OK",
+          "unregistered": "Unregistered",
+          "auth_uuid_invalid": "Invalid UUID",
+          "auth_invalid": "Invalid authentication",
+          "offline": "Offline",
+          "unknown": "Unknown"
+        }
+      },
+      "firmware": {
+        "name": "Firmware"
+      },
+      "hardware": {
+        "name": "Hardware"
+      },
+      "last_activity": {
+        "name": "Last activity"
+      },
+      "authorizations": {
+        "name": "Authorizations"
+      },
+      "configuration": {
+        "name": "Configuration"
+      },
+      "account": {
+        "name": "Nuki Web account"
+      },
+      "profile_status": {
+        "name": "Access {label}",
+        "state": {
+          "active": "Active",
+          "pending": "Pending (propagation)",
+          "scheduled": "Scheduled",
+          "suspended": "Suspended",
+          "expired": "Expired"
+        }
+      }
+    },
+    "switch": {
+      "profile_enabled": {
+        "name": "{label}"
       }
     }
   },
   "services": {
     "refresh": {
-      "name": "Actualiser",
-      "description": "Relit les calendriers et synchronise les codes."
+      "name": "Refresh",
+      "description": "Re-reads calendars and locks and syncs codes."
     },
     "cleanup_orphans": {
-      "name": "Nettoyer les codes orphelins",
-      "description": "Supprime les codes gérés sans réservation."
+      "name": "Clean up orphan codes",
+      "description": "Deletes managed codes without a reservation."
     },
     "regenerate_code": {
-      "name": "Régénérer un code",
-      "description": "Remplace le code d'une réservation.",
+      "name": "Regenerate a code",
+      "description": "Replaces a stay's code.",
       "fields": {
         "property_id": {
-          "name": "Logement",
-          "description": "Identifiant du logement."
+          "name": "Property",
+          "description": "Property id."
         },
         "reservation_key": {
-          "name": "Clé de réservation",
-          "description": "Clé à 8 caractères."
+          "name": "Stay key",
+          "description": "8-character key."
         }
       }
     },
     "get_code": {
-      "name": "Lire le code d'une réservation",
-      "description": "Retourne le code (réponse de service).",
+      "name": "Read a stay's code",
+      "description": "Returns the code of a stay (administrators only).",
       "fields": {
         "property_id": {
-          "name": "Logement",
-          "description": "Identifiant du logement."
+          "name": "Property",
+          "description": "Property id."
         },
         "reservation_key": {
-          "name": "Clé de réservation",
-          "description": "Clé à 8 caractères."
+          "name": "Stay key",
+          "description": "8-character key."
         }
+      }
+    },
+    "lock_action": {
+      "name": "Lock action",
+      "description": "Sends unlock, lock, unlatch or lock'n'go through the Nuki Web API.",
+      "fields": {
+        "smartlock_id": {
+          "name": "Lock",
+          "description": "Nuki smartlock id."
+        },
+        "action": {
+          "name": "Action",
+          "description": "Action to send."
+        },
+        "full_lock": {
+          "name": "Full lock",
+          "description": "Full lock (option 4) when locking."
+        }
+      }
+    },
+    "get_activity_log": {
+      "name": "Read the activity log",
+      "description": "Returns sanitized log events (no PIN, no names).",
+      "fields": {
+        "smartlock_id": {
+          "name": "Lock",
+          "description": "Nuki smartlock id."
+        },
+        "limit": {
+          "name": "Limit",
+          "description": "Number of entries (max 50)."
+        },
+        "from_date": {
+          "name": "From",
+          "description": "Only entries since this date."
+        }
+      }
+    },
+    "list_authorizations": {
+      "name": "List authorizations",
+      "description": "Summary of the lock's authorizations (never PINs).",
+      "fields": {
+        "smartlock_id": {
+          "name": "Lock",
+          "description": "Nuki smartlock id."
+        }
+      }
+    },
+    "create_keypad_code": {
+      "name": "Create a Keypad code",
+      "description": "Creates a Keypad code (type 13). Returns the code to the caller.",
+      "fields": {
+        "smartlock_id": {
+          "name": "Lock",
+          "description": "Nuki smartlock id."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Name (max 32 characters)."
+        },
+        "code": {
+          "name": "Code",
+          "description": "6 digits 1-9, not starting with 12. Random if empty."
+        },
+        "allowed_from": {
+          "name": "Valid from",
+          "description": "Start of validity."
+        },
+        "allowed_until": {
+          "name": "Valid until",
+          "description": "End of validity."
+        },
+        "weekdays": {
+          "name": "Weekdays",
+          "description": "Allowed days (all if empty)."
+        },
+        "from_time": {
+          "name": "From (min)",
+          "description": "Minutes since midnight."
+        },
+        "until_time": {
+          "name": "Until (min)",
+          "description": "Minutes since midnight."
+        }
+      }
+    },
+    "update_authorization": {
+      "name": "Update an authorization",
+      "description": "Edits name, validity or schedule. Unmanaged authorizations need confirmation.",
+      "fields": {
+        "smartlock_id": {
+          "name": "Lock",
+          "description": "Nuki smartlock id."
+        },
+        "auth_id": {
+          "name": "Authorization id",
+          "description": "24-character hexadecimal id."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Name (max 32 characters)."
+        },
+        "enabled": {
+          "name": "Enabled",
+          "description": "Enable or disable."
+        },
+        "remote_allowed": {
+          "name": "Remote allowed",
+          "description": "Allow remote access."
+        },
+        "allowed_from": {
+          "name": "Valid from",
+          "description": "Start of validity."
+        },
+        "allowed_until": {
+          "name": "Valid until",
+          "description": "End of validity."
+        },
+        "weekdays": {
+          "name": "Weekdays",
+          "description": "Allowed days (all if empty)."
+        },
+        "from_time": {
+          "name": "From (min)",
+          "description": "Minutes since midnight."
+        },
+        "until_time": {
+          "name": "Until (min)",
+          "description": "Minutes since midnight."
+        },
+        "confirm_unmanaged": {
+          "name": "Confirm unmanaged",
+          "description": "Required to touch an authorization not created by this integration."
+        }
+      }
+    },
+    "delete_authorization": {
+      "name": "Delete an authorization",
+      "description": "Deletes an authorization. Unmanaged authorizations need confirmation.",
+      "fields": {
+        "smartlock_id": {
+          "name": "Lock",
+          "description": "Nuki smartlock id."
+        },
+        "auth_id": {
+          "name": "Authorization id",
+          "description": "24-character hexadecimal id."
+        },
+        "confirm_unmanaged": {
+          "name": "Confirm unmanaged",
+          "description": "Required to touch an authorization not created by this integration."
+        }
+      }
+    },
+    "set_lock_config": {
+      "name": "Edit lock settings",
+      "description": "Edits whitelisted config and advanced config fields.",
+      "fields": {
+        "smartlock_id": {
+          "name": "Lock",
+          "description": "Nuki smartlock id."
+        },
+        "config": {
+          "name": "Config",
+          "description": "Fields of the lock config."
+        },
+        "advanced_config": {
+          "name": "Advanced config",
+          "description": "Fields of the advanced config."
+        }
+      }
+    },
+    "sync_lock": {
+      "name": "Sync the lock",
+      "description": "Asks Nuki Web to sync the lock.",
+      "fields": {
+        "smartlock_id": {
+          "name": "Lock",
+          "description": "Nuki smartlock id."
+        }
+      }
+    },
+    "get_access_info": {
+      "name": "Get access info",
+      "description": "Return the code (if any), address and Google Maps / Waze / Apple Maps links to build a welcome message. Administrators only.",
+      "fields": {
+        "property_id": {
+          "name": "Property",
+          "description": "Property identifier (slug of its name)."
+        },
+        "reservation_key": {
+          "name": "Reservation key",
+          "description": "Key of a guest stay (optional)."
+        },
+        "profile_id": {
+          "name": "Profile",
+          "description": "Identifier of the profile."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Linked person (family profiles)."
+        }
+      }
+    },
+    "create_profile": {
+      "name": "Create an access profile",
+      "description": "Create a recurring access profile; the Keypad code is created automatically.",
+      "fields": {
+        "property_id": {
+          "name": "Property",
+          "description": "Property identifier (slug of its name)."
+        },
+        "kind": {
+          "name": "Profile type",
+          "description": "Short type used in the Nuki code name (NA-MEN-…, NA-MED-…). No personal name is ever sent to Nuki."
+        },
+        "label": {
+          "name": "Label (stays in Home Assistant)",
+          "description": "Readable name shown in cards and notifications, e.g. the company or person. Never sent to Nuki."
+        },
+        "weekdays": {
+          "name": "Allowed days",
+          "description": ""
+        },
+        "time_from": {
+          "name": "From",
+          "description": "Start of the daily time range."
+        },
+        "time_until": {
+          "name": "Until",
+          "description": "End of the daily time range."
+        },
+        "date_from": {
+          "name": "Start date (optional)",
+          "description": "The code is created a few days before this date."
+        },
+        "date_to": {
+          "name": "End date (optional)",
+          "description": "The code is deleted after this date."
+        },
+        "enabled": {
+          "name": "Active (uncheck to suspend)",
+          "description": "Suspending sets enabled=false at Nuki and keeps the code for resuming."
+        },
+        "notify": {
+          "name": "Notify on each passage",
+          "description": ""
+        },
+        "calendar_entity": {
+          "name": "Schedule from a calendar (optional)",
+          "description": "Use the current or next event of this Home Assistant calendar as the access window."
+        },
+        "members": {
+          "name": "Linked people (family only)",
+          "description": "Each person gets their own code; passages are attributed to them locally."
+        },
+        "notify_member": {
+          "name": "Also notify the person on their phone",
+          "description": "Uses notify.mobile_app_* deduced from the person when it exists."
+        }
+      }
+    },
+    "update_profile": {
+      "name": "Update an access profile",
+      "description": "Change days, hours, dates, members or the active state of a profile.",
+      "fields": {
+        "property_id": {
+          "name": "Property",
+          "description": "Property identifier (slug of its name)."
+        },
+        "profile_id": {
+          "name": "Profile",
+          "description": "Identifier of the profile."
+        },
+        "kind": {
+          "name": "Profile type",
+          "description": "Short type used in the Nuki code name (NA-MEN-…, NA-MED-…). No personal name is ever sent to Nuki."
+        },
+        "label": {
+          "name": "Label (stays in Home Assistant)",
+          "description": "Readable name shown in cards and notifications, e.g. the company or person. Never sent to Nuki."
+        },
+        "weekdays": {
+          "name": "Allowed days",
+          "description": ""
+        },
+        "time_from": {
+          "name": "From",
+          "description": "Start of the daily time range."
+        },
+        "time_until": {
+          "name": "Until",
+          "description": "End of the daily time range."
+        },
+        "date_from": {
+          "name": "Start date (optional)",
+          "description": "The code is created a few days before this date."
+        },
+        "date_to": {
+          "name": "End date (optional)",
+          "description": "The code is deleted after this date."
+        },
+        "enabled": {
+          "name": "Active (uncheck to suspend)",
+          "description": "Suspending sets enabled=false at Nuki and keeps the code for resuming."
+        },
+        "notify": {
+          "name": "Notify on each passage",
+          "description": ""
+        },
+        "calendar_entity": {
+          "name": "Schedule from a calendar (optional)",
+          "description": "Use the current or next event of this Home Assistant calendar as the access window."
+        },
+        "members": {
+          "name": "Linked people (family only)",
+          "description": "Each person gets their own code; passages are attributed to them locally."
+        },
+        "notify_member": {
+          "name": "Also notify the person on their phone",
+          "description": "Uses notify.mobile_app_* deduced from the person when it exists."
+        }
+      }
+    },
+    "delete_profile": {
+      "name": "Delete an access profile",
+      "description": "Remove the profile and its Keypad codes.",
+      "fields": {
+        "property_id": {
+          "name": "Property",
+          "description": "Property identifier (slug of its name)."
+        },
+        "profile_id": {
+          "name": "Profile",
+          "description": "Identifier of the profile."
+        }
+      }
+    },
+    "set_profile_enabled": {
+      "name": "Enable or suspend a profile",
+      "description": "Suspend (enabled=false at Nuki, code kept) or resume a profile.",
+      "fields": {
+        "property_id": {
+          "name": "Property",
+          "description": "Property identifier (slug of its name)."
+        },
+        "profile_id": {
+          "name": "Profile",
+          "description": "Identifier of the profile."
+        },
+        "enabled": {
+          "name": "Active (uncheck to suspend)",
+          "description": "Suspending sets enabled=false at Nuki and keeps the code for resuming."
+        }
+      }
+    },
+    "list_profiles": {
+      "name": "List profiles",
+      "description": "Return the profiles of every property with status and last passage."
+    },
+    "get_profile_history": {
+      "name": "Profile history",
+      "description": "Return the latest passages recorded locally for the profiles.",
+      "fields": {
+        "property_id": {
+          "name": "Property",
+          "description": "Property identifier (slug of its name)."
+        },
+        "limit": {
+          "name": "Limit",
+          "description": "Maximum number of entries."
+        }
+      }
+    }
+  },
+  "issues": {
+    "calendar_unreachable": {
+      "title": "Calendar unreachable for {property}",
+      "description": "The calendar source of {property} cannot be read. Codes are left untouched until it is back. Check the Home Assistant calendar or the iCal feed."
+    },
+    "no_keypad": {
+      "title": "No Keypad paired for {property}",
+      "description": "The lock …{lock} reports no paired Keypad: codes cannot be used on a keypad. Pair the Keypad in the Nuki app."
+    },
+    "mass_delete_blocked": {
+      "title": "Mass code deletion blocked for {property}",
+      "description": "A sync would have deleted most managed codes (suspicious calendar feed). Nothing was deleted. Check the calendar, then run the cleanup_orphans action if needed."
+    },
+    "code_limit": {
+      "title": "Keypad code limit nearly reached ({property})",
+      "description": "The lock …{lock} holds {count}/{limit} Keypad codes: new codes are postponed. Delete unused codes."
+    }
+  },
+  "exceptions": {
+    "no_entry": {
+      "message": "No Nuki Accès XA entry is loaded."
+    },
+    "unknown_property": {
+      "message": "Unknown property."
+    },
+    "unknown_lock": {
+      "message": "This lock is not configured in Nuki Accès XA."
+    },
+    "auth_failed": {
+      "message": "The Nuki Web token is invalid or expired; reauthentication was started."
+    },
+    "forbidden": {
+      "message": "Nuki refused the request (403): the token lacks a required scope (smartlock.auth, smartlock.action…)."
+    },
+    "rate_limited_service": {
+      "message": "Nuki rate limit reached (429). Try again in a minute."
+    },
+    "rate_limited": {
+      "message": "Nuki rate limit reached (429); next attempt in {interval}."
+    },
+    "upgrade_required": {
+      "message": "Nuki asks to accept new API terms or upgrade (426). Open web.nuki.io."
+    },
+    "lock_busy": {
+      "message": "The lock is busy or has a pending operation (423). Try again shortly."
+    },
+    "api_error": {
+      "message": "Nuki API error (HTTP {status})."
+    },
+    "unreachable": {
+      "message": "Nuki Web is unreachable."
+    },
+    "ical_unreachable": {
+      "message": "iCal feed unreachable ({error})."
+    },
+    "invalid_input": {
+      "message": "Invalid request: {reason}."
+    },
+    "unmanaged_auth": {
+      "message": "This authorization is not managed by the integration. Set confirm_unmanaged to true to confirm."
+    },
+    "auth_not_found": {
+      "message": "Authorization not found on this lock."
+    },
+    "no_code": {
+      "message": "No code stored for this stay."
+    },
+    "reserved_prefix": {
+      "message": "The name must not start with the managed-code prefix ({prefix})."
+    },
+    "code_limit_reached": {
+      "message": "The lock already holds {limit} Keypad codes."
+    },
+    "code_in_use": {
+      "message": "This code is already used on the lock."
+    },
+    "action_failed": {
+      "message": "The action {action} failed (HTTP {status})."
+    },
+    "profile_not_found": {
+      "message": "Access profile not found."
+    }
+  },
+  "selector": {
+    "occupied_mode": {
+      "options": {
+        "real": "Real arrival (first unlock by the stay's code, calendar fallback)",
+        "calendar": "Calendar (stay in progress)"
+      }
+    },
+    "weekday": {
+      "options": {
+        "mon": "Monday",
+        "tue": "Tuesday",
+        "wed": "Wednesday",
+        "thu": "Thursday",
+        "fri": "Friday",
+        "sat": "Saturday",
+        "sun": "Sunday"
+      }
+    },
+    "lock_action": {
+      "options": {
+        "unlock": "Unlock",
+        "lock": "Lock",
+        "unlatch": "Unlatch (open the door)",
+        "lock_n_go": "Lock'n'Go",
+        "lock_n_go_unlatch": "Lock'n'Go with unlatch"
+      }
+    },
+    "profile_kind": {
+      "options": {
+        "cleaning": "Cleaning company",
+        "doctor": "Doctor",
+        "nurse": "Nurse",
+        "guardian": "Caretaker",
+        "friends": "Friends",
+        "family": "Family",
+        "custom": "Custom"
+      }
+    },
+    "residence_type": {
+      "options": {
+        "primary": "Primary residence (recurring access profiles)",
+        "rental": "Rental property (guest stays)"
       }
     }
   }

@@ -1,39 +1,363 @@
 refresh:
-  name: Actualiser
-  description: Relit les calendriers et synchronise les codes Keypad immédiatement.
-
 cleanup_orphans:
-  name: Nettoyer les codes orphelins
-  description: Supprime les codes Keypad préfixés par l'intégration qui n'ont plus de réservation (aucune création).
-
 regenerate_code:
-  name: Régénérer un code
-  description: Supprime le code d'une réservation ; un nouveau code est créé à l'actualisation.
   fields:
     property_id:
-      name: Logement
       required: true
-      example: "gite_1"
       selector:
         text:
     reservation_key:
-      name: Clé de réservation
       required: true
-      example: "a1b2c3d4"
       selector:
         text:
-
 get_code:
-  name: Lire le code d'une réservation
-  description: Retourne le code Keypad d'une réservation (réponse de service uniquement, jamais journalisé).
   fields:
     property_id:
-      name: Logement
       required: true
       selector:
         text:
     reservation_key:
-      name: Clé de réservation
       required: true
       selector:
         text:
+lock_action:
+  fields:
+    smartlock_id:
+      required: true
+      selector:
+        text:
+    action:
+      required: true
+      selector:
+        select:
+          translation_key: lock_action
+          options:
+            - unlock
+            - lock
+            - unlatch
+            - lock_n_go
+            - lock_n_go_unlatch
+    full_lock:
+      default: false
+      selector:
+        boolean:
+get_activity_log:
+  fields:
+    smartlock_id:
+      required: true
+      selector:
+        text:
+    limit:
+      default: 50
+      selector:
+        number:
+          min: 1
+          max: 50
+          mode: box
+    from_date:
+      selector:
+        datetime:
+list_authorizations:
+  fields:
+    smartlock_id:
+      required: true
+      selector:
+        text:
+create_keypad_code:
+  fields:
+    smartlock_id:
+      required: true
+      selector:
+        text:
+    name:
+      required: true
+      selector:
+        text:
+    code:
+      selector:
+        number:
+          min: 111111
+          max: 999999
+          mode: box
+    allowed_from:
+      selector:
+        datetime:
+    allowed_until:
+      selector:
+        datetime:
+    weekdays:
+      selector:
+        select:
+          multiple: true
+          translation_key: weekday
+          options:
+            - mon
+            - tue
+            - wed
+            - thu
+            - fri
+            - sat
+            - sun
+    from_time:
+      selector:
+        number:
+          min: 0
+          max: 1439
+          unit_of_measurement: min
+          mode: box
+    until_time:
+      selector:
+        number:
+          min: 0
+          max: 1439
+          unit_of_measurement: min
+          mode: box
+update_authorization:
+  fields:
+    smartlock_id:
+      required: true
+      selector:
+        text:
+    auth_id:
+      required: true
+      selector:
+        text:
+    name:
+      selector:
+        text:
+    enabled:
+      selector:
+        boolean:
+    remote_allowed:
+      selector:
+        boolean:
+    allowed_from:
+      selector:
+        datetime:
+    allowed_until:
+      selector:
+        datetime:
+    weekdays:
+      selector:
+        select:
+          multiple: true
+          translation_key: weekday
+          options:
+            - mon
+            - tue
+            - wed
+            - thu
+            - fri
+            - sat
+            - sun
+    from_time:
+      selector:
+        number:
+          min: 0
+          max: 1439
+          unit_of_measurement: min
+          mode: box
+    until_time:
+      selector:
+        number:
+          min: 0
+          max: 1439
+          unit_of_measurement: min
+          mode: box
+    confirm_unmanaged:
+      default: false
+      selector:
+        boolean:
+delete_authorization:
+  fields:
+    smartlock_id:
+      required: true
+      selector:
+        text:
+    auth_id:
+      required: true
+      selector:
+        text:
+    confirm_unmanaged:
+      default: false
+      selector:
+        boolean:
+set_lock_config:
+  fields:
+    smartlock_id:
+      required: true
+      selector:
+        text:
+    config:
+      selector:
+        object:
+    advanced_config:
+      selector:
+        object:
+sync_lock:
+  fields:
+    smartlock_id:
+      required: true
+      selector:
+        text:
+get_access_info:
+  fields:
+    property_id:
+      required: true
+      selector:
+        text:
+    reservation_key:
+      selector:
+        text:
+    profile_id:
+      selector:
+        text:
+    person:
+      selector:
+        entity:
+          domain: person
+create_profile:
+  fields:
+    property_id:
+      required: true
+      selector:
+        text:
+    kind:
+      required: true
+      selector:
+        select:
+          translation_key: profile_kind
+          options: [cleaning, doctor, nurse, guardian, friends, family, custom]
+    label:
+      required: true
+      selector:
+        text:
+    weekdays:
+      selector:
+        select:
+          multiple: true
+          mode: list
+          translation_key: weekday
+          options: [mon, tue, wed, thu, fri, sat, sun]
+    time_from:
+      selector:
+        time:
+    time_until:
+      selector:
+        time:
+    date_from:
+      selector:
+        date:
+    date_to:
+      selector:
+        date:
+    enabled:
+      selector:
+        boolean:
+    notify:
+      selector:
+        boolean:
+    calendar_entity:
+      selector:
+        entity:
+          domain: calendar
+    members:
+      selector:
+        entity:
+          domain: person
+          multiple: true
+    notify_member:
+      selector:
+        boolean:
+update_profile:
+  fields:
+    property_id:
+      required: true
+      selector:
+        text:
+    profile_id:
+      required: true
+      selector:
+        text:
+    kind:
+      selector:
+        select:
+          translation_key: profile_kind
+          options: [cleaning, doctor, nurse, guardian, friends, family, custom]
+    label:
+      selector:
+        text:
+    weekdays:
+      selector:
+        select:
+          multiple: true
+          mode: list
+          translation_key: weekday
+          options: [mon, tue, wed, thu, fri, sat, sun]
+    time_from:
+      selector:
+        time:
+    time_until:
+      selector:
+        time:
+    date_from:
+      selector:
+        date:
+    date_to:
+      selector:
+        date:
+    enabled:
+      selector:
+        boolean:
+    notify:
+      selector:
+        boolean:
+    calendar_entity:
+      selector:
+        entity:
+          domain: calendar
+    members:
+      selector:
+        entity:
+          domain: person
+          multiple: true
+    notify_member:
+      selector:
+        boolean:
+delete_profile:
+  fields:
+    property_id:
+      required: true
+      selector:
+        text:
+    profile_id:
+      required: true
+      selector:
+        text:
+set_profile_enabled:
+  fields:
+    property_id:
+      required: true
+      selector:
+        text:
+    profile_id:
+      required: true
+      selector:
+        text:
+    enabled:
+      required: true
+      selector:
+        boolean:
+list_profiles:
+get_profile_history:
+  fields:
+    property_id:
+      selector:
+        text:
+    limit:
+      default: 50
+      selector:
+        number:
+          min: 1
+          max: 200
+          mode: box

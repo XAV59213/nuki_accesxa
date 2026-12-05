@@ -1,0 +1,163 @@
+{
+  "services": {
+    "refresh": {
+      "service": "mdi:refresh"
+    },
+    "cleanup_orphans": {
+      "service": "mdi:broom"
+    },
+    "regenerate_code": {
+      "service": "mdi:dice-multiple"
+    },
+    "get_code": {
+      "service": "mdi:form-textbox-password"
+    },
+    "lock_action": {
+      "service": "mdi:lock-smart"
+    },
+    "get_activity_log": {
+      "service": "mdi:history"
+    },
+    "list_authorizations": {
+      "service": "mdi:account-key"
+    },
+    "create_keypad_code": {
+      "service": "mdi:dialpad"
+    },
+    "update_authorization": {
+      "service": "mdi:account-edit"
+    },
+    "delete_authorization": {
+      "service": "mdi:account-remove"
+    },
+    "set_lock_config": {
+      "service": "mdi:cog"
+    },
+    "sync_lock": {
+      "service": "mdi:sync"
+    },
+    "get_access_info": {
+      "service": "mdi:map-marker-path"
+    },
+    "create_profile": {
+      "service": "mdi:account-plus"
+    },
+    "update_profile": {
+      "service": "mdi:account-edit"
+    },
+    "delete_profile": {
+      "service": "mdi:account-minus"
+    },
+    "set_profile_enabled": {
+      "service": "mdi:account-switch"
+    },
+    "list_profiles": {
+      "service": "mdi:account-multiple"
+    },
+    "get_profile_history": {
+      "service": "mdi:history"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "occupancy": {
+        "default": "mdi:home-account",
+        "state": {
+          "vacant": "mdi:home-outline",
+          "occupied": "mdi:home-account",
+          "arrival_today": "mdi:home-import-outline",
+          "departure_today": "mdi:home-export-outline"
+        }
+      },
+      "next_arrival": {
+        "default": "mdi:calendar-arrow-right"
+      },
+      "actual_arrival": {
+        "default": "mdi:door-open"
+      },
+      "current_stay": {
+        "default": "mdi:calendar-clock"
+      },
+      "keypad_codes": {
+        "default": "mdi:dialpad"
+      },
+      "lock_state": {
+        "default": "mdi:lock-question",
+        "state": {
+          "locked": "mdi:lock",
+          "unlocked": "mdi:lock-open-variant",
+          "unlatched": "mdi:lock-open",
+          "unlocking": "mdi:lock-clock",
+          "locking": "mdi:lock-clock",
+          "unlatching": "mdi:lock-clock",
+          "motor_blocked": "mdi:lock-alert",
+          "uncalibrated": "mdi:lock-alert"
+        }
+      },
+      "door_state": {
+        "default": "mdi:door",
+        "state": {
+          "opened": "mdi:door-open",
+          "closed": "mdi:door-closed",
+          "unavailable": "mdi:door-closed-lock"
+        }
+      },
+      "mode": {
+        "default": "mdi:cog-outline"
+      },
+      "server_state": {
+        "default": "mdi:cloud-check-outline",
+        "state": {
+          "offline": "mdi:cloud-off-outline"
+        }
+      },
+      "firmware": {
+        "default": "mdi:chip"
+      },
+      "hardware": {
+        "default": "mdi:memory"
+      },
+      "last_activity": {
+        "default": "mdi:history"
+      },
+      "authorizations": {
+        "default": "mdi:account-key"
+      },
+      "configuration": {
+        "default": "mdi:cog"
+      },
+      "account": {
+        "default": "mdi:account-circle-outline"
+      },
+      "profile_status": {
+        "default": "mdi:account-clock",
+        "state": {
+          "active": "mdi:account-check",
+          "pending": "mdi:account-sync",
+          "scheduled": "mdi:account-clock",
+          "suspended": "mdi:account-off",
+          "expired": "mdi:account-cancel"
+        }
+      }
+    },
+    "binary_sensor": {
+      "occupied": {
+        "default": "mdi:home-outline",
+        "state": {
+          "on": "mdi:home-account"
+        }
+      },
+      "keypad_battery_critical": {
+        "default": "mdi:dialpad"
+      }
+    },
+    "switch": {
+      "profile_enabled": {
+        "default": "mdi:account-key",
+        "state": {
+          "off": "mdi:account-off"
+        }
+      }
+    }
+  }
+}

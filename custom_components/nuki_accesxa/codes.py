@@ -61,17 +61,43 @@ def reservation_key(property_id: str, uid: str) -> str:
     return digest[:8]
 
 
-def managed_name(prefix: str, key: str) -> str:
-    """Nom du code dans Nuki : préfixe + clé (jamais le nom du voyageur)."""
-    name = f"{prefix}{key}"
+# Types de codes gérés : segment court du nom Nuki (aucun nom de personne n'est envoyé à Nuki)
+KIND_CODES: dict[str, str] = {
+    "guest": "VOY", "cleaning": "MEN", "doctor": "MED", "nurse": "INF",
+    "guardian": "GAR", "friends": "AMI", "family": "FAM", "custom": "PER",
+}
+_CODE_TO_KIND = {v: k for k, v in KIND_CODES.items()}
+_KEY_RE = re.compile(r"[0-9a-f]{8}")
+
+
+def managed_name(prefix: str, key: str, kind: str = "guest") -> str:
+    """Nom du code dans Nuki : préfixe + type court + clé (ex. ``NA-VOY-1a2b3c4d``).
+
+    Jamais le nom ni le libellé d'une personne : le libellé lisible reste dans Home Assistant.
+    """
+    name = f"{prefix}{KIND_CODES[kind]}-{key}"
     if len(name) > NAME_MAX:
         raise ValueError("Le préfixe est trop long pour un nom Nuki (32 caractères max)")
     return name
 
 
-def parse_managed_name(prefix: str, name: str | None) -> str | None:
-    """Retourne la clé si ``name`` est un code géré par l'intégration, sinon None."""
+def parse_managed(prefix: str, name: str | None) -> tuple[str, str] | None:
+    """``(type, clé)`` si ``name`` est un code géré par l'intégration, sinon None.
+
+    Accepte aussi l'ancien format voyageur sans type (``NA-1a2b3c4d``).
+    """
     if not name or not name.startswith(prefix):
         return None
-    key = name[len(prefix):]
-    return key if re.fullmatch(r"[0-9a-f]{8}", key) else None
+    rest = name[len(prefix):]
+    if _KEY_RE.fullmatch(rest):
+        return "guest", rest
+    code, sep, key = rest.partition("-")
+    if sep and code in _CODE_TO_KIND and _KEY_RE.fullmatch(key):
+        return _CODE_TO_KIND[code], key
+    return None
+
+
+def parse_managed_name(prefix: str, name: str | None) -> str | None:
+    """Clé de séjour si ``name`` est un code **voyageur** géré, sinon None (profils exclus)."""
+    parsed = parse_managed(prefix, name)
+    return parsed[1] if parsed and parsed[0] == "guest" else None

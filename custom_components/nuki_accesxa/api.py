@@ -16,6 +16,7 @@ from typing import Any
 import aiohttp
 
 from .const import API_BASE_URL, AUTH_TYPE_KEYPAD_CODE
+from .nuki_map import ACTION_CODES
 
 _LOGGER = logging.getLogger(__name__)
 REQUEST_TIMEOUT = 30
@@ -179,23 +180,29 @@ class NukiApi:
         *,
         name: str,
         code: int,
-        allowed_from: str,
-        allowed_until: str,
+        allowed_from: str | None,
+        allowed_until: str | None,
+        allowed_weekdays: int = 127,
+        allowed_from_time: int | None = None,
+        allowed_until_time: int | None = None,
     ) -> None:
         """PUT /smartlock/auth, type 13 (appliqué en asynchrone, réponse 204)."""
-        await self._request(
-            "PUT",
-            "/smartlock/auth",
-            payload={
-                "name": name,
-                "type": AUTH_TYPE_KEYPAD_CODE,
-                "code": code,
-                "smartlockIds": [int(smartlock_id)],
-                "allowedFromDate": allowed_from,
-                "allowedUntilDate": allowed_until,
-                "allowedWeekDays": 127,
-            },
-        )
+        payload: dict[str, Any] = {
+            "name": name,
+            "type": AUTH_TYPE_KEYPAD_CODE,
+            "code": code,
+            "smartlockIds": [int(smartlock_id)],
+            "allowedWeekDays": allowed_weekdays,
+        }
+        if allowed_from:
+            payload["allowedFromDate"] = allowed_from
+        if allowed_until:
+            payload["allowedUntilDate"] = allowed_until
+        if allowed_from_time is not None:
+            payload["allowedFromTime"] = allowed_from_time
+        if allowed_until_time is not None:
+            payload["allowedUntilTime"] = allowed_until_time
+        await self._request("PUT", "/smartlock/auth", payload=payload)
 
     async def async_update_auth_dates(
         self, smartlock_id: int | str, auth_id: str, *, allowed_from: str, allowed_until: str
@@ -263,3 +270,91 @@ class NukiApi:
             if remaining <= 0:
                 return leftover if present else leftover
             await asyncio.sleep(min(interval, remaining))
+
+    # ------------------------------------------------------------------ compte
+    async def async_get_account(self) -> dict[str, Any]:
+        """GET /account (e-mail et nom : ne jamais les exposer)."""
+        return await self._request("GET", "/account") or {}
+
+    # ----------------------------------------------------------- autorisations
+    async def async_get_auths_paged(self, page: int = 0, size: int = 50, types: str | None = None) -> dict[str, Any]:
+        """GET /smartlock/auth/paged (toutes serrures, pagination ``page`` à partir de 0)."""
+        params: dict[str, Any] = {"page": page, "size": size}
+        if types:
+            params["types"] = types
+        return await self._request("GET", "/smartlock/auth/paged", params=params) or {}
+
+    async def async_update_auth(self, smartlock_id: int | str, auth_id: str, payload: dict[str, Any]) -> None:
+        """POST /smartlock/{id}/auth/{id} avec un ``SmartlockAuthUpdate`` validé (204 asynchrone)."""
+        await self._request("POST", f"/smartlock/{smartlock_id}/auth/{auth_id}", payload=payload)
+
+    # ------------------------------------------------------------------ journal
+    async def async_get_logs_since(
+        self, smartlock_id: int | str, from_date: str | None = None, max_pages: int = 5
+    ) -> list[dict[str, Any]]:
+        """Journal depuis ``from_date`` (inclusif), paginé par ``id`` (plus anciens).
+
+        Les pages sont triées du plus récent au plus ancien, 50 entrées maximum ; la page
+        suivante utilise l'``id`` de la dernière entrée. Vérifié en réel (lecture seule).
+        """
+        out: list[dict[str, Any]] = []
+        cursor: str | None = None
+        for _ in range(max_pages):
+            params: dict[str, Any] = {"limit": 50}
+            if from_date:
+                params["fromDate"] = from_date
+            if cursor:
+                params["id"] = cursor
+            page = await self._request("GET", f"/smartlock/{smartlock_id}/log", params=params) or []
+            out.extend(page)
+            if len(page) < 50:
+                break
+            cursor = page[-1].get("id")
+            if not cursor:
+                break
+        return out
+
+    # ------------------------------------------------------------------ actions
+    async def async_lock_action(
+        self, smartlock_id: int | str, action: str, *, full_lock: bool = False, force: bool = False
+    ) -> None:
+        """POST /smartlock/{id}/action (204) : unlock | lock | unlatch | lock_n_go | lock_n_go_unlatch."""
+        if action not in ACTION_CODES:
+            raise NukiApiError(None, f"unknown action: {action}")
+        option = (4 if full_lock and action == "lock" else 0) | (2 if force else 0)
+        payload: dict[str, Any] = {"action": ACTION_CODES[action]}
+        if option:
+            payload["option"] = option
+        await self._request("POST", f"/smartlock/{smartlock_id}/action", payload=payload)
+
+    async def async_sync(self, smartlock_id: int | str) -> None:
+        """POST /smartlock/{id}/sync : demande une synchronisation serrure -> Nuki Web."""
+        await self._request("POST", f"/smartlock/{smartlock_id}/sync")
+
+    # -------------------------------------------------------------- configuration
+    async def async_update_config(self, smartlock_id: int | str, payload: dict[str, Any]) -> None:
+        """POST /smartlock/{id}/config (champs validés par ``lockcfg``)."""
+        await self._request("POST", f"/smartlock/{smartlock_id}/config", payload=payload)
+
+    async def async_update_advanced_config(self, smartlock_id: int | str, payload: dict[str, Any]) -> None:
+        """POST /smartlock/{id}/advanced/config (champs validés par ``lockcfg``)."""
+        await self._request("POST", f"/smartlock/{smartlock_id}/advanced/config", payload=payload)
+
+    # ------------------------------------------------------ notifications (option)
+    async def async_get_notifications(self) -> list[dict[str, Any]]:
+        """GET /notification (push et webhooks de l'API ; ``secret`` jamais exposé)."""
+        return await self._request("GET", "/notification") or []
+
+    async def async_create_webhook(
+        self, url: str, secret: str, trigger_events: list[str] | None = None, smartlock_id: int | None = None
+    ) -> dict[str, Any]:
+        """PUT /notification avec ``os`` = 2 (webhook). Prérequis : Advanced API Nuki Web + URL HTTPS publique."""
+        setting: dict[str, Any] = {"triggerEvents": trigger_events or ["lock", "unlock", "unlatch", "lockngo", "warnings"]}
+        if smartlock_id is not None:
+            setting["smartlockId"] = int(smartlock_id)
+        body = {"os": 2, "pushId": url, "secret": secret, "settings": [setting]}
+        return await self._request("PUT", "/notification", payload=body) or {}
+
+    async def async_delete_notification(self, notification_id: str) -> None:
+        """DELETE /notification/{notificationId}."""
+        await self._request("DELETE", f"/notification/{notification_id}")

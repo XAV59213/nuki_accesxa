@@ -1,94 +1,347 @@
-"""Capteurs : occupation, prochain voyageur (sans nom), codes Keypad par serrure."""
+"""Capteurs : logement (occupation, séjours, codes) et serrure (état, batterie, journal…)."""
 
 from __future__ import annotations
 
-from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
 
-from .codes import reservation_key
-from .const import CONF_LOCKS, CONF_PROP_ID, CONF_PROP_NAME, KEYPAD_CODE_LIMIT
-from .entity import NukiLocationEntity
+from homeassistant.components.sensor import (
+    SensorDeviceClass, SensorEntity, SensorEntityDescription, SensorStateClass,
+)
+from homeassistant.const import EntityCategory, PERCENTAGE
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.util import dt as dt_util
+
+from .const import CONF_LOCKS, CONF_PROP_ID, CONF_PROP_NAME, DOMAIN, KEYPAD_CODE_LIMIT, NAME
+from .data import NukiConfigEntry
+from .entity import LockEntityBase, PropertyEntity
+from .lock_coordinator import LockState, NukiLockCoordinator
+from .nuki_map import DOOR_STATES, LOCK_STATES, MODES, OPENER_STATES, SERVER_STATES
+
+PARALLEL_UPDATES = 0
+
+_LOCK_STATE_OPTIONS = sorted(set(LOCK_STATES.values()) | set(OPENER_STATES.values()))
+_DOOR_OPTIONS = sorted(set(DOOR_STATES.values()))
+_MODE_OPTIONS = sorted(set(MODES.values()) | {"unknown"})
+_SERVER_OPTIONS = sorted(set(SERVER_STATES.values()) | {"unknown"})
 
 
-async def async_setup_entry(hass, entry, async_add_entities) -> None:
-    coord = entry.runtime_data
-    entities = []
-    for p in coord.properties:
+async def async_setup_entry(hass: HomeAssistant, entry: NukiConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
+    main, locks = entry.runtime_data.main, entry.runtime_data.locks
+    entities: list[SensorEntity] = []
+    for p in main.properties:
         pid, name = p[CONF_PROP_ID], p[CONF_PROP_NAME]
-        entities.append(OccupancySensor(coord, pid, name))
-        entities.append(NextArrivalSensor(coord, pid, name))
-        entities.extend(KeypadCountSensor(coord, pid, name, str(lock)) for lock in p.get(CONF_LOCKS, []))
+        entities += [
+            OccupancySensor(main, pid, name), NextArrivalSensor(main, pid, name),
+            ActualArrivalSensor(main, pid, name), CurrentStaySensor(main, pid, name),
+        ]
+        entities += [KeypadCountSensor(main, pid, name, str(lock)) for lock in p.get(CONF_LOCKS, [])]
+    for lock_id in main.lock_ids():
+        entities += [LockSensor(locks, lock_id, d) for d in LOCK_SENSORS]
+        entities.append(AuthorizationsSensor(locks, main, lock_id))
+        entities += [LockJsonSensor(locks, lock_id, d) for d in LOCK_JSON_SENSORS]
+    for p in main.properties:
+        entities += [ProfileStatusSensor(main, p[CONF_PROP_ID], p[CONF_PROP_NAME], prof.id, prof.label) for prof in main.profiles_of(p)]
+    entities.append(AccountSensor(locks, entry.entry_id))
     async_add_entities(entities)
 
 
-class OccupancySensor(NukiLocationEntity, SensorEntity):
-    """État : vacant / occupied / arrival_today / departure_today."""
-
+# ------------------------------------------------------------------ logement
+class OccupancySensor(PropertyEntity, SensorEntity):
     _attr_translation_key = "occupancy"
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = ["vacant", "occupied", "arrival_today", "departure_today"]
 
-    def __init__(self, coordinator, property_id, name) -> None:
+    def __init__(self, coordinator: Any, property_id: str, name: str) -> None:
         super().__init__(coordinator, property_id, name)
         self._attr_unique_id = f"{property_id}_occupancy"
 
     @property
     def native_value(self) -> str:
-        from homeassistant.util import dt as dt_util
         info = self.coordinator.current_occupancy(self._property_id)
+        tz = dt_util.get_default_time_zone()
         today = dt_util.now().date()
         cur, nxt = info["current"], info["next"]
         if cur is not None:
-            return "departure_today" if cur.end.astimezone(dt_util.get_default_time_zone()).date() == today else "occupied"
-        if nxt is not None and nxt.start.astimezone(dt_util.get_default_time_zone()).date() == today:
+            return "departure_today" if cur.end.astimezone(tz).date() == today else "occupied"
+        if nxt is not None and nxt.start.astimezone(tz).date() == today:
             return "arrival_today"
         return "vacant"
 
 
-class NextArrivalSensor(NukiLocationEntity, SensorEntity):
-    """Prochaine arrivée. Aucun nom de voyageur, aucun code dans les attributs."""
+class NextArrivalSensor(PropertyEntity, SensorEntity):
+    """Prochaine arrivée. Ni nom de voyageur ni code dans les attributs."""
 
     _attr_translation_key = "next_arrival"
     _attr_device_class = SensorDeviceClass.TIMESTAMP
 
-    def __init__(self, coordinator, property_id, name) -> None:
+    def __init__(self, coordinator: Any, property_id: str, name: str) -> None:
         super().__init__(coordinator, property_id, name)
         self._attr_unique_id = f"{property_id}_next_arrival"
 
     @property
-    def native_value(self):
+    def native_value(self) -> datetime | None:
         nxt = self.coordinator.current_occupancy(self._property_id)["next"]
         return nxt.start if nxt else None
 
     @property
-    def extra_state_attributes(self) -> dict:
-        nxt = self.coordinator.current_occupancy(self._property_id)["next"]
-        if nxt is None:
+    def extra_state_attributes(self) -> dict[str, Any]:
+        info = self.coordinator.current_occupancy(self._property_id)
+        nxt, key = info["next"], info["next_key"]
+        if nxt is None or key is None:
             return {}
         return {
             "departure": nxt.end.isoformat(),
             "nights": max(1, (nxt.end.date() - nxt.start.date()).days),
-            "reservation_key": reservation_key(self._property_id, nxt.uid),
-            "code_stored": self.coordinator.get_code(self._property_id, reservation_key(self._property_id, nxt.uid)) is not None,
+            "reservation_key": key,
+            "code_status": (self.prop.code_status.get(key) if self.prop else None),
         }
 
 
-class KeypadCountSensor(NukiLocationEntity, SensorEntity):
-    """Nombre de codes Keypad utilisés sur une serrure (garde-fou 200)."""
+class ActualArrivalSensor(PropertyEntity, SensorEntity):
+    """Arrivée réelle du séjour en cours (première ouverture par le code du séjour)."""
+
+    _attr_translation_key = "actual_arrival"
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    def __init__(self, coordinator: Any, property_id: str, name: str) -> None:
+        super().__init__(coordinator, property_id, name)
+        self._attr_unique_id = f"{property_id}_actual_arrival"
+
+    @property
+    def native_value(self) -> datetime | None:
+        key = self.coordinator.current_occupancy(self._property_id)["current_key"]
+        raw = self.coordinator.real_arrival(self._property_id, key) if key else None
+        return dt_util.parse_datetime(raw) if raw else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        info = self.coordinator.current_occupancy(self._property_id)
+        cur = info["current"]
+        if cur is None:
+            return {}
+        return {"scheduled_arrival": cur.start.isoformat(), "reservation_key": info["current_key"]}
+
+
+class CurrentStaySensor(PropertyEntity, SensorEntity):
+    """Séjour en cours : état = départ prévu."""
+
+    _attr_translation_key = "current_stay"
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    def __init__(self, coordinator: Any, property_id: str, name: str) -> None:
+        super().__init__(coordinator, property_id, name)
+        self._attr_unique_id = f"{property_id}_current_stay"
+
+    @property
+    def native_value(self) -> datetime | None:
+        cur = self.coordinator.current_occupancy(self._property_id)["current"]
+        return cur.end if cur else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        info = self.coordinator.current_occupancy(self._property_id)
+        cur, key = info["current"], info["current_key"]
+        if cur is None or key is None:
+            return {}
+        return {
+            "arrival": cur.start.isoformat(), "reservation_key": key,
+            "nights": max(1, (cur.end.date() - cur.start.date()).days),
+            "code_status": (self.prop.code_status.get(key) if self.prop else None),
+            "actual_arrival": self.coordinator.real_arrival(self._property_id, key),
+        }
+
+
+class KeypadCountSensor(PropertyEntity, SensorEntity):
+    """Codes Keypad d'une serrure (garde-fou 200) ; attributs : répartition par type."""
 
     _attr_translation_key = "keypad_codes"
     _attr_state_class = SensorStateClass.MEASUREMENT
-    _attr_entity_registry_enabled_default = True
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _unrecorded_attributes = frozenset({"items"})
 
-    def __init__(self, coordinator, property_id, name, lock_id) -> None:
+    def __init__(self, coordinator: Any, property_id: str, name: str, lock_id: str) -> None:
         super().__init__(coordinator, property_id, name)
         self._lock_id = lock_id
         self._attr_unique_id = f"{property_id}_{lock_id}_keypad_codes"
-        self._attr_translation_placeholders = {"lock": lock_id}
+        self._attr_translation_placeholders = {"lock": lock_id[-4:]}
 
     @property
     def native_value(self) -> int | None:
-        return self.prop.keypad_counts.get(self._lock_id) if self.prop else None
+        summary = self.prop.auth_summaries.get(self._lock_id) if self.prop else None
+        return summary["keypad_codes"] if summary else (self.prop.keypad_counts.get(self._lock_id) if self.prop else None)
 
     @property
-    def extra_state_attributes(self) -> dict:
-        return {"limit": KEYPAD_CODE_LIMIT}
+    def extra_state_attributes(self) -> dict[str, Any]:
+        summary = self.prop.auth_summaries.get(self._lock_id) if self.prop else None
+        if not summary:
+            return {"limit": KEYPAD_CODE_LIMIT}
+        return {
+            "limit": KEYPAD_CODE_LIMIT, "managed": summary["managed"], "total_authorizations": summary["total"],
+            "by_type": summary["by_type"], "items": summary["items"],
+        }
+
+
+# -------------------------------------------------------------------- serrure
+@dataclass(frozen=True, kw_only=True)
+class LockSensorDescription(SensorEntityDescription):
+    value_fn: Callable[[LockState], Any]
+    attrs_fn: Callable[[LockState], dict[str, Any]] | None = None
+    unrecorded: frozenset[str] = frozenset()
+
+
+LOCK_SENSORS: tuple[LockSensorDescription, ...] = (
+    LockSensorDescription(key="lock_state", translation_key="lock_state", device_class=SensorDeviceClass.ENUM,
+                          options=_LOCK_STATE_OPTIONS, value_fn=lambda s: s.snapshot.get("lock_state")),
+    LockSensorDescription(key="door_state", translation_key="door_state", device_class=SensorDeviceClass.ENUM,
+                          options=_DOOR_OPTIONS, value_fn=lambda s: s.snapshot.get("door_state")),
+    LockSensorDescription(key="battery", device_class=SensorDeviceClass.BATTERY, native_unit_of_measurement=PERCENTAGE,
+                          state_class=SensorStateClass.MEASUREMENT, value_fn=lambda s: s.snapshot.get("battery_pct")),
+    LockSensorDescription(key="mode", translation_key="mode", device_class=SensorDeviceClass.ENUM, options=_MODE_OPTIONS,
+                          entity_category=EntityCategory.DIAGNOSTIC, value_fn=lambda s: s.snapshot.get("mode")),
+    LockSensorDescription(key="server_state", translation_key="server_state", device_class=SensorDeviceClass.ENUM,
+                          options=_SERVER_OPTIONS, entity_category=EntityCategory.DIAGNOSTIC,
+                          value_fn=lambda s: s.snapshot.get("server_state")),
+    LockSensorDescription(key="firmware", translation_key="firmware", entity_category=EntityCategory.DIAGNOSTIC,
+                          value_fn=lambda s: s.snapshot.get("firmware")),
+    LockSensorDescription(key="hardware", translation_key="hardware", entity_category=EntityCategory.DIAGNOSTIC,
+                          entity_registry_enabled_default=False, value_fn=lambda s: s.snapshot.get("hardware")),
+    LockSensorDescription(
+        key="last_activity", translation_key="last_activity", device_class=SensorDeviceClass.TIMESTAMP,
+        value_fn=lambda s: dt_util.parse_datetime(s.recent[0]["date"]) if s.recent else None,
+        attrs_fn=lambda s: {"last": s.recent[0] if s.recent else None, "recent": s.recent[:20]},
+        unrecorded=frozenset({"recent"}),
+    ),
+)
+
+LOCK_JSON_SENSORS: tuple[LockSensorDescription, ...] = (
+    LockSensorDescription(
+        key="configuration", translation_key="configuration", entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda s: len(s.config) + len(s.advanced),
+        attrs_fn=lambda s: {"config": s.config, "advanced_config": s.advanced,
+                            "keypad_paired": s.snapshot.get("keypad_paired"), "type": s.snapshot.get("type_name")},
+        unrecorded=frozenset({"config", "advanced_config"}),
+    ),
+)
+
+
+class LockSensor(LockEntityBase, SensorEntity):
+    entity_description: LockSensorDescription
+
+    def __init__(self, coordinator: NukiLockCoordinator, lock_id: str, description: LockSensorDescription) -> None:
+        super().__init__(coordinator, lock_id)
+        self.entity_description = description
+        self._attr_unique_id = f"lock_{lock_id}_{description.key}"
+        self._unrecorded_attributes = description.unrecorded
+
+    @property
+    def native_value(self) -> Any:
+        st = self.lock_state
+        return self.entity_description.value_fn(st) if st else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        st, fn = self.lock_state, self.entity_description.attrs_fn
+        return fn(st) if st and fn else None
+
+
+class LockJsonSensor(LockSensor):
+    """Capteur dont l'état est un compteur et dont les attributs portent les réglages."""
+
+
+class AuthorizationsSensor(LockEntityBase, SensorEntity):
+    """Autorisations de la serrure (sans PIN) : état = total, attributs = par type et liste."""
+
+    _attr_translation_key = "authorizations"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _unrecorded_attributes = frozenset({"items"})
+
+    def __init__(self, coordinator: NukiLockCoordinator, main: Any, lock_id: str) -> None:
+        super().__init__(coordinator, lock_id)
+        self._main = main
+        self._attr_unique_id = f"lock_{lock_id}_authorizations"
+
+    def _summary(self) -> dict[str, Any] | None:
+        for state in (self._main.data or {}).values():
+            if self._lock_id in state.auth_summaries:
+                return state.auth_summaries[self._lock_id]
+        return None
+
+    @property
+    def native_value(self) -> int | None:
+        s = self._summary()
+        return s["total"] if s else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        s = self._summary()
+        return {"by_type": s["by_type"], "managed": s["managed"], "items": s["items"]} if s else None
+
+
+class AccountSensor(CoordinatorEntity[NukiLockCoordinator], SensorEntity):
+    """Compte Nuki Web : langue, type, conditions d'utilisation API (aucune donnée personnelle)."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "account"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, coordinator: NukiLockCoordinator, entry_id: str) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{entry_id}_account"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, f"account_{entry_id}")}, name=NAME, manufacturer="Nuki Home Solutions", model="Nuki Web API",
+        )
+
+    @property
+    def native_value(self) -> str | None:
+        return self.coordinator.account.get("api_terms_state") or ("ok" if self.coordinator.account else None)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return dict(self.coordinator.account)
+
+
+PROFILE_STATUSES = ["active", "pending", "scheduled", "suspended", "expired"]
+
+
+class ProfileStatusSensor(PropertyEntity, SensorEntity):
+    """Statut d'un profil d'accès (intervenant) : dernier passage, horaires, membres liés (sans code)."""
+
+    _attr_translation_key = "profile_status"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = PROFILE_STATUSES
+
+    def __init__(self, coordinator: Any, property_id: str, name: str, profile_id: str, label: str) -> None:
+        super().__init__(coordinator, property_id, name)
+        self._profile_id = profile_id
+        self._attr_unique_id = f"{property_id}_profile_{profile_id}_status"
+        self._attr_translation_placeholders = {"label": label}
+
+    def _view(self) -> dict[str, Any] | None:
+        return next((v for v in (self.prop.profiles if self.prop else []) if v["id"] == self._profile_id), None)
+
+    @property
+    def available(self) -> bool:
+        return super().available and self._view() is not None
+
+    @property
+    def native_value(self) -> str | None:
+        v = self._view()
+        return v["status"] if v else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        v = self._view()
+        if not v:
+            return None
+        return {
+            "kind": v["kind"], "label": v["label"], "enabled": v["enabled"], "weekdays": v["weekdays"],
+            "time_from": v["time_from"], "time_until": v["time_until"], "date_from": v["date_from"],
+            "date_to": v["date_to"], "last_pass": v["last_pass"], "profile_id": v["id"],
+            "members": [{"entity": m["entity"], "name": m["name"], "status": m["status"], "last_pass": m["last_pass"]} for m in v["members"]],
+        }

@@ -1,75 +1,363 @@
+![Nuki Accès XA — bannière](docs/images/banner.jpg)
+
+[![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz) [![Quality Scale auto-évaluation](https://img.shields.io/badge/Quality%20Scale%20(auto%C3%A9valuation)-43%20done%20%2F%205%20todo%20%2F%206%20exempt-blue)](custom_components/nuki_accesxa/quality_scale.yaml) [![Release](https://img.shields.io/github/v/release/XAV59213/nuki_accesxa?label=release)](https://github.com/XAV59213/nuki_accesxa/releases/latest) [![Hassfest](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/hassfest.yaml?branch=main&label=Hassfest&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/hassfest.yaml) [![HACS validation](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/validate.yaml?branch=main&label=HACS%20validation&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/validate.yaml) [![Tests](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/tests.yaml?branch=main&label=Tests&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/tests.yaml) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![Version](https://img.shields.io/badge/VERSION-0.3.0-blue)](CHANGELOG.md) [![Home Assistant](https://img.shields.io/badge/HOME%20ASSISTANT-%3E%3D2026.8.0-41BDF5.svg)](https://www.home-assistant.io) [![Découvre ma vitrine](docs/badges/vitrine-badge-40.svg)](https://xav59213.github.io/forumdomotique/) [![GitHub Stars](https://img.shields.io/github/stars/XAV59213/nuki_accesxa?style=social)](https://github.com/XAV59213/nuki_accesxa/stargazers)
+
+[![Buy Me A Coffee](https://img.buymeacoffee.com/button-api/?text=xav59213&emoji=&slug=xav59213&button_colour=5F7FFF&font_colour=ffffff&font_family=Cookie&outline_colour=000000&coffee_colour=FFDD00)](https://www.buymeacoffee.com/xav59213)
+
+<!-- ha-marketplace:exclude-start -->
+## Via HACS (dépôt personnalisé)
+
+> [!NOTE]
+> L'intégration **n'est pas** dans la liste par défaut de HACS ni dans le Marketplace Home Assistant : elle s'ajoute comme **dépôt personnalisé**.
+
+1. HACS → ⋮ → **Dépôts personnalisés** → `https://github.com/XAV59213/nuki_accesxa`, catégorie **Intégration**.
+2. Télécharger **Nuki Accès XA**, redémarrer Home Assistant.
+3. **Paramètres → Appareils et services → Ajouter une intégration → Nuki Accès XA**.
+
+[![Ouvrir le dépôt dans HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=XAV59213&repository=nuki_accesxa&category=integration)
+
+[![Configurer l'intégration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=nuki_accesxa)
+
+**Installation manuelle** : copier `custom_components/nuki_accesxa` dans `config/custom_components/` puis redémarrer.
+<!-- ha-marketplace:exclude-end -->
+
 # Nuki Accès XA
 
-Intégration Home Assistant (HACS) pour **logements en location** équipés de **Nuki Smart Lock Pro 5 + Keypad 2 NFC** : un code Keypad par séjour, créé automatiquement avant l'arrivée et **supprimé au départ**, sans jamais atteindre la limite de 200 codes.
+Intégration **Home Assistant** pour gérer les **codes Keypad Nuki** d'une **résidence principale** et de **logements en
+location**, avec une **Nuki Smart Lock Pro (5ᵉ génération)** et un **Keypad 2 NFC**, via l'API Nuki Web.
 
-> ⚠️ **v0.1 expérimentale.** L'API codes a été validée sur une serrure réelle ; l'intégration n'a pas encore été installée de bout en bout sur une instance Home Assistant de production. Intégration communautaire, non officielle, non affiliée à Nuki Home Solutions GmbH.
+**Version actuelle :** 0.3.0 · Home Assistant **2026.8.0+** · licence MIT
 
-## Fonctions
-- Source de réservations **recommandée** : un **calendrier Home Assistant** (entité `calendar.*`). Les URL iCal (Airbnb, Booking…) restent une option secondaire.
-- Création du code à J-x, marges avant/après, heures d'arrivée/départ par défaut (événements « jour entier »).
-- Suppression au départ, nettoyage des codes orphelins, **garde-fou** (seuil logiciel 190 / limite matérielle 200, plus anti-suppression massive).
-- Multi-logements, plusieurs serrures par logement.
-- Entités : `calendar`, `sensor` (occupation, prochaine arrivée, nombre de codes), `binary_sensor` (occupé).
-- Événements : `nuki_accesxa_arrival`, `nuki_accesxa_departure`.
-- Services : `refresh`, `cleanup_orphans`, `regenerate_code`, `get_code`.
-- Confidentialité : aucun code ni nom de voyageur dans les logs ni les attributs ; les codes Nuki sont nommés `NA-xxxxxxxx` (préfixe `NA-`, pour Nuki Accès XA ; l'ancien préfixe `NL-` n'est plus utilisé).
+> Projet indépendant, non affilié à Nuki Home Solutions. « Nuki » est une marque de son propriétaire.
+> Non testé en conditions réelles de verrouillage : voir [État de la vérification](#état-de-la-vérification).
+
+## Matériel compatible
+
+| Nuki Smart Lock Pro (5ᵉ génération) | Nuki Keypad 2 NFC |
+|:---:|:---:|
+| <img src="docs/images/smart-lock-pro.png" alt="Nuki Smart Lock Pro 5ᵉ génération" width="260"> | <img src="docs/images/keypad-2-nfc.png" alt="Nuki Keypad 2 NFC" width="260"> |
+| [Page produit](https://nuki.io/en/products/smart-lock-pro-5th-gen) | [Page produit](https://nuki.io/en/products/keypad-2-nfc) |
+
+*Images © Nuki Home Solutions.* Le Smart Lock Pro intègre le Wi-Fi : aucun Bridge n'est nécessaire pour l'API Nuki Web.
+Les autres serrures du même compte sont visibles, mais seuls les **codes du Keypad** sont gérés.
+
+## Fonctionnalités
+
+| Domaine | Ce que ça fait |
+|---|---|
+| Deux types de logement | **Résidence principale** (profils d'accès uniquement) ou **Résidence en location** (séjours + profils), choisi par logement |
+| Codes voyageurs | Un code Keypad à 6 chiffres par séjour, créé quelques jours avant, valide de l'arrivée au départ (avec marges), supprimé après |
+| Profils d'accès | Ménage, médecin, infirmière, gardien, amis, famille, personnalisé : jours, plages horaires, dates, calendrier HA |
+| Famille | Un code **par membre** (entités `person`), attribution **locale uniquement**, notification mobile facultative |
+| Suspension | Activer/suspendre/supprimer un profil depuis les options, un service, un interrupteur ou la carte |
+| Passages | Qui est passé, quand (profils) ; **arrivée réelle** d'un voyageur à la première ouverture ; historique local |
+| Adresse et carte | Adresse + coordonnées par logement (`zone.home` par défaut), liens Google Maps / Waze / Apple Plans, carte Leaflet |
+| Serrure | État, porte, batterie, Keypad, mode, connexion, firmware, journal d'activité ; entité `lock` **facultative** |
+| API Nuki Web | Couverture complète par services : voir [docs/API_COVERAGE.md](docs/API_COVERAGE.md) |
+| Cartes Lovelace | Trois cartes avec éditeur visuel : principale, calendrier, carte |
+| Sécurité | Jeton jamais journalisé, aucun nom de personne chez Nuki, diagnostics masqués, PIN lisible par un administrateur seulement |
 
 ## Prérequis
-1. Un compte **Nuki Web** avec la serrure activée pour Nuki Web (application Nuki → paramètres de la serrure).
-2. Un **jeton d'API** : sur [web.nuki.io](https://web.nuki.io), menu **API**, puis **Jetons d'API**. Créez un jeton avec les portées `smartlock`, `smartlock.auth` et `smartlock.log`.
-3. Un Keypad appairé à la serrure.
-4. Un **calendrier Home Assistant** (`calendar.*`) contenant les séjours (calendrier local, Google Agenda, etc.).
 
-> Les codes sont gérés via l'API Nuki Web (`api.nuki.io`) : Matter ne permet pas de gérer les codes Nuki. Après une création, comptez **environ 15 secondes** (parfois un peu plus) avant que le code apparaisse côté Nuki. L'API est limitée en débit (≈ 4 req/s, 100/min, 1000/h d'après le support Nuki) ; l'intégration reste très en dessous.
-
-## Installation via HACS (dépôt personnalisé)
-
-1. Ouvrez **HACS**.
-2. Menu **⋮** (en haut à droite) → **Dépôts personnalisés**.
-3. URL : `https://github.com/XAV59213/nuki_accesxa`
-4. Catégorie : **Intégration**.
-5. Ajouter, puis recherchez **Nuki Accès XA** et choisissez **Télécharger**.
-6. **Redémarrez Home Assistant**.
-
-Installation manuelle : copiez le dossier `custom_components/nuki_accesxa` dans `/config/custom_components/`, puis redémarrez.
+- Un compte **Nuki Web** et un **jeton d'API** (web.nuki.io → API → Jetons d'API). Portées : `smartlock`, `smartlock.auth`,
+  `smartlock.log`. **`smartlock.action`** seulement si vous activez l'entité `lock` ou le service `lock_action`.
+- Un Smart Lock Pro 5 (ou une serrure compatible) avec un **Keypad 2 NFC** appairé.
+- Pour une location : un **calendrier Home Assistant** (Airbnb, Booking, Google Agenda, CalDAV…) ou une URL iCal.
 
 ## Configuration
-Paramètres → Appareils et services → Ajouter une intégration → **Nuki Accès XA** :
 
-1. Collez le jeton d'API Nuki Web.
-2. Créez un logement : serrures, **calendrier Home Assistant** (recommandé), éventuellement une URL iCal, heures d'arrivée/départ, marges.
-3. Terminez, ou ajoutez un autre logement.
+1. Collez le jeton. L'intégration liste vos serrures.
+2. **Type de logement** : *Résidence principale* ou *Résidence en location*. Donnez un nom, choisissez la ou les serrures,
+   puis (location) le calendrier source. L'adresse et l'emplacement sont facultatifs.
+3. Ajoutez d'autres logements ou des profils d'accès, puis terminez.
 
-Options ultérieures : ajouter / modifier / supprimer un logement, préfixe des codes, notifications.
+Le type est défini **par logement**. Pour des types différents selon la serrure (par exemple la porte de la maison en
+résidence principale et celle du gîte en location), créez **un logement par serrure**.
 
-### Du calendrier Home Assistant au séjour
-Chaque événement du calendrier HA choisi devient une réservation :
-- le **titre** identifie l'événement en interne (il n'est pas affiché dans les entités Nuki Accès XA, qui montrent un titre neutre « Séjour ») ;
-- le **début** et la **fin** définissent la fenêtre du séjour (le code Keypad est valable sur cette période, élargie des marges) ;
-- un événement **jour entier** reçoit les heures d'arrivée et de départ par défaut (16:00 / 10:00, réglables par logement).
+### Choisir la source des réservations
 
-## Exemple d'automatisation (envoi du code)
+Home Assistant sait lire les agendas ; l'intégration prend donc le calendrier de votre choix :
+
+- Airbnb, Booking, VRBO… exportent un lien **iCal** : ajoutez-le dans Home Assistant avec l'intégration **Calendrier distant
+  (Remote Calendar)**, puis choisissez l'entité `calendar.*` créée.
+- Google Agenda, CalDAV, Microsoft 365… : choisissez directement l'entité `calendar.*`.
+- Sinon, collez une URL iCal dans l'intégration.
+
+Les événements nommés « Not available », « Blocked », « Indisponible », « Bloqué » sont ignorés (jours bloqués, pas des séjours).
+
+## Scénario 1 — Résidence principale
+
+Vous habitez le logement, aucune réservation : seuls les **profils** servent.
+
+1. Ajoutez le logement en *Résidence principale* (l'emplacement est `zone.home`).
+2. Créez des profils (options → *Ajouter un profil d'accès*) :
+   - **Ménage** : mardi et vendredi, 09:00–12:00 ;
+   - **Infirmière** : tous les jours, 07:00–08:00 ;
+   - **Famille** : sélectionnez les `person` concernées, chacune reçoit son propre code.
+3. Le code n'est actif que dans la plage. Un passage est notifié et inscrit à l'historique.
+4. En vacances ? Un interrupteur *suspend* le profil sans perdre son code ; il se réactive d'un clic.
+
+## Scénario 2 — Résidence en location
+
+1. Ajoutez le logement en *Résidence en location* avec son calendrier, les heures d'arrivée/départ par défaut (16:00 / 10:00),
+   les marges (30 min avant/après) et le nombre de jours avant l'arrivée pour créer le code (2).
+2. Renseignez l'**adresse** et les **coordonnées** du logement pour le message d'accueil.
+3. Chaque séjour génère un code ; à l'arrivée l'événement `nuki_accesxa_arrival` part, à la première ouverture avec le code
+   `nuki_accesxa_guest_arrived` (arrivée réelle), au départ `nuki_accesxa_departure`, et le code est supprimé.
+4. Ajoutez un profil **Ménage** *piloté par un calendrier* : il n'est actif que pendant les événements de ce calendrier
+   (par exemple le créneau de ménage entre deux séjours).
+
+## Profils d'accès
+
+| Type | Préfixe Nuki | Usage typique |
+|---|---|---|
+| Ménage | `NA-MEN-` | créneaux hebdomadaires |
+| Médecin | `NA-MED-` | passages ponctuels |
+| Infirmière | `NA-INF-` | tous les jours, plage courte |
+| Gardien | `NA-GAR-` | accès étendu, surveillance |
+| Amis | `NA-AMI-` | période donnée |
+| Famille | `NA-FAM-` | un code par personne |
+| Personnalisé | `NA-PER-` | tout le reste |
+| *(voyageur)* | `NA-VOY-` | séjour d'une location |
+
+Le nom envoyé chez Nuki est `NA-<TYPE>-<8 caractères hexadécimaux>` : **aucun libellé, nom ou adresse ne quitte Home Assistant**.
+
+- **Planification** : jours de la semaine, plage horaire, dates de début/fin facultatives, ou événements d'un calendrier HA.
+- **Suspension** : le code est désactivé chez Nuki mais conservé ; un profil suspendu sans code n'est pas créé.
+- **Suppression** : le code est supprimé chez Nuki. Une date retirée provoque une reconstruction (suppression puis recréation,
+  même code) car l'API ne sait pas effacer une date.
+- **Historique** : chaque passage réussi est inscrit localement (200 derniers) et déclenche `nuki_accesxa_profile_access`.
+- **Limite** : 190 codes Keypad au plus (le matériel en accepte 200) ; au-delà, les créations sont différées et une réparation
+  est signalée.
+
+## Famille et carte
+
+Un profil **Famille** s'applique à des entités `person` : **chaque membre a son code**, attribué et affiché **localement**.
+Si vous activez la notification, le membre reçoit un message sur son téléphone (`notify.mobile_app_*`) à chaque passage.
+
+La **carte** (Leaflet + OpenStreetMap, chargée à la demande avec vérification d'intégrité depuis unpkg) montre les logements
+et la position des membres liés. Hors ligne, la liste des coordonnées et les liens restent disponibles.
+La section carte de la carte principale est repliable ; la carte dédiée a son propre éditeur visuel.
+
+## Cartes Lovelace
+
+Les cartes sont enregistrées automatiquement (fichiers servis sous `/nuki_accesxa_static/…`), sans ajout manuel de ressource.
+
 ```yaml
-trigger:
-  - platform: calendar
-    event: start
-    entity_id: calendar.gite_reservations
-    offset: "-24:00:00"
-action:
-  - action: nuki_accesxa.get_code
-    data: {property_id: gite, reservation_key: "{{ trigger.calendar_event.uid }}"}
-    response_variable: r
-  - action: notify.mobile_app
-    data: {message: "Code du séjour : {{ r.code }}"}
+# Carte principale : serrure, séjour, intervenants, carte repliable, journal
+type: custom:nuki-accesxa-card
+property: ma_maison          # facultatif : identifiant du logement
+show_map: true
+show_profiles: true
+activity_count: 5
 ```
+
+```yaml
+# Calendrier : séjours en bandes, créneaux des profils dans une autre couleur
+type: custom:nuki-accesxa-calendar-card
+entities:
+  - calendar.reservations_exemple   # entité calendrier du logement
+show_profiles: true
+show_occupancy: true
+```
+
+```yaml
+# Carte : logements et famille
+type: custom:nuki-accesxa-map-card
+properties: [ma_maison]       # vide = tous
+show_persons: true
+show_links: true
+zoom: 15
+height: 280
+```
+
+## Entités
+
+| Entité | Où | Rôle |
+|---|---|---|
+| `calendar` Réservations | logement | séjours (et créneaux des profils) |
+| `sensor` Occupation, Prochaine arrivée, Arrivée réelle, Séjour en cours | logement | état de la location |
+| `binary_sensor` Occupé | logement | selon l'option *mode d'occupation* : après l'**arrivée réelle** (par défaut) ou pendant la fenêtre du calendrier |
+| `sensor` Accès *\<profil\>* | profil | `active`, `pending`, `scheduled`, `suspended`, `expired` |
+| `switch` *\<profil\>* | profil | activer / suspendre |
+| `sensor` Codes Keypad | serrure | nombre de codes utilisés (limite 200) |
+| `sensor` État de la serrure, de la porte, Batterie, Mode, Connexion Nuki Web, Dernière activité | serrure | état courant |
+| `binary_sensor` En ligne, Batterie critique, Batterie du Keypad critique, En charge, Porte | serrure | alertes |
+| `sensor` Firmware, Matériel, Configuration, Autorisations, Compte Nuki Web | serrure / compte | diagnostic |
+| `lock` Serrure | serrure | **facultative** (option *entité lock*, éteinte par défaut), nécessite `smartlock.action` |
+
+## Événements
+
+| Événement | Moment | Contenu principal |
+|---|---|---|
+| `nuki_accesxa_arrival` | début d'un séjour | logement, dates, nuits, `location` |
+| `nuki_accesxa_departure` | fin d'un séjour | idem |
+| `nuki_accesxa_guest_arrived` | première ouverture avec le code d'un séjour | `arrived`, dates, `location` |
+| `nuki_accesxa_profile_access` | passage d'un profil | type, libellé, membre, heure, action, `location` |
+| `nuki_accesxa_code_created` | code créé chez Nuki | type, validité, `location` |
+| `nuki_accesxa_activity` | entrée du journal Nuki | type, action, date, logements concernés |
+
+`location` contient `address`, `latitude`, `longitude` et `links` (`google_maps`, `waze`, `apple_maps`). Les événements ne contiennent
+**jamais** le code.
+
+## Services
+
+| Service | Rôle |
+|---|---|
+| `refresh` / `sync_lock` | relancer la synchronisation |
+| `cleanup_orphans` | supprimer les codes voyageurs orphelins |
+| `get_code` / `regenerate_code` | lire / régénérer le code d'un séjour (administrateur) |
+| `get_access_info` | code, adresse et liens pour un message d'accueil (administrateur) |
+| `create_profile` / `update_profile` / `delete_profile` | gérer les profils |
+| `set_profile_enabled` | activer ou suspendre un profil |
+| `list_profiles` / `get_profile_history` | lecture locale |
+| `lock_action` | verrouiller / déverrouiller / ouvrir (**explicite**, `smartlock.action`) |
+| `get_activity_log` / `list_authorizations` | lectures Nuki |
+| `create_keypad_code` / `update_authorization` / `delete_authorization` | gestion directe des autorisations |
+| `set_lock_config` | réglages de la serrure |
+
+Les services qui lisent ou écrivent un code sont **réservés aux administrateurs**.
+
+## Exemples d'automatisations
+
+Toutes les valeurs ci-dessous (adresse, coordonnées, identifiants) sont **fictives**.
+
+### Message d'accueil au début du séjour
+
+```yaml
+automation:
+  - alias: "Message d'accueil voyageur"
+    triggers:
+      - trigger: event
+        event_type: nuki_accesxa_arrival
+    actions:
+      - action: nuki_accesxa.get_access_info
+        data:
+          property_id: "{{ trigger.event.data.property_id }}"
+          reservation_key: "{{ trigger.event.data.reservation_key }}"
+        response_variable: acces
+      - action: notify.notify
+        data:
+          message: >-
+            Bienvenue ! Adresse : {{ acces.location.address }}.
+            Code du Keypad : {{ acces.code }}.
+            Itinéraire : {{ acces.location.links.google_maps }}
+            (Waze : {{ acces.location.links.waze }}).
+```
+
+### Un membre de la famille est arrivé
+
+```yaml
+automation:
+  - alias: "Passage d'un proche"
+    triggers:
+      - trigger: event
+        event_type: nuki_accesxa_profile_access
+        event_data:
+          kind: family
+    actions:
+      - action: notify.mobile_app_exemple
+        data:
+          message: "{{ trigger.event.data.member_name }} est entré(e) à {{ now().strftime('%H:%M') }}."
+```
+
+### Adresse de test (données de démonstration)
+
+```yaml
+# Exemple d'emplacement saisi dans la configuration d'un logement — valeurs fictives
+address: "12 rue de l'Exemple, 00000 Ville-Exemple"
+location:
+  latitude: 48.0000
+  longitude: 2.0000
+```
+
+## Captures
+
+*Données de démonstration, aucune information réelle.*
+
+![Cartes — thème clair](docs/images/cards-light.png)
+
+![Cartes — thème sombre](docs/images/cards-dark.png)
+
+![Carte des logements](docs/images/map-card.png)
+
+## FAQ
+
+**Faut-il un Bridge ?** Non pour un Smart Lock Pro (Wi-Fi intégré). Il en faut un pour un modèle plus ancien sans Wi-Fi.
+
+**Mes codes existants sont-ils touchés ?** Non. Seuls les codes dont le nom commence par `NA-` (préfixe configurable) et de type
+Keypad sont gérés ; les autres ne sont jamais modifiés ni supprimés.
+
+**Combien de codes ?** Le Keypad accepte 200 codes ; l'intégration s'arrête à **190** pour garder une marge.
+
+**Pourquoi le code n'apparaît-il pas tout de suite ?** L'API Nuki est asynchrone : un code créé devient visible environ 15 à 20 s
+plus tard. L'intégration attend et évite les doublons.
+
+**Le nom d'un intervenant est-il envoyé à Nuki ?** Non. Nuki ne voit que `NA-MEN-1a2b3c4d`. Les libellés et personnes restent dans Home Assistant.
+
+**Puis-je ouvrir ma porte depuis Home Assistant ?** Seulement si vous activez l'entité `lock` (ou le service `lock_action`) avec un jeton
+ayant la portée `smartlock.action`. C'est désactivé par défaut.
+
+**Où lire un PIN ?** Carte principale (bouton *Afficher le code*) ou `get_code` / `get_access_info`, réservés aux administrateurs.
+
+**L'intégration fonctionne-t-elle hors ligne ?** Non : elle dépend de l'API Nuki Web (`connectivity: cloud`).
+
+## Dépannage
+
+| Symptôme | Cause probable | Solution |
+|---|---|---|
+| « Jeton refusé » / réparation d'authentification | jeton expiré ou révoqué | *Reconfigurer* ou relancer l'authentification avec un nouveau jeton |
+| Erreur 403 | portée manquante | ajouter `smartlock.auth`, `smartlock.log` (et `smartlock.action` si besoin) |
+| Erreur 429 | trop de requêtes (≈ 100/min) | l'intégration ralentit seule ; augmenter les intervalles |
+| Erreur 402 / 426 | fonction non incluse dans l'abonnement Nuki Web | mettre le compte à niveau |
+| Code absent du Keypad | synchronisation pas encore passée | attendre 20 s, ou service `sync_lock` |
+| Pas d'arrivée réelle | journal pas encore lu, ou ouverture sans code | vérifier la portée `smartlock.log` ; l'événement vient de la première ouverture par le code du séjour |
+| Carte vide | pas de réseau vers unpkg / OpenStreetMap | la liste des coordonnées et les liens restent affichés |
+| Réparation « limite de codes » | plus de 190 codes sur la serrure | supprimer des codes ou des profils |
+
+Pour un rapport de bug, joignez les **diagnostics** de l'intégration (jeton, adresse, noms et PIN sont masqués).
+
+## Désinstallation
+
+Supprimez l'intégration dans *Appareils et services*, puis le dossier ou le dépôt HACS. Les codes `NA-…` encore présents sur
+la serrure ne sont pas supprimés automatiquement : utilisez `cleanup_orphans` **avant** de retirer l'intégration, ou
+supprimez-les dans l'application Nuki.
+
+## Limites connues
+
+- Pas de webhooks Nuki (interrogation périodique) ; pas de support Opener complet.
+- Un code Keypad ne se met pas à jour instantanément (API asynchrone, ≈ 16 s).
+- La carte utilise des services tiers (Leaflet via unpkg, tuiles OpenStreetMap) côté navigateur.
+- Pas d'ajout de code pour les serrures sans Keypad ; les jours/horaires sont ceux de l'API Nuki.
+- Les profils pilotés par un calendrier suivent l'événement en cours ou le prochain.
+
+## État de la vérification
+
+- Passent : 114 tests Python (`pytest`, modules purs et client API contre un faux serveur), `pyflakes`, `node --check`
+  sur les cartes, validité JSON/YAML, contrôle de confidentialité.
+- **Non exécutés** (Home Assistant n'est pas installable dans l'environnement de développement) : `hassfest`, `mypy`,
+  tests avec une instance Home Assistant. La CI GitHub (Hassfest, validation HACS, tests) est la première vérification réelle.
+- Les actions réelles sur la serrure (verrouiller, déverrouiller, créer un code) n'ont été **exercées qu'en simulation**.
+- L'échelle de qualité (`quality_scale.yaml`) est une **auto-évaluation**, pas une certification.
+
+## Confidentialité et sécurité
+
+Le jeton n'est jamais journalisé ni exposé ; il n'est stocké que dans l'entrée de configuration. Les codes sont conservés
+dans le stockage de Home Assistant (retenus avant l'appel à l'API pour reprise après un arrêt), visibles seulement par un
+administrateur. Les diagnostics masquent jeton, adresses, coordonnées, libellés et personnes. Voir [SECURITY.md](SECURITY.md).
 
 ## Développement
+
 ```bash
 python -m venv .venv && . .venv/bin/activate
-pip install -r requirements_test.txt
-pytest
+pip install -r requirements_test.txt pyflakes
+pytest -q
+pyflakes custom_components tests
 ```
-Les tests couvrent les modules purs (codes, iCal, rotation) et le client API ; les plateformes Home Assistant ne sont pas encore couvertes.
+
+Documentation : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/API_COVERAGE.md](docs/API_COVERAGE.md) ·
+[docs/RESEARCH.md](docs/RESEARCH.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [CHANGELOG.md](CHANGELOG.md).
 
 ## Licence
-MIT. Voir `LICENSE` et `docs/RESEARCH.md` (licences des projets étudiés).
+
+[MIT](LICENSE) © Xavier Descamps (XAV59213). Images produit © Nuki Home Solutions.

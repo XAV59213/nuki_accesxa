@@ -1,0 +1,403 @@
+"""Actions (services) de l'intégration, enregistrées une fois dans ``async_setup``.
+
+Toutes sont réservées aux administrateurs. Les erreurs sont traduites
+(``HomeAssistantError`` avec ``translation_key``). Aucun PIN n'est journalisé ; seuls
+``get_code`` et ``create_keypad_code`` renvoient un code, au seul appelant admin.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable
+from datetime import datetime
+from typing import Any
+
+import voluptuous as vol
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.service import async_register_admin_service
+from homeassistant.util import dt as dt_util
+
+from .activity import parse_log
+from .api import (
+    NukiApiAuthError, NukiApiError, NukiApiForbiddenError, NukiApiLockedError,
+    NukiApiRateLimitError, NukiApiUpgradeRequiredError,
+)
+from .authz import (
+    AuthzError, UnmanagedAuthError, build_update_payload, require_confirmation,
+    summarize_auths, validate_new_keypad_code, weekdays_mask,
+)
+from .codes import generate_code
+from .const import (
+    AUTH_PROPAGATION_INTERVAL, AUTH_PROPAGATION_TIMEOUT, DOMAIN, KEYPAD_CODE_LIMIT,
+    SERVICE_CLEANUP, SERVICE_CREATE_CODE, SERVICE_DELETE_AUTH, SERVICE_GET_CODE, SERVICE_GET_LOG,
+    SERVICE_LIST_AUTHS, SERVICE_LOCK_ACTION, SERVICE_REFRESH, SERVICE_REGENERATE, SERVICE_SET_CONFIG,
+    SERVICE_SYNC, SERVICE_UPDATE_AUTH, SERVICE_ACCESS_INFO, SERVICE_CREATE_PROFILE, SERVICE_UPDATE_PROFILE,
+    SERVICE_DELETE_PROFILE, SERVICE_SET_PROFILE_ENABLED, SERVICE_LIST_PROFILES, SERVICE_PROFILE_HISTORY,
+)
+from .data import NukiConfigEntry
+from .lockcfg import ADVANCED_FIELDS, CONFIG_FIELDS, ConfigValidationError, validate
+from .nuki_map import ACTION_CODES
+from .profiles import PROFILE_KINDS, ProfileError
+from .rotation import keypad_auths, to_nuki_date, used_keypad_codes
+
+LOCK_ID = vol.All(vol.Coerce(str), vol.Match(r"^\d{1,20}$"))
+AUTH_ID = vol.All(cv.string, vol.Match(r"^[0-9a-fA-F]{24}$"))
+WEEKDAYS = vol.All(cv.ensure_list, [vol.In(["mon", "tue", "wed", "thu", "fri", "sat", "sun"])])
+
+SCHEMA_RES = vol.Schema({vol.Required("property_id"): cv.string, vol.Required("reservation_key"): cv.string})
+SCHEMA_ACTION = vol.Schema({
+    vol.Required("smartlock_id"): LOCK_ID,
+    vol.Required("action"): vol.In(sorted(ACTION_CODES)),
+    vol.Optional("full_lock", default=False): cv.boolean,
+})
+SCHEMA_LOG = vol.Schema({
+    vol.Required("smartlock_id"): LOCK_ID,
+    vol.Optional("limit", default=50): vol.All(vol.Coerce(int), vol.Range(min=1, max=50)),
+    vol.Optional("from_date"): cv.datetime,
+})
+SCHEMA_LOCK = vol.Schema({vol.Required("smartlock_id"): LOCK_ID})
+SCHEMA_CREATE = vol.Schema({
+    vol.Required("smartlock_id"): LOCK_ID,
+    vol.Required("name"): cv.string,
+    vol.Optional("code"): vol.All(vol.Coerce(int)),
+    vol.Optional("allowed_from"): cv.datetime,
+    vol.Optional("allowed_until"): cv.datetime,
+    vol.Optional("weekdays"): WEEKDAYS,
+    vol.Optional("from_time"): vol.All(vol.Coerce(int), vol.Range(min=0, max=1439)),
+    vol.Optional("until_time"): vol.All(vol.Coerce(int), vol.Range(min=0, max=1439)),
+})
+SCHEMA_UPDATE = vol.Schema({
+    vol.Required("smartlock_id"): LOCK_ID,
+    vol.Required("auth_id"): AUTH_ID,
+    vol.Optional("name"): cv.string,
+    vol.Optional("enabled"): cv.boolean,
+    vol.Optional("remote_allowed"): cv.boolean,
+    vol.Optional("allowed_from"): cv.datetime,
+    vol.Optional("allowed_until"): cv.datetime,
+    vol.Optional("weekdays"): WEEKDAYS,
+    vol.Optional("from_time"): vol.All(vol.Coerce(int), vol.Range(min=0, max=1439)),
+    vol.Optional("until_time"): vol.All(vol.Coerce(int), vol.Range(min=0, max=1439)),
+    vol.Optional("confirm_unmanaged", default=False): cv.boolean,
+})
+SCHEMA_DELETE = vol.Schema({
+    vol.Required("smartlock_id"): LOCK_ID,
+    vol.Required("auth_id"): AUTH_ID,
+    vol.Optional("confirm_unmanaged", default=False): cv.boolean,
+})
+SCHEMA_CONFIG = vol.Schema({
+    vol.Required("smartlock_id"): LOCK_ID,
+    vol.Optional("config"): dict,
+    vol.Optional("advanced_config"): dict,
+})
+
+
+_PROFILE_OPTIONAL = {
+    vol.Optional("weekdays"): WEEKDAYS,
+    vol.Optional("time_from"): cv.string,
+    vol.Optional("time_until"): cv.string,
+    vol.Optional("date_from"): vol.Any(None, cv.date),
+    vol.Optional("date_to"): vol.Any(None, cv.date),
+    vol.Optional("enabled"): cv.boolean,
+    vol.Optional("notify"): cv.boolean,
+    vol.Optional("calendar_entity"): vol.Any(None, cv.entity_id),
+    vol.Optional("members"): vol.All(cv.ensure_list, [cv.entity_id]),
+    vol.Optional("notify_member"): cv.boolean,
+}
+SCHEMA_CREATE_PROFILE = vol.Schema({
+    vol.Required("property_id"): cv.string, vol.Required("kind"): vol.In(PROFILE_KINDS),
+    vol.Required("label"): cv.string, **_PROFILE_OPTIONAL,
+})
+SCHEMA_UPDATE_PROFILE = vol.Schema({
+    vol.Required("property_id"): cv.string, vol.Required("profile_id"): cv.string,
+    vol.Optional("kind"): vol.In(PROFILE_KINDS), vol.Optional("label"): cv.string, **_PROFILE_OPTIONAL,
+})
+SCHEMA_PROFILE_REF = vol.Schema({vol.Required("property_id"): cv.string, vol.Required("profile_id"): cv.string})
+SCHEMA_PROFILE_ENABLED = vol.Schema({
+    vol.Required("property_id"): cv.string, vol.Required("profile_id"): cv.string, vol.Required("enabled"): cv.boolean,
+})
+SCHEMA_PROFILE_HISTORY = vol.Schema({
+    vol.Optional("property_id"): cv.string,
+    vol.Optional("limit", default=50): vol.All(vol.Coerce(int), vol.Range(min=1, max=200)),
+})
+SCHEMA_ACCESS_INFO = vol.Schema({
+    vol.Required("property_id"): cv.string, vol.Optional("reservation_key"): cv.string,
+    vol.Optional("profile_id"): cv.string, vol.Optional("person"): cv.entity_id,
+})
+
+
+def _error(key: str, **placeholders: str) -> HomeAssistantError:
+    return HomeAssistantError(translation_domain=DOMAIN, translation_key=key, translation_placeholders=placeholders)
+
+
+def _entries(hass: HomeAssistant) -> list[NukiConfigEntry]:
+    entries = [e for e in hass.config_entries.async_entries(DOMAIN) if e.state is ConfigEntryState.LOADED]
+    if not entries:
+        raise _error("no_entry")
+    return entries
+
+
+def _entry_for_property(hass: HomeAssistant, property_id: str) -> NukiConfigEntry:
+    for entry in _entries(hass):
+        if any(p["id"] == property_id for p in entry.runtime_data.main.properties):
+            return entry
+    raise _error("unknown_property")
+
+
+def _entry_for_lock(hass: HomeAssistant, lock_id: str) -> NukiConfigEntry:
+    for entry in _entries(hass):
+        if lock_id in entry.runtime_data.main.lock_ids():
+            return entry
+    raise _error("unknown_lock")
+
+
+async def _guard[T](hass: HomeAssistant, entry: NukiConfigEntry, call: Awaitable[T]) -> T:
+    """Exécute un appel API et traduit les erreurs Nuki en erreurs HA lisibles."""
+    try:
+        return await call
+    except NukiApiAuthError as err:
+        entry.async_start_reauth(hass)
+        raise _error("auth_failed") from err
+    except NukiApiForbiddenError as err:
+        raise _error("forbidden") from err
+    except NukiApiRateLimitError as err:
+        raise _error("rate_limited_service") from err
+    except NukiApiUpgradeRequiredError as err:
+        raise _error("upgrade_required") from err
+    except NukiApiLockedError as err:
+        raise _error("lock_busy") from err
+    except NukiApiError as err:
+        raise _error("api_error", status=str(err.status)) from err
+    except (AuthzError, ConfigValidationError, ProfileError) as err:
+        raise _error("invalid_input", reason=str(err)) from err
+
+
+async def _guard_sync[T](hass: HomeAssistant, entry: NukiConfigEntry, func: Callable[[], T]) -> T:
+    async def _run() -> T:
+        return func()
+    return await _guard(hass, entry, _run())
+
+
+def _nuki_dt(value: datetime) -> str:
+    return to_nuki_date(dt_util.as_utc(value if value.tzinfo else value.replace(tzinfo=dt_util.get_default_time_zone())))
+
+
+async def _find_auth(hass: HomeAssistant, entry: NukiConfigEntry, lock_id: str, auth_id: str) -> dict[str, Any]:
+    auths = await _guard(hass, entry, entry.runtime_data.main.api.async_get_auths(lock_id))
+    auth = next((a for a in auths if str(a.get("id")) == auth_id), None)
+    if auth is None:
+        raise _error("auth_not_found")
+    return auth
+
+
+def _confirm(entry: NukiConfigEntry, auth: dict[str, Any], confirm: bool) -> None:
+    try:
+        require_confirmation(entry.runtime_data.main.prefix, auth, confirm)
+    except UnmanagedAuthError as err:
+        raise _error("unmanaged_auth") from err
+
+
+def async_setup_services(hass: HomeAssistant) -> None:
+    """Enregistre les actions (appelé une seule fois depuis ``async_setup``)."""
+
+    async def refresh(call: ServiceCall) -> None:
+        for entry in _entries(hass):
+            await entry.runtime_data.main.async_refresh()
+            await entry.runtime_data.locks.async_refresh()
+
+    async def cleanup(call: ServiceCall) -> None:
+        for entry in _entries(hass):
+            await _guard(hass, entry, entry.runtime_data.main.async_cleanup_orphans())
+
+    async def regenerate(call: ServiceCall) -> None:
+        entry = _entry_for_property(hass, call.data["property_id"])
+        await _guard(hass, entry, entry.runtime_data.main.async_regenerate(call.data["property_id"], call.data["reservation_key"]))
+
+    async def get_code(call: ServiceCall) -> dict[str, Any]:
+        entry = _entry_for_property(hass, call.data["property_id"])
+        code = entry.runtime_data.main.get_code(call.data["property_id"], call.data["reservation_key"])
+        if code is None:
+            raise _error("no_code")
+        return {"code": code, "location": entry.runtime_data.main.location_of(entry.runtime_data.main.prop_by_id(call.data["property_id"]))}
+
+    async def lock_action(call: ServiceCall) -> None:
+        lock_id = call.data["smartlock_id"]
+        entry = _entry_for_lock(hass, lock_id)
+        await _guard(hass, entry, entry.runtime_data.locks.async_action(
+            lock_id, call.data["action"], full_lock=call.data["full_lock"]))
+
+    async def get_log(call: ServiceCall) -> dict[str, Any]:
+        lock_id = call.data["smartlock_id"]
+        entry = _entry_for_lock(hass, lock_id)
+        main = entry.runtime_data.main
+        filters: dict[str, Any] = {}
+        if (start := call.data.get("from_date")) is not None:
+            filters["fromDate"] = _nuki_dt(start)
+        entries = await _guard(hass, entry, main.api.async_get_logs(lock_id, call.data["limit"], **filters))
+        auth_index = [{"id": i, **v} for i, v in main.auth_index.get(lock_id, {}).items()]
+        events = parse_log(entries, auth_index, main.prefix)
+        return {"events": [e.as_dict() for e in reversed(events)]}
+
+    async def list_auths(call: ServiceCall) -> dict[str, Any]:
+        lock_id = call.data["smartlock_id"]
+        entry = _entry_for_lock(hass, lock_id)
+        main = entry.runtime_data.main
+        auths = await _guard(hass, entry, main.api.async_get_auths(lock_id))
+        return summarize_auths(auths, main.prefix, show_names=main.show_auth_names)
+
+    async def create_code(call: ServiceCall) -> dict[str, Any]:
+        d = call.data
+        lock_id = d["smartlock_id"]
+        entry = _entry_for_lock(hass, lock_id)
+        main = entry.runtime_data.main
+        if d["name"].startswith(main.prefix):
+            raise _error("reserved_prefix", prefix=main.prefix)
+        try:
+            validate_new_keypad_code(d["name"], d.get("code"))
+            mask = weekdays_mask(d.get("weekdays"))
+        except AuthzError as err:
+            raise _error("invalid_input", reason=str(err)) from err
+        auths = await _guard(hass, entry, main.api.async_get_auths(lock_id))
+        if len(keypad_auths(auths)) >= KEYPAD_CODE_LIMIT:
+            raise _error("code_limit_reached", limit=str(KEYPAD_CODE_LIMIT))
+        used = used_keypad_codes(auths)
+        code = d.get("code")
+        if code is not None and str(code) in {str(c) for c in used}:
+            raise _error("code_in_use")
+        code = code if code is not None else generate_code(used)
+        await _guard(hass, entry, main.api.async_create_keypad_code(
+            lock_id, name=d["name"], code=code,
+            allowed_from=_nuki_dt(d["allowed_from"]) if d.get("allowed_from") else None,
+            allowed_until=_nuki_dt(d["allowed_until"]) if d.get("allowed_until") else None,
+            allowed_weekdays=mask, allowed_from_time=d.get("from_time"), allowed_until_time=d.get("until_time"),
+        ))
+        found = await _guard(hass, entry, main.api.async_wait_for_auth(
+            lock_id, name=d["name"], timeout=AUTH_PROPAGATION_TIMEOUT, interval=AUTH_PROPAGATION_INTERVAL))
+        await main.async_request_refresh()
+        return {"name": d["name"], "visible_on_lock": found is not None, "code": code}
+
+    async def update_auth(call: ServiceCall) -> None:
+        d = call.data
+        lock_id = d["smartlock_id"]
+        entry = _entry_for_lock(hass, lock_id)
+        auth = await _find_auth(hass, entry, lock_id, d["auth_id"])
+        _confirm(entry, auth, d["confirm_unmanaged"])
+        changes: dict[str, Any] = {
+            "name": d.get("name"), "enabled": d.get("enabled"), "remoteAllowed": d.get("remote_allowed"),
+            "allowedFromDate": _nuki_dt(d["allowed_from"]) if d.get("allowed_from") else None,
+            "allowedUntilDate": _nuki_dt(d["allowed_until"]) if d.get("allowed_until") else None,
+            "allowedWeekDays": weekdays_mask(d["weekdays"]) if d.get("weekdays") else None,
+            "allowedFromTime": d.get("from_time"), "allowedUntilTime": d.get("until_time"),
+        }
+        try:
+            payload = build_update_payload(changes)
+        except AuthzError as err:
+            raise _error("invalid_input", reason=str(err)) from err
+        await _guard(hass, entry, entry.runtime_data.main.api.async_update_auth(lock_id, d["auth_id"], payload))
+        await entry.runtime_data.main.async_request_refresh()
+
+    async def delete_auth(call: ServiceCall) -> None:
+        d = call.data
+        lock_id = d["smartlock_id"]
+        entry = _entry_for_lock(hass, lock_id)
+        auth = await _find_auth(hass, entry, lock_id, d["auth_id"])
+        _confirm(entry, auth, d["confirm_unmanaged"])
+        api = entry.runtime_data.main.api
+        await _guard(hass, entry, api.async_delete_auth(lock_id, d["auth_id"]))
+        await _guard(hass, entry, api.async_wait_for_auth(
+            lock_id, auth_id=d["auth_id"], present=False, timeout=AUTH_PROPAGATION_TIMEOUT, interval=AUTH_PROPAGATION_INTERVAL))
+        await entry.runtime_data.main.async_request_refresh()
+
+    async def set_config(call: ServiceCall) -> None:
+        d = call.data
+        lock_id = d["smartlock_id"]
+        entry = _entry_for_lock(hass, lock_id)
+        try:
+            cfg = validate(d["config"], CONFIG_FIELDS) if d.get("config") else {}
+            adv = validate(d["advanced_config"], ADVANCED_FIELDS) if d.get("advanced_config") else {}
+        except ConfigValidationError as err:
+            raise _error("invalid_input", reason=str(err)) from err
+        if not cfg and not adv:
+            raise _error("invalid_input", reason="aucun champ à modifier")
+        api = entry.runtime_data.main.api
+        if cfg:
+            await _guard(hass, entry, api.async_update_config(lock_id, cfg))
+        if adv:
+            await _guard(hass, entry, api.async_update_advanced_config(lock_id, adv))
+        await entry.runtime_data.locks.async_request_refresh()
+
+    async def sync_lock(call: ServiceCall) -> None:
+        lock_id = call.data["smartlock_id"]
+        entry = _entry_for_lock(hass, lock_id)
+        await _guard(hass, entry, entry.runtime_data.main.api.async_sync(lock_id))
+
+    async def access_info(call: ServiceCall) -> dict[str, Any]:
+        entry = _entry_for_property(hass, call.data["property_id"])
+        return await _guard_sync(hass, entry, lambda: entry.runtime_data.main.access_info(
+            call.data["property_id"], key=call.data.get("reservation_key"),
+            profile_id=call.data.get("profile_id"), person=call.data.get("person")))
+
+    async def create_profile(call: ServiceCall) -> dict[str, Any]:
+        d = dict(call.data)
+        entry = _entry_for_property(hass, d.pop("property_id"))
+        pid = await _guard(hass, entry, entry.runtime_data.main.async_upsert_profile(call.data["property_id"], d))
+        return {"profile_id": pid}
+
+    async def update_profile(call: ServiceCall) -> None:
+        d = dict(call.data)
+        prop_id, profile_id = d.pop("property_id"), d.pop("profile_id")
+        entry = _entry_for_property(hass, prop_id)
+        await _guard(hass, entry, entry.runtime_data.main.async_upsert_profile(prop_id, d, profile_id))
+
+    async def delete_profile(call: ServiceCall) -> None:
+        entry = _entry_for_property(hass, call.data["property_id"])
+        await _guard(hass, entry, entry.runtime_data.main.async_delete_profile(call.data["property_id"], call.data["profile_id"]))
+
+    async def set_profile_enabled(call: ServiceCall) -> None:
+        entry = _entry_for_property(hass, call.data["property_id"])
+        await _guard(hass, entry, entry.runtime_data.main.async_set_profile_enabled(
+            call.data["property_id"], call.data["profile_id"], call.data["enabled"]))
+
+    async def list_profiles(call: ServiceCall) -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        for entry in _entries(hass):
+            for pid, st in (entry.runtime_data.main.data or {}).items():
+                out[pid] = st.profiles
+        return {"profiles": out}
+
+    async def profile_history(call: ServiceCall) -> dict[str, Any]:
+        entries = _entries(hass)
+        events: list[dict[str, Any]] = []
+        for entry in entries:
+            events += entry.runtime_data.main.profile_history(call.data.get("property_id"), call.data["limit"])
+        events.sort(key=lambda e: e["date"], reverse=True)
+        return {"events": events[: call.data["limit"]]}
+
+    def reg(
+        name: str, func: Callable[[ServiceCall], Awaitable[Any]],
+        schema: vol.Schema | None = None, response: SupportsResponse = SupportsResponse.NONE,
+    ) -> None:
+        async_register_admin_service(
+            hass, DOMAIN, name, func, schema or vol.Schema({}), supports_response=response,
+        )
+
+    reg(SERVICE_REFRESH, refresh)
+    reg(SERVICE_CLEANUP, cleanup)
+    reg(SERVICE_REGENERATE, regenerate, SCHEMA_RES)
+    reg(SERVICE_GET_CODE, get_code, SCHEMA_RES, SupportsResponse.ONLY)
+    reg(SERVICE_LOCK_ACTION, lock_action, SCHEMA_ACTION)
+    reg(SERVICE_GET_LOG, get_log, SCHEMA_LOG, SupportsResponse.ONLY)
+    reg(SERVICE_LIST_AUTHS, list_auths, SCHEMA_LOCK, SupportsResponse.ONLY)
+    reg(SERVICE_CREATE_CODE, create_code, SCHEMA_CREATE, SupportsResponse.OPTIONAL)
+    reg(SERVICE_UPDATE_AUTH, update_auth, SCHEMA_UPDATE)
+    reg(SERVICE_DELETE_AUTH, delete_auth, SCHEMA_DELETE)
+    reg(SERVICE_SET_CONFIG, set_config, SCHEMA_CONFIG)
+    reg(SERVICE_SYNC, sync_lock, SCHEMA_LOCK)
+    reg(SERVICE_ACCESS_INFO, access_info, SCHEMA_ACCESS_INFO, SupportsResponse.ONLY)
+    reg(SERVICE_CREATE_PROFILE, create_profile, SCHEMA_CREATE_PROFILE, SupportsResponse.OPTIONAL)
+    reg(SERVICE_UPDATE_PROFILE, update_profile, SCHEMA_UPDATE_PROFILE)
+    reg(SERVICE_DELETE_PROFILE, delete_profile, SCHEMA_PROFILE_REF)
+    reg(SERVICE_SET_PROFILE_ENABLED, set_profile_enabled, SCHEMA_PROFILE_ENABLED)
+    reg(SERVICE_LIST_PROFILES, list_profiles, None, SupportsResponse.ONLY)
+    reg(SERVICE_PROFILE_HISTORY, profile_history, SCHEMA_PROFILE_HISTORY, SupportsResponse.ONLY)

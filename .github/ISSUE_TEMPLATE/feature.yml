@@ -1,0 +1,27 @@
+name: ✨ Proposer une fonctionnalité
+description: Une idée pour améliorer Nuki Accès XA
+title: "[Idée] "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: Quel besoin voulez-vous couvrir ?
+      description: Décrivez la situation (location courte durée, plusieurs logements, etc.).
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Comment imaginez-vous la solution ?
+  - type: textarea
+    id: alt
+    attributes:
+      label: Alternatives envisagées
+  - type: checkboxes
+    id: api
+    attributes:
+      label: Vérifications
+      options:
+        - label: J'ai vérifié que l'API Nuki Web (https://api.nuki.io) permet ce que je demande.
+        - label: Cette demande ne nécessite pas d'exposer des codes ou des noms de voyageurs.

@@ -1,0 +1,159 @@
+"""Commandes WebSocket pour les cartes Lovelace (aucun PIN, aucun nom de voyageur)."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import voluptuous as vol
+from homeassistant.components import websocket_api
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.util import dt as dt_util
+
+from .codes import reservation_key
+from .const import CONF_LOCKS, CONF_PROP_ID, CONF_PROP_NAME, DOMAIN, KEYPAD_CODE_LIMIT
+from .data import NukiConfigEntry
+from .profiles import occurrences
+
+
+def _entries(hass: HomeAssistant) -> list[NukiConfigEntry]:
+    return [e for e in hass.config_entries.async_entries(DOMAIN) if e.state is ConfigEntryState.LOADED]
+
+
+def _stay(entry: NukiConfigEntry, property_id: str, res: Any) -> dict[str, Any]:
+    main = entry.runtime_data.main
+    key = reservation_key(property_id, res.uid)
+    state = (main.data or {}).get(property_id)
+    return {
+        "key": key,
+        "property_id": property_id,
+        "start": res.start.isoformat(),
+        "end": res.end.isoformat(),
+        "nights": max(1, (res.end.date() - res.start.date()).days),
+        "code_status": state.code_status.get(key, "none") if state else "none",
+        "actual_arrival": main.real_arrival(property_id, key),
+    }
+
+
+def _stay_ref(entry: NukiConfigEntry, property_id: str, info_res: Any, key: str | None) -> dict[str, Any] | None:
+    return _stay(entry, property_id, info_res) if info_res is not None and key else None
+
+
+def _profile(view: dict[str, Any]) -> dict[str, Any]:
+    """Vue d'un profil pour les cartes : ni code, ni nom Nuki."""
+    return {k: view[k] for k in (
+        "id", "kind", "label", "enabled", "status", "weekdays", "time_from", "time_until",
+        "date_from", "date_to", "last_pass", "window", "members",
+    )}
+
+
+@callback
+def async_setup(hass: HomeAssistant) -> None:
+    websocket_api.async_register_command(hass, ws_overview)
+    websocket_api.async_register_command(hass, ws_stays)
+    websocket_api.async_register_command(hass, ws_get_code)
+    websocket_api.async_register_command(hass, ws_profile_slots)
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/overview"})
+@callback
+def ws_overview(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Logements, serrures (état, batterie), séjour en cours/prochain, activité récente."""
+    props: list[dict[str, Any]] = []
+    locks: dict[str, Any] = {}
+    for entry in _entries(hass):
+        main, lock_coord = entry.runtime_data.main, entry.runtime_data.locks
+        for p in main.properties:
+            pid = p[CONF_PROP_ID]
+            info = main.current_occupancy(pid)
+            props.append({
+                "id": pid, "name": p[CONF_PROP_NAME], "locks": [str(x) for x in p.get(CONF_LOCKS, [])],
+                "current": _stay_ref(entry, pid, info["current"], info["current_key"]),
+                "next": _stay_ref(entry, pid, info["next"], info["next_key"]),
+                "residence_type": main.residence_type(p),
+                "location": main.location_of(p),
+                "profiles": [_profile(v) for v in ((main.data or {}).get(pid).profiles if (main.data or {}).get(pid) else [])],
+                "persons": sorted({m["entity"] for v in ((main.data or {}).get(pid).profiles if (main.data or {}).get(pid) else [])
+                                   for m in v["members"] if m["entity"]}),
+            })
+        for lock_id in main.lock_ids():
+            st = (lock_coord.data or {}).get(lock_id)
+            summaries = [s.auth_summaries[lock_id] for s in (main.data or {}).values() if lock_id in s.auth_summaries]
+            summary = summaries[0] if summaries else None
+            locks[lock_id] = {
+                "snapshot": st.snapshot if st else {}, "optimistic": bool(st and st.optimistic),
+                "recent": (st.recent[:15] if st else []),
+                "auths": ({"total": summary["total"], "by_type": summary["by_type"], "managed": summary["managed"],
+                           "keypad_codes": summary["keypad_codes"], "limit": KEYPAD_CODE_LIMIT} if summary else None),
+                "lock_entity_enabled": bool(entry.options.get("enable_lock_entity")),
+            }
+    connection.send_result(msg["id"], {"properties": props, "locks": locks, "is_admin": connection.user.is_admin})
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/stays", vol.Optional("property_id"): str,
+    vol.Required("start"): str, vol.Required("end"): str,
+})
+@callback
+def ws_stays(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Séjours chevauchant [start, end[ (tous les logements ou un seul), enrichis (état du code, arrivée réelle)."""
+    start, end = dt_util.parse_datetime(msg["start"]), dt_util.parse_datetime(msg["end"])
+    if start is None or end is None:
+        connection.send_error(msg["id"], "invalid_format", "start/end doivent être des dates ISO 8601")
+        return
+    out: list[dict[str, Any]] = []
+    for entry in _entries(hass):
+        main = entry.runtime_data.main
+        for pid, state in (main.data or {}).items():
+            if msg.get("property_id") and msg["property_id"] != pid:
+                continue
+            out += [{**_stay(entry, pid, r), "property_name": state.name}
+                    for r in state.reservations if r.end > start and r.start < end]
+    out.sort(key=lambda s: (s["start"], s["key"]))
+    connection.send_result(msg["id"], {"stays": out})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/get_code", vol.Required("property_id"): str, vol.Required("reservation_key"): str,
+})
+@callback
+def ws_get_code(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Code d'un séjour, uniquement pour un administrateur et à la demande (jamais en attribut)."""
+    for entry in _entries(hass):
+        main = entry.runtime_data.main
+        if any(p[CONF_PROP_ID] == msg["property_id"] for p in main.properties):
+            code = main.get_code(msg["property_id"], msg["reservation_key"])
+            if code is None:
+                connection.send_error(msg["id"], "no_code", "Aucun code pour ce séjour")
+                return
+            connection.send_result(msg["id"], {"code": code})
+            return
+    connection.send_error(msg["id"], "not_found", "Logement inconnu")
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/profile_slots", vol.Optional("property_id"): str,
+    vol.Required("start"): str, vol.Required("end"): str,
+})
+@callback
+def ws_profile_slots(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Créneaux récurrents des profils d'accès sur [start, end[ pour la carte calendrier."""
+    start, end = dt_util.parse_datetime(msg["start"]), dt_util.parse_datetime(msg["end"])
+    if start is None or end is None:
+        connection.send_error(msg["id"], "invalid_format", "start/end doivent être des dates ISO 8601")
+        return
+    out: list[dict[str, Any]] = []
+    for entry in _entries(hass):
+        main = entry.runtime_data.main
+        for prop in main.properties:
+            if msg.get("property_id") and msg["property_id"] != prop[CONF_PROP_ID]:
+                continue
+            for p in main.profiles_of(prop):
+                if not p.enabled:
+                    continue
+                for occ in occurrences(p, start.date(), end.date()):
+                    out.append({**occ, "property_id": prop[CONF_PROP_ID], "property_name": prop[CONF_PROP_NAME],
+                                "profile_id": p.id, "kind": p.kind, "label": p.label})
+    out.sort(key=lambda o: (o["date"], o["from"], o["profile_id"]))
+    connection.send_result(msg["id"], {"slots": out})

@@ -177,7 +177,7 @@ def build_plan(
         if count >= s.soft_limit:
             plan.blocked_by_guard.append(key)
             continue
-        plan.creates.append(Create(key, managed_name(s.prefix, key), frm, until))
+        plan.creates.append(Create(key, managed_name(s.prefix, key, "guest"), frm, until))
         count += 1
     plan.keypad_count_after = count
     return plan

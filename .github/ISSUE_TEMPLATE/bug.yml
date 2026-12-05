@@ -1,0 +1,61 @@
+name: 🐞 Signaler un bug
+description: Quelque chose ne fonctionne pas comme prévu
+title: "[Bug] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ⚠️ **Ne publiez jamais** votre jeton Nuki, un code Keypad (PIN), une URL iCal ni le nom d'un voyageur.
+        Les diagnostics téléchargés depuis Home Assistant sont masqués, mais relisez-les avant de les joindre.
+  - type: input
+    id: version
+    attributes:
+      label: Version de l'intégration
+      placeholder: "0.2.0"
+    validations:
+      required: true
+  - type: input
+    id: ha
+    attributes:
+      label: Version de Home Assistant
+      placeholder: "2026.12.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Domaine concerné
+      options:
+        - Création / suppression des codes
+        - Calendrier / séjours
+        - Arrivée réelle / journal d'activité
+        - État / batterie
+        - Entité serrure
+        - Carte Lovelace
+        - Configuration / options
+        - Autre
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: Que s'est-il passé ?
+      description: Comportement observé et comportement attendu.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Comment le reproduire ?
+  - type: textarea
+    id: logs
+    attributes:
+      label: Journaux (sans secret)
+      description: Journaux filtrés sur `nuki_accesxa`.
+      render: text
+  - type: textarea
+    id: diag
+    attributes:
+      label: Diagnostics
+      description: Joignez le fichier téléchargé via Appareils et services → Nuki Accès XA → Télécharger les diagnostics.
