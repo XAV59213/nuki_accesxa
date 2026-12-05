@@ -1,5 +1,7 @@
 # Nuki Accès XA
 
+<img src="docs/images/logo.png" alt="Logo Nuki Accès XA" height="56">
+
 Gestion des **codes Keypad Nuki** pour la **résidence principale** et les **logements en location**, via l'API Nuki
 Web (Smart Lock Pro 5 + Keypad 2 NFC).
 

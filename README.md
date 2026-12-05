@@ -23,6 +23,8 @@
 
 # Nuki Accès XA
 
+<img src="docs/images/logo.png" alt="Logo Nuki Accès XA" height="72">
+
 Intégration **Home Assistant** pour gérer les **codes Keypad Nuki** d'une **résidence principale** et de **logements en
 location**, avec une **Nuki Smart Lock Pro (5ᵉ génération)** et un **Keypad 2 NFC**, via l'API Nuki Web.
 

@@ -1,7 +1,16 @@
 # Changelog
 
-Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Les versions ne sont pas encore publiées
-(aucune release GitHub, aucune entrée dans la liste par défaut de HACS).
+Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
+
+## [Unreleased]
+
+### Ajouté
+- Identité visuelle : icône et logo originaux (face de serrure connectée + clavier, orange et noir) dans
+  `custom_components/nuki_accesxa/brand/`, aux tailles officielles Home Assistant 2026.3 (`icon.png` 256×256,
+  `icon@2x.png` 512×512, `logo.png` / `dark_logo.png` et variantes `@2x`, fond transparent). L'icône orange
+  reste lisible en thème clair et sombre (pas de `dark_icon` distinct). Logo aussi dans `docs/images/logo.png`
+  (README et info.md). Aperçu social GitHub `docs/images/social-preview.png` (1280×640), à déposer dans les
+  paramètres du dépôt.
 
 ## [0.3.0] — 2026-12-05
 
