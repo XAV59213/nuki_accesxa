@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "Nuki Location",
+        "title": "Nuki Gestion d'Accès HA",
         "description": "Créez un jeton sur web.nuki.io → API → Jetons d'API. Portées requises : smartlock, smartlock.auth, smartlock.log.",
         "data": {
           "token": "Jeton d'API Nuki Web"
@@ -46,14 +46,14 @@
       "no_source": "Choisissez un calendrier Home Assistant, ou une URL iCal en option."
     },
     "abort": {
-      "already_configured": "Nuki Location est déjà configuré.",
+      "already_configured": "Nuki Gestion d'Accès HA est déjà configuré.",
       "reauth_successful": "Jeton mis à jour."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "Nuki Location",
+        "title": "Nuki Gestion d'Accès HA",
         "menu_options": {
           "add_property": "Ajouter un logement",
           "edit_property": "Modifier un logement",

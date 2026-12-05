@@ -1,4 +1,4 @@
-"""Intégration Nuki Location : codes Keypad Nuki pour logements en location."""
+"""Intégration Nuki Gestion d'Accès HA : codes Keypad Nuki pour logements en location."""
 
 from __future__ import annotations
 

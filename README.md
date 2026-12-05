@@ -1,4 +1,4 @@
-# Nuki Location
+# Nuki Gestion d'Accès HA
 
 Intégration Home Assistant (HACS) pour **logements en location** équipés de **Nuki Smart Lock Pro 5 + Keypad 2 NFC** : un code Keypad par séjour, créé automatiquement avant l'arrivée et **supprimé au départ**, sans jamais atteindre la limite de 200 codes.
 
@@ -28,13 +28,13 @@ Intégration Home Assistant (HACS) pour **logements en location** équipés de *
 2. Menu **⋮** (en haut à droite) → **Dépôts personnalisés**.
 3. URL : `https://github.com/XAV59213/nuki_location`
 4. Catégorie : **Intégration**.
-5. Ajouter, puis recherchez **Nuki Location** et choisissez **Télécharger**.
+5. Ajouter, puis recherchez **Nuki Gestion d'Accès HA** et choisissez **Télécharger**.
 6. **Redémarrez Home Assistant**.
 
 Installation manuelle : copiez le dossier `custom_components/nuki_location` dans `/config/custom_components/`, puis redémarrez.
 
 ## Configuration
-Paramètres → Appareils et services → Ajouter une intégration → **Nuki Location** :
+Paramètres → Appareils et services → Ajouter une intégration → **Nuki Gestion d'Accès HA** :
 
 1. Collez le jeton d'API Nuki Web.
 2. Créez un logement : serrures, **calendrier Home Assistant** (recommandé), éventuellement une URL iCal, heures d'arrivée/départ, marges.
@@ -44,7 +44,7 @@ Options ultérieures : ajouter / modifier / supprimer un logement, préfixe des 
 
 ### Du calendrier Home Assistant au séjour
 Chaque événement du calendrier HA choisi devient une réservation :
-- le **titre** identifie l'événement en interne (il n'est pas affiché dans les entités Nuki Location, qui montrent un titre neutre « Séjour ») ;
+- le **titre** identifie l'événement en interne (il n'est pas affiché dans les entités Nuki Gestion d'Accès HA, qui montrent un titre neutre « Séjour ») ;
 - le **début** et la **fin** définissent la fenêtre du séjour (le code Keypad est valable sur cette période, élargie des marges) ;
 - un événement **jour entier** reçoit les heures d'arrivée et de départ par défaut (16:00 / 10:00, réglables par logement).
 

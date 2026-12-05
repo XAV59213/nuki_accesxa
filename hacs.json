@@ -1,5 +1,5 @@
 {
-  "name": "Nuki Location",
+  "name": "Nuki Gestion d'Accès HA",
   "render_readme": true,
   "homeassistant": "2025.1.0"
 }

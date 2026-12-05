@@ -1,11 +1,11 @@
-"""Constantes de l'intégration Nuki Location."""
+"""Constantes de l'intégration Nuki Gestion d'Accès HA."""
 
 from __future__ import annotations
 
 from typing import Final
 
 DOMAIN: Final = "nuki_location"
-NAME: Final = "Nuki Location"
+NAME: Final = "Nuki Gestion d'Accès HA"
 
 API_BASE_URL: Final = "https://api.nuki.io"
 

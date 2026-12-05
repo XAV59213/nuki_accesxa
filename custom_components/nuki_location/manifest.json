@@ -1,6 +1,6 @@
 {
   "domain": "nuki_location",
-  "name": "Nuki Location",
+  "name": "Nuki Gestion d'Accès HA",
   "codeowners": ["@XAV59213"],
   "config_flow": true,
   "dependencies": [],

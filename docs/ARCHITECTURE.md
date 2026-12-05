@@ -1,4 +1,4 @@
-# Nuki Location — Architecture (v0.1)
+# Nuki Gestion d'Accès HA — Architecture (v0.1)
 
 > Intégration HACS pour Home Assistant (@XAV59213). Domaine : `nuki_location`. Licence MIT. Voir aussi `docs/RESEARCH.md` (étude de l'existant et vérification de l'API Nuki Web).
 
@@ -16,7 +16,7 @@
 
 **Hors v0.1** (cf. feuille de route) : webhooks Nuki, détection de l'arrivée réelle par le log, envoi automatique du code au voyageur, carte Lovelace, codes par empreinte, Opener, API OAuth2.
 
-**Cohabitation** : Nuki Location ne crée **aucune entité lock/unlock** ; l'utilisateur garde Matter, `nuki_pro` ou `nuki_ng` pour piloter la serrure.
+**Cohabitation** : Nuki Gestion d'Accès HA ne crée **aucune entité lock/unlock** ; l'utilisateur garde Matter, `nuki_pro` ou `nuki_ng` pour piloter la serrure.
 
 ## 2. Config flow
 
@@ -30,7 +30,7 @@
    - **créer le code N jours avant** (défaut 2).
 3. **Options** (menu) : ajouter / modifier / supprimer un logement ; réglages généraux (préfixe des codes gérés `NL-`, service de notification, fréquence de polling).
 
-Un événement du calendrier HA devient un séjour : le titre (`summary`) sert uniquement en interne (il n'est pas exposé dans les entités Nuki Location) ; le début et la fin définissent la fenêtre du séjour ; un événement « jour entier » reçoit les heures d'arrivée et de départ par défaut. Les URL iCal restent une source secondaire (traitées comme des secrets, car elles contiennent souvent un jeton).
+Un événement du calendrier HA devient un séjour : le titre (`summary`) sert uniquement en interne (il n'est pas exposé dans les entités Nuki Gestion d'Accès HA) ; le début et la fin définissent la fenêtre du séjour ; un événement « jour entier » reçoit les heures d'arrivée et de départ par défaut. Les URL iCal restent une source secondaire (traitées comme des secrets, car elles contiennent souvent un jeton).
 
 Le jeton est dans `entry.data` (stockage privé HA, masqué dans l'UI par un champ mot de passe) ; les logements dans `entry.options`. Les URL iCal sont traitées comme des secrets (elles contiennent un jeton).
 
