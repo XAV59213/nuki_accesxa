@@ -1,0 +1,190 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Nuki Location",
+        "description": "Créez un jeton sur web.nuki.io → API → Jetons d'API. Portées requises : smartlock, smartlock.auth, smartlock.log.",
+        "data": {
+          "token": "Jeton d'API Nuki Web"
+        }
+      },
+      "property": {
+        "title": "Logement",
+        "description": "Source recommandée : un calendrier Home Assistant (entité calendar.*). Vous pouvez aussi ajouter une URL iCal en option. Au moins une source est requise.",
+        "data": {
+          "name": "Nom du logement",
+          "smartlock_ids": "Serrures",
+          "calendar_entities": "Calendriers Home Assistant (recommandé)",
+          "ical_urls": "URL iCal (optionnel)",
+          "checkin_time": "Heure d'arrivée par défaut",
+          "checkout_time": "Heure de départ par défaut",
+          "margin_before_min": "Marge avant l'arrivée (min)",
+          "margin_after_min": "Marge après le départ (min)",
+          "create_days_before": "Créer le code N jours avant l'arrivée"
+        }
+      },
+      "more": {
+        "title": "Ajouter un autre logement ?",
+        "menu_options": {
+          "property": "Ajouter un logement",
+          "finish": "Terminer"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Jeton Nuki expiré",
+        "description": "Entrez un nouveau jeton d'API Nuki Web.",
+        "data": {
+          "token": "Jeton d'API Nuki Web"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Jeton refusé par Nuki (401).",
+      "cannot_connect": "Impossible de joindre api.nuki.io.",
+      "no_locks": "Aucune serrure trouvée avec ce jeton.",
+      "no_lock": "Choisissez au moins une serrure.",
+      "no_source": "Choisissez un calendrier Home Assistant, ou une URL iCal en option."
+    },
+    "abort": {
+      "already_configured": "Nuki Location est déjà configuré.",
+      "reauth_successful": "Jeton mis à jour."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Nuki Location",
+        "menu_options": {
+          "add_property": "Ajouter un logement",
+          "edit_property": "Modifier un logement",
+          "remove_property": "Supprimer un logement",
+          "settings": "Réglages généraux"
+        }
+      },
+      "add_property": {
+        "title": "Nouveau logement",
+        "data": {
+          "name": "Nom du logement",
+          "smartlock_ids": "Serrures",
+          "calendar_entities": "Calendriers Home Assistant (recommandé)",
+          "ical_urls": "URL iCal (optionnel)",
+          "checkin_time": "Heure d'arrivée par défaut",
+          "checkout_time": "Heure de départ par défaut",
+          "margin_before_min": "Marge avant l'arrivée (min)",
+          "margin_after_min": "Marge après le départ (min)",
+          "create_days_before": "Créer le code N jours avant l'arrivée"
+        },
+        "description": "Source recommandée : un calendrier Home Assistant (entité calendar.*). Vous pouvez aussi ajouter une URL iCal en option. Au moins une source est requise."
+      },
+      "edit_property": {
+        "title": "Modifier un logement",
+        "data": {
+          "property": "Logement"
+        }
+      },
+      "edit_property_form": {
+        "title": "Modifier le logement",
+        "data": {
+          "name": "Nom du logement",
+          "smartlock_ids": "Serrures",
+          "calendar_entities": "Calendriers Home Assistant (recommandé)",
+          "ical_urls": "URL iCal (optionnel)",
+          "checkin_time": "Heure d'arrivée par défaut",
+          "checkout_time": "Heure de départ par défaut",
+          "margin_before_min": "Marge avant l'arrivée (min)",
+          "margin_after_min": "Marge après le départ (min)",
+          "create_days_before": "Créer le code N jours avant l'arrivée"
+        },
+        "description": "Source recommandée : un calendrier Home Assistant (entité calendar.*). Vous pouvez aussi ajouter une URL iCal en option. Au moins une source est requise."
+      },
+      "remove_property": {
+        "title": "Supprimer des logements",
+        "description": "Les codes déjà créés sont nettoyés à leur échéance ; utilisez le service cleanup_orphans pour les supprimer tout de suite.",
+        "data": {
+          "properties": "Logements"
+        }
+      },
+      "settings": {
+        "title": "Réglages généraux",
+        "data": {
+          "prefix": "Préfixe des codes gérés",
+          "notify_service": "Service de notification (ex. notify.mobile_app_xxx)",
+          "scan_interval_minutes": "Fréquence d'actualisation (min)"
+        }
+      }
+    },
+    "error": {
+      "no_lock": "Choisissez au moins une serrure.",
+      "no_source": "Ajoutez au moins une source de calendrier.",
+      "already_exists": "Un logement du même nom existe déjà.",
+      "prefix_too_long": "Préfixe trop long (Nuki limite les noms à 32 caractères)."
+    }
+  },
+  "entity": {
+    "calendar": {
+      "reservations": {
+        "name": "Réservations"
+      }
+    },
+    "binary_sensor": {
+      "occupied": {
+        "name": "Occupé"
+      }
+    },
+    "sensor": {
+      "occupancy": {
+        "name": "Occupation",
+        "state": {
+          "vacant": "Libre",
+          "occupied": "Occupé",
+          "arrival_today": "Arrivée aujourd'hui",
+          "departure_today": "Départ aujourd'hui"
+        }
+      },
+      "next_arrival": {
+        "name": "Prochaine arrivée"
+      },
+      "keypad_codes": {
+        "name": "Codes Keypad serrure {lock}"
+      }
+    }
+  },
+  "services": {
+    "refresh": {
+      "name": "Actualiser",
+      "description": "Relit les calendriers et synchronise les codes."
+    },
+    "cleanup_orphans": {
+      "name": "Nettoyer les codes orphelins",
+      "description": "Supprime les codes gérés sans réservation."
+    },
+    "regenerate_code": {
+      "name": "Régénérer un code",
+      "description": "Remplace le code d'une réservation.",
+      "fields": {
+        "property_id": {
+          "name": "Logement",
+          "description": "Identifiant du logement."
+        },
+        "reservation_key": {
+          "name": "Clé de réservation",
+          "description": "Clé à 8 caractères."
+        }
+      }
+    },
+    "get_code": {
+      "name": "Lire le code d'une réservation",
+      "description": "Retourne le code (réponse de service).",
+      "fields": {
+        "property_id": {
+          "name": "Logement",
+          "description": "Identifiant du logement."
+        },
+        "reservation_key": {
+          "name": "Clé de réservation",
+          "description": "Clé à 8 caractères."
+        }
+      }
+    }
+  }
+}

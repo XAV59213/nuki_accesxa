@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
+
+# Tests / outils
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+.tox/
+
+# Environnements et secrets
+.venv/
+venv/
+env/
+.env
+.env.*
+!.env.example
+
+# Éditeur / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store

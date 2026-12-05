@@ -1,0 +1,190 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Nuki Location",
+        "description": "Create a token on web.nuki.io → API → API tokens. Required scopes: smartlock, smartlock.auth, smartlock.log.",
+        "data": {
+          "token": "Nuki Web API token"
+        }
+      },
+      "property": {
+        "title": "Property",
+        "description": "Recommended source: a Home Assistant calendar (calendar.* entity). You may also add an iCal URL as an option. At least one source is required.",
+        "data": {
+          "name": "Property name",
+          "smartlock_ids": "Locks",
+          "calendar_entities": "Home Assistant calendars (recommended)",
+          "ical_urls": "iCal URLs (optional)",
+          "checkin_time": "Default check-in time",
+          "checkout_time": "Default check-out time",
+          "margin_before_min": "Margin before arrival (min)",
+          "margin_after_min": "Margin after departure (min)",
+          "create_days_before": "Create the code N days before arrival"
+        }
+      },
+      "more": {
+        "title": "Add another property?",
+        "menu_options": {
+          "property": "Add a property",
+          "finish": "Finish"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Nuki token expired",
+        "description": "Enter a new Nuki Web API token.",
+        "data": {
+          "token": "Nuki Web API token"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Token rejected by Nuki (401).",
+      "cannot_connect": "Cannot reach api.nuki.io.",
+      "no_locks": "No lock found with this token.",
+      "no_lock": "Pick at least one lock.",
+      "no_source": "Pick a Home Assistant calendar, or optionally an iCal URL."
+    },
+    "abort": {
+      "already_configured": "Nuki Location is already configured.",
+      "reauth_successful": "Token updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Nuki Location",
+        "menu_options": {
+          "add_property": "Add a property",
+          "edit_property": "Edit a property",
+          "remove_property": "Remove a property",
+          "settings": "General settings"
+        }
+      },
+      "add_property": {
+        "title": "New property",
+        "data": {
+          "name": "Property name",
+          "smartlock_ids": "Locks",
+          "calendar_entities": "Home Assistant calendars (recommended)",
+          "ical_urls": "iCal URLs (optional)",
+          "checkin_time": "Default check-in time",
+          "checkout_time": "Default check-out time",
+          "margin_before_min": "Margin before arrival (min)",
+          "margin_after_min": "Margin after departure (min)",
+          "create_days_before": "Create the code N days before arrival"
+        },
+        "description": "Recommended source: a Home Assistant calendar (calendar.* entity). You may also add an iCal URL as an option. At least one source is required."
+      },
+      "edit_property": {
+        "title": "Edit a property",
+        "data": {
+          "property": "Property"
+        }
+      },
+      "edit_property_form": {
+        "title": "Edit property",
+        "data": {
+          "name": "Property name",
+          "smartlock_ids": "Locks",
+          "calendar_entities": "Home Assistant calendars (recommended)",
+          "ical_urls": "iCal URLs (optional)",
+          "checkin_time": "Default check-in time",
+          "checkout_time": "Default check-out time",
+          "margin_before_min": "Margin before arrival (min)",
+          "margin_after_min": "Margin after departure (min)",
+          "create_days_before": "Create the code N days before arrival"
+        },
+        "description": "Recommended source: a Home Assistant calendar (calendar.* entity). You may also add an iCal URL as an option. At least one source is required."
+      },
+      "remove_property": {
+        "title": "Remove properties",
+        "description": "Existing codes are cleaned at expiry; use the cleanup_orphans service to delete them now.",
+        "data": {
+          "properties": "Properties"
+        }
+      },
+      "settings": {
+        "title": "General settings",
+        "data": {
+          "prefix": "Prefix of managed codes",
+          "notify_service": "Notification service (e.g. notify.mobile_app_xxx)",
+          "scan_interval_minutes": "Refresh interval (min)"
+        }
+      }
+    },
+    "error": {
+      "no_lock": "Pick at least one lock.",
+      "no_source": "Add at least one calendar source.",
+      "already_exists": "A property with this name already exists.",
+      "prefix_too_long": "Prefix too long (Nuki limits names to 32 characters)."
+    }
+  },
+  "entity": {
+    "calendar": {
+      "reservations": {
+        "name": "Reservations"
+      }
+    },
+    "binary_sensor": {
+      "occupied": {
+        "name": "Occupied"
+      }
+    },
+    "sensor": {
+      "occupancy": {
+        "name": "Occupancy",
+        "state": {
+          "vacant": "Vacant",
+          "occupied": "Occupied",
+          "arrival_today": "Arrival today",
+          "departure_today": "Departure today"
+        }
+      },
+      "next_arrival": {
+        "name": "Next arrival"
+      },
+      "keypad_codes": {
+        "name": "Keypad codes lock {lock}"
+      }
+    }
+  },
+  "services": {
+    "refresh": {
+      "name": "Refresh",
+      "description": "Re-reads calendars and syncs codes."
+    },
+    "cleanup_orphans": {
+      "name": "Clean up orphan codes",
+      "description": "Deletes managed codes without a reservation."
+    },
+    "regenerate_code": {
+      "name": "Regenerate a code",
+      "description": "Replaces a reservation's code.",
+      "fields": {
+        "property_id": {
+          "name": "Property",
+          "description": "Property id."
+        },
+        "reservation_key": {
+          "name": "Reservation key",
+          "description": "8-character key."
+        }
+      }
+    },
+    "get_code": {
+      "name": "Read a reservation's code",
+      "description": "Returns the code (service response).",
+      "fields": {
+        "property_id": {
+          "name": "Property",
+          "description": "Property id."
+        },
+        "reservation_key": {
+          "name": "Reservation key",
+          "description": "8-character key."
+        }
+      }
+    }
+  }
+}

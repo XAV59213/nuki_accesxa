@@ -1,0 +1,13 @@
+{
+  "domain": "nuki_location",
+  "name": "Nuki Location",
+  "codeowners": ["@XAV59213"],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/XAV59213/nuki_location",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/XAV59213/nuki_location/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

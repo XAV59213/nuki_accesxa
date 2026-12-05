@@ -1,0 +1,265 @@
+"""Client async minimal de l'API Nuki Web (https://api.nuki.io).
+
+Authentification : en-tête ``Authorization: Bearer <token>``.
+Le jeton n'est JAMAIS journalisé (ni dans les messages d'erreur).
+Les écritures sur /smartlock/.../auth répondent 204 et sont appliquées de façon
+asynchrone par Nuki : il faut relire la liste pour confirmer.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+from typing import Any
+
+import aiohttp
+
+from .const import API_BASE_URL, AUTH_TYPE_KEYPAD_CODE
+
+_LOGGER = logging.getLogger(__name__)
+REQUEST_TIMEOUT = 30
+RETRY_STATUSES = frozenset({500, 502, 503, 504})
+MAX_RETRIES = 2
+
+
+class NukiApiError(Exception):
+    """Erreur générique de l'API Nuki Web."""
+
+    def __init__(self, status: int | None = None, message: str = "") -> None:
+        super().__init__(f"Nuki API error {status}: {message}" if status else message)
+        self.status = status
+
+
+class NukiApiConnectionError(NukiApiError):
+    """Réseau / délai dépassé."""
+
+
+class NukiApiAuthError(NukiApiError):
+    """401 : jeton invalide ou expiré."""
+
+
+class NukiApiForbiddenError(NukiApiError):
+    """403 : portée (scope) du jeton insuffisante."""
+
+
+class NukiApiRateLimitError(NukiApiError):
+    """429 : limites atteintes (≈4/s, 100/min, 1000/h d'après le support Nuki)."""
+
+    def __init__(self, retry_after: int | None = None) -> None:
+        super().__init__(429, "rate limited")
+        self.retry_after = retry_after
+
+
+class NukiApiUpgradeRequiredError(NukiApiError):
+    """402 / 426 : compte Nuki Web à mettre à niveau (fonction non incluse)."""
+
+
+class NukiApiLockedError(NukiApiError):
+    """423 : autorisation verrouillée par une opération en cours."""
+
+
+
+def _safe_error_detail(body: bytes) -> str:
+    """Extrait un message d'erreur générique, sans code PIN ni jeton."""
+    if not body:
+        return ""
+    try:
+        data = json.loads(body)
+    except ValueError:
+        return ""
+    if not isinstance(data, dict):
+        return ""
+    for key in ("error", "description", "message"):
+        val = data.get(key)
+        if isinstance(val, str) and val.strip():
+            return val.strip()[:200]
+    return ""
+
+
+def is_keypad_paired(smartlock: dict[str, Any]) -> bool:
+    """True si un Keypad (v1) ou Keypad 2 est appairé à la serrure.
+
+    Observé sur une Pro 5 + Keypad 2 NFC : ``config.keypadPaired`` est false
+    et ``config.keypad2Paired`` est true. Il faut donc tester les deux.
+    """
+    config = smartlock.get("config") if isinstance(smartlock.get("config"), dict) else {}
+    return bool(config.get("keypad2Paired") or config.get("keypadPaired"))
+
+
+def find_auth(
+    auths: list[dict[str, Any]],
+    *,
+    name: str | None = None,
+    auth_id: str | None = None,
+) -> dict[str, Any] | None:
+    """Trouve une autorisation par nom ou par ``id`` (chaîne), pas par ``authId`` (entier)."""
+    for auth in auths:
+        if name is not None and auth.get("name") == name:
+            return auth
+        if auth_id is not None and str(auth.get("id")) == str(auth_id):
+            return auth
+    return None
+
+
+class NukiApi:
+    """Client Nuki Web."""
+
+    def __init__(
+        self, session: aiohttp.ClientSession, token: str, base_url: str = API_BASE_URL
+    ) -> None:
+        self._session = session
+        self._token = token
+        self._base_url = base_url.rstrip("/")
+
+    async def _request(
+        self,
+        method: str,
+        path: str,
+        *,
+        params: dict[str, Any] | None = None,
+        payload: Any | None = None,
+    ) -> Any:
+        headers = {"Authorization": f"Bearer {self._token}", "Accept": "application/json"}
+        for attempt in range(MAX_RETRIES + 1):
+            try:
+                async with asyncio.timeout(REQUEST_TIMEOUT):
+                    async with self._session.request(
+                        method, f"{self._base_url}{path}",
+                        headers=headers, params=params, json=payload,
+                    ) as resp:
+                        body = await resp.read()
+                        status = resp.status
+                        retry_after = resp.headers.get("Retry-After")
+            except (aiohttp.ClientError, TimeoutError) as err:
+                # ne pas utiliser repr(err) : peut contenir les en-têtes (jeton)
+                raise NukiApiConnectionError(None, f"{method} {path}: {type(err).__name__}") from err
+
+            if status in RETRY_STATUSES and attempt < MAX_RETRIES:
+                await asyncio.sleep(2 * (attempt + 1))
+                continue
+            break
+
+        _LOGGER.debug("%s %s -> %s", method, path, status)
+        detail = _safe_error_detail(body)
+        if status == 401:
+            raise NukiApiAuthError(401, detail or "token rejected")
+        if status == 403:
+            raise NukiApiForbiddenError(403, detail or "missing token scope")
+        if status == 429:
+            raise NukiApiRateLimitError(int(retry_after) if retry_after and retry_after.isdigit() else None)
+        if status in (402, 426):
+            raise NukiApiUpgradeRequiredError(status, detail or "account upgrade required")
+        if status == 423:
+            raise NukiApiLockedError(423, detail or "authorization locked")
+        if status >= 400:
+            raise NukiApiError(status, detail or "request failed")
+        if not body:
+            return None
+        try:
+            return json.loads(body)
+        except ValueError as err:
+            raise NukiApiError(status, "invalid JSON") from err
+
+    async def async_get_smartlocks(self) -> list[dict[str, Any]]:
+        """GET /smartlock."""
+        return await self._request("GET", "/smartlock") or []
+
+    async def async_get_smartlock(self, smartlock_id: int | str) -> dict[str, Any]:
+        """GET /smartlock/{id} (config.keypadPaired / keypad2Paired, état, etc.)."""
+        return await self._request("GET", f"/smartlock/{smartlock_id}") or {}
+
+    async def async_get_auths(self, smartlock_id: int | str) -> list[dict[str, Any]]:
+        """GET /smartlock/{id}/auth (tous types ; filtrer sur type == 13)."""
+        return await self._request("GET", f"/smartlock/{smartlock_id}/auth") or []
+
+    async def async_create_keypad_code(
+        self,
+        smartlock_id: int | str,
+        *,
+        name: str,
+        code: int,
+        allowed_from: str,
+        allowed_until: str,
+    ) -> None:
+        """PUT /smartlock/auth, type 13 (appliqué en asynchrone, réponse 204)."""
+        await self._request(
+            "PUT",
+            "/smartlock/auth",
+            payload={
+                "name": name,
+                "type": AUTH_TYPE_KEYPAD_CODE,
+                "code": code,
+                "smartlockIds": [int(smartlock_id)],
+                "allowedFromDate": allowed_from,
+                "allowedUntilDate": allowed_until,
+                "allowedWeekDays": 127,
+            },
+        )
+
+    async def async_update_auth_dates(
+        self, smartlock_id: int | str, auth_id: str, *, allowed_from: str, allowed_until: str
+    ) -> None:
+        """POST /smartlock/{id}/auth/{authId} (mise à jour asynchrone)."""
+        await self._request(
+            "POST",
+            f"/smartlock/{smartlock_id}/auth/{auth_id}",
+            payload={"allowedFromDate": allowed_from, "allowedUntilDate": allowed_until},
+        )
+
+    async def async_delete_auth(self, smartlock_id: int | str, auth_id: str) -> None:
+        """DELETE /smartlock/{id}/auth/{id} — ``id`` est la chaîne 24 hex, pas l'entier authId."""
+        await self._request("DELETE", f"/smartlock/{smartlock_id}/auth/{auth_id}")
+
+    async def async_get_logs(
+        self, smartlock_id: int | str, limit: int = 50, **filters: Any
+    ) -> list[dict[str, Any]]:
+        """GET /smartlock/{id}/log (50 entrées max par appel)."""
+        params = {"limit": max(1, min(limit, 50)), **filters}
+        return await self._request("GET", f"/smartlock/{smartlock_id}/log", params=params) or []
+
+    async def async_find_auth(
+        self,
+        smartlock_id: int | str,
+        *,
+        name: str | None = None,
+        auth_id: str | None = None,
+    ) -> dict[str, Any] | None:
+        """GET /smartlock/{id}/auth puis filtre par nom ou par id (chaîne)."""
+        return find_auth(await self.async_get_auths(smartlock_id), name=name, auth_id=auth_id)
+
+    async def async_wait_for_auth(
+        self,
+        smartlock_id: int | str,
+        *,
+        name: str | None = None,
+        auth_id: str | None = None,
+        present: bool = True,
+        timeout: float = 60.0,
+        interval: float = 5.0,
+    ) -> dict[str, Any] | None:
+        """Attend qu'une autorisation apparaisse ou disparaisse.
+
+        ``PUT`` et ``DELETE`` répondent 204 sans corps : l'écriture est asynchrone.
+        Observation réelle (Pro 5, 05/12/2026) : un code créé n'était pas dans
+        la liste à 11,4 s et l'était à 16,5 s ; après DELETE 204, il avait déjà
+        disparu au premier contrôle (~2 s). Utiliser l'``id`` chaîne (24 hex),
+        jamais l'entier ``authId``.
+
+        Retourne l'autorisation si ``present`` et trouvée, sinon None.
+        En cas d'attente de disparition, None signifie « bien disparue » ;
+        un dict restant après le délai indique que la suppression n'est pas
+        encore visible.
+        """
+        deadline = asyncio.get_running_loop().time() + timeout
+        leftover: dict[str, Any] | None = None
+        while True:
+            leftover = await self.async_find_auth(smartlock_id, name=name, auth_id=auth_id)
+            if present and leftover is not None:
+                return leftover
+            if not present and leftover is None:
+                return None
+            remaining = deadline - asyncio.get_running_loop().time()
+            if remaining <= 0:
+                return leftover if present else leftover
+            await asyncio.sleep(min(interval, remaining))

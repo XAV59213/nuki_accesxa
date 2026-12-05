@@ -1,0 +1,39 @@
+refresh:
+  name: Actualiser
+  description: Relit les calendriers et synchronise les codes Keypad immédiatement.
+
+cleanup_orphans:
+  name: Nettoyer les codes orphelins
+  description: Supprime les codes Keypad préfixés par l'intégration qui n'ont plus de réservation (aucune création).
+
+regenerate_code:
+  name: Régénérer un code
+  description: Supprime le code d'une réservation ; un nouveau code est créé à l'actualisation.
+  fields:
+    property_id:
+      name: Logement
+      required: true
+      example: "gite_1"
+      selector:
+        text:
+    reservation_key:
+      name: Clé de réservation
+      required: true
+      example: "a1b2c3d4"
+      selector:
+        text:
+
+get_code:
+  name: Lire le code d'une réservation
+  description: Retourne le code Keypad d'une réservation (réponse de service uniquement, jamais journalisé).
+  fields:
+    property_id:
+      name: Logement
+      required: true
+      selector:
+        text:
+    reservation_key:
+      name: Clé de réservation
+      required: true
+      selector:
+        text:
