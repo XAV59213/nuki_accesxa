@@ -4,9 +4,9 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Les notes sont rédigées en français ; chaque version porte un **résumé en anglais** (`> 🇬🇧`).
 *Notes are written in French; every version carries an English summary (`> 🇬🇧`).*
 
-## [Non publié]
+## [0.9.0] — 2026-12-06
 
-> 🇬🇧 **Unreleased.** New overview card (`nuki-accesxa-overview-card`) with a 7/14-day timeline per property and a Status tab
+> 🇬🇧 **Released 2026-12-06.** New overview card (`nuki-accesxa-overview-card`) with a 7/14-day timeline per property and a Status tab
 > (last sync, polling, Nuki API usage, codes vs the 190/200 limit, webhooks, pending rotations, errors, repairs, a
 > "Synchronise now" button that only calls `refresh`). Guided import in the options (attach a calendar or iCal URL to an
 > existing rental, read-only test and preview of the next stays by dates only). **Reveal a Keypad code on demand** (eye

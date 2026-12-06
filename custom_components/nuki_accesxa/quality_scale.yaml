@@ -1,4 +1,4 @@
-# Auto-évaluation prudente (non publiée, après v0.8.0 — 2026-12-06). Intégration personnalisée : aucune certification officielle.
+# Auto-évaluation prudente (v0.9.0 — 2026-12-06). Intégration personnalisée : aucune certification officielle.
 # Mesures réelles de cette version : 302 tests (271 tests purs + 31 tests Home Assistant avec
 # pytest-homeassistant-custom-component, faux serveur Nuki en mémoire, aucun réseau ni jeton réel) ;
 # couverture de lignes combinée 74 % (pytest-cov, tests purs + tests HA) ; mypy 113 erreurs (mode par défaut, non strict) ;
