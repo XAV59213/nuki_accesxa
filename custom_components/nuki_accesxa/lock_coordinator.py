@@ -75,6 +75,7 @@ class NukiLockCoordinator(DataUpdateCoordinator[dict[str, LockState]]):
         self._account_at: datetime | None = None
         self.last_sync: datetime | None = None  # fin du dernier cycle réussi (page « Statut »)
         self._raw: dict[str, dict[str, Any]] = {}  # dernière lecture GET /smartlock/{id} (mémoire seule)
+        self.bootstrap = True  # premier refresh : instantanés seulement, sans journaux ni compte
 
     # ---------------------------------------------------------------- cadence
     @staticmethod
@@ -119,10 +120,19 @@ class NukiLockCoordinator(DataUpdateCoordinator[dict[str, LockState]]):
     # ---------------------------------------------------------------- mise à jour
     async def _async_update_data(self) -> dict[str, LockState]:
         data: dict[str, LockState] = dict(self.data or {})
+        lock_ids = list(self.main.lock_ids())
         try:
-            for lock_id in self.main.lock_ids():
-                data[lock_id] = await self._update_lock(lock_id, data.get(lock_id))
-            await self._maybe_account()
+            if self.bootstrap:
+                coros = [self._snapshot_lock(lock_id, data.get(lock_id)) for lock_id in lock_ids]
+            else:
+                coros = [self._update_lock(lock_id, data.get(lock_id)) for lock_id in lock_ids]
+            results = await asyncio.gather(*coros, return_exceptions=True)
+            for lock_id, result in zip(lock_ids, results, strict=True):
+                if isinstance(result, BaseException):
+                    raise result
+                data[lock_id] = result
+            if not self.bootstrap:
+                await self._maybe_account()
         except NukiApiAuthError as err:
             raise ConfigEntryAuthFailed(translation_domain=DOMAIN, translation_key="auth_failed") from err
         except NukiApiRateLimitError as err:
@@ -151,7 +161,8 @@ class NukiLockCoordinator(DataUpdateCoordinator[dict[str, LockState]]):
                         "email_verified": acc.get("emailVerified"), "api_terms_state": terms.get("state")}
         self._account_at = now
 
-    async def _update_lock(self, lock_id: str, previous: LockState | None) -> LockState:
+    async def _snapshot_lock(self, lock_id: str, previous: LockState | None) -> LockState:
+        """État et batterie, sans journal (assez pour créer les entités au démarrage)."""
         raw = await self.api.async_get_smartlock(lock_id)
         self._raw[lock_id] = raw
         st = LockState(
@@ -162,6 +173,10 @@ class NukiLockCoordinator(DataUpdateCoordinator[dict[str, LockState]]):
         )
         if previous and previous.snapshot.get("last_ring"):
             st.snapshot["last_ring"] = previous.snapshot["last_ring"]
+        return st
+
+    async def _update_lock(self, lock_id: str, previous: LockState | None) -> LockState:
+        st = await self._snapshot_lock(lock_id, previous)
         await self._update_log(lock_id, st)
         await self.main.async_track_door(lock_id, st.snapshot, self._recent.get(lock_id, []))
         await battery_ha.async_note_lock(self.main, lock_id, st.snapshot)

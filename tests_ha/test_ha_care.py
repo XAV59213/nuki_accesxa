@@ -683,6 +683,7 @@ async def test_options_flow_sets_each_feature_and_keeps_the_rest(hass: HomeAssis
     res = await step(flow["flow_id"], {"next_step_id": "home_features"})
     res = await step(res["flow_id"], {"property": "maison"})
     assert res["step_id"] == "home_features_menu" and "care_vacation" in res["menu_options"]
+    assert res["description_placeholders"] == {"property": "Maison"}
     res = await step(res["flow_id"], {"next_step_id": "care_children"})
     res = await step(res["flow_id"], {
         "child_members": ["person.alice"], "return_mon": "17:30:00", "return_wed": "12:30:00", "return_grace_min": 20,

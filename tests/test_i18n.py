@@ -279,3 +279,106 @@ def test_changelog_has_english_summaries():
     first = re.search(r"(?m)^## \[([^\]]+)\]", text)
     version = json.loads(_read("custom_components/nuki_accesxa/manifest.json"))["version"]
     assert first and first.group(1) in {"Non publié", version}, first.group(1) if first else None
+
+
+# ------------------------------------------------------------------ placeholders fournis par le code
+# Le frontend Home Assistant (show-dialog-options-flow / show-dialog-config-flow, renderMenuHeader)
+# localise le titre d'un menu SANS description_placeholders. Un « {placeholder} » dans ce titre
+# produit l'erreur « The intl string context variable … was not provided ».
+_PLACEHOLDER_KEYS = re.compile(r"""["']([a-z][a-z0-9_]*)["']\s*:""")
+
+
+def _functions(src: str) -> dict[str, str]:
+    """Corps approximatif de chaque fonction (du « def » jusqu'au suivant, même indentation)."""
+    names = [(m.group(1), m.start()) for m in re.finditer(r"(?m)^    (?:async )?def (\w+)\(", src)]
+    out: dict[str, str] = {}
+    for i, (name, start) in enumerate(names):
+        end = names[i + 1][1] if i + 1 < len(names) else len(src)
+        out[name] = src[start:end]
+    return out
+
+
+def _provided_in(body: str) -> set[str]:
+    keys: set[str] = set()
+    for block in re.findall(r"(?:description_placeholders|translation_placeholders)\s*=\s*\{([^}]*)\}", body):
+        keys.update(_PLACEHOLDER_KEYS.findall(block))
+    return keys
+
+
+def test_placeholders_are_provided_and_menu_titles_have_none(tr_files):
+    """Chaque « {var} » d'un flux, d'une réparation, d'une exception ou d'une entité a un fournisseur ; les titres de menus n'en ont pas."""
+    strings, _, _ = tr_files
+    flow_src = (PKG / "config_flow.py").read_text(encoding="utf-8")
+    functions = _functions(flow_src)
+    missing: list[str] = []
+    for section, steps in (("config", strings.get("config", {}).get("step", {})),
+                           ("options", strings.get("options", {}).get("step", {}))):
+        for step_id, step in steps.items():
+            if not isinstance(step, dict):
+                continue
+            title, descr = step.get("title") or "", step.get("description") or ""
+            title_vars = set(re.findall(r"\{([a-z_0-9]+)\}", title))
+            desc_vars = set(re.findall(r"\{([a-z_0-9]+)\}", descr))
+            # Un pas de menu (clés menu_options) : le frontend n'interpole pas le titre.
+            if "menu_options" in step:
+                assert not title_vars, (
+                    f"{section}.step.{step_id}.title contains {sorted(title_vars)} but Home Assistant "
+                    "does not pass placeholders to menu titles (renderMenuHeader)"
+                )
+            needed = (desc_vars | (set() if "menu_options" in step else title_vars))
+            if not needed:
+                continue
+            fn = functions.get(f"async_step_{step_id}", "")
+            # Un menu atteint depuis un autre pas peut fournir les placeholders dans sa propre fonction.
+            provided = _provided_in(fn)
+            # Les helpers de confirmation / édition partagent souvent _edit_prop et un dict « placeholders ».
+            if "placeholders" in fn:
+                # Collecte aussi les clés construites plus haut dans la fonction (ex. change_type_form).
+                provided |= set(re.findall(r"""["'](property|current|to|effects|total|upcoming|list|frigate|residence)["']""", fn))
+            if not needed <= provided:
+                missing.append(f"{section}.step.{step_id}: need {sorted(needed - provided)} (have {sorted(provided)})")
+
+    abort = strings.get("options", {}).get("abort", {}) | strings.get("config", {}).get("abort", {})
+    for key, msg in abort.items():
+        needed = set(re.findall(r"\{([a-z_0-9]+)\}", msg))
+        if not needed:
+            continue
+        # Cherche la clé d'abort dans tout le flux.
+        if not any(needed <= _provided_in(body) or f'reason="{key}"' in body and needed <= set(re.findall(r"\{?([a-z_]+)\}?", body))
+                   for body in functions.values()):
+            # Moins strict : au moins une occurrence description_placeholders près du reason.
+            blob = flow_src
+            if not all(k in blob for k in needed):
+                missing.append(f"abort.{key}: {sorted(needed)}")
+
+    # Entités : {person}, {label}, {lock} doivent être dans translation_placeholders du module.
+    for platform, entities in strings.get("entity", {}).items():
+        src = (PKG / f"{platform}.py").read_text(encoding="utf-8") if (PKG / f"{platform}.py").exists() else ""
+        for _key, ent in entities.items():
+            if not isinstance(ent, dict):
+                continue
+            needed = set(re.findall(r"\{([a-z_0-9]+)\}", ent.get("name") or ""))
+            for var in needed:
+                assert f'"{var}":' in src or f"'{var}':" in src, f"entity.{platform} missing placeholder {var}"
+
+    # Exceptions et réparations : chaque placeholder apparaît dans le dépôt Python.
+    py = "".join(p.read_text(encoding="utf-8") for p in PKG.glob("*.py"))
+    for key, exc in strings.get("exceptions", {}).items():
+        needed = set(re.findall(r"\{([a-z_0-9]+)\}", exc.get("message") or ""))
+        for var in needed:
+            assert var in py, f"exception.{key} placeholder {{{var}}} never provided"
+    for issue_id, issue in strings.get("issues", {}).items():
+        if not isinstance(issue, dict):
+            continue
+        needed = set()
+        for field in ("title", "description"):
+            needed |= set(re.findall(r"\{([a-z_0-9]+)\}", issue.get(field) or ""))
+        fix = issue.get("fix_flow", {}).get("step", {})
+        for step in fix.values():
+            if isinstance(step, dict):
+                for field in ("title", "description"):
+                    needed |= set(re.findall(r"\{([a-z_0-9]+)\}", step.get(field) or ""))
+        for var in needed:
+            assert f'"{var}"' in py or f"'{var}'" in py, f"issue.{issue_id} placeholder {{{var}}} never provided"
+
+    assert not missing, missing

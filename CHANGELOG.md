@@ -4,6 +4,33 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Les notes sont rédigées en français ; chaque version porte un **résumé en anglais** (`> 🇬🇧`).
 *Notes are written in French; every version carries an English summary (`> 🇬🇧`).*
 
+## [0.12.1] — 2026-12-06
+
+> 🇬🇧 **Prepared 2026-12-06 — two fixes for 0.12.0.** Startup no longer waits for the full Nuki sync: the first refresh only fetches
+> authorizations and lock snapshots (in parallel) so entities can be created; code writes (and their up-to-60 s propagation wait),
+> activity logs, iCal/calendars, account users and the weekly/battery background work run in a background task after setup or
+> after `EVENT_HOMEASSISTANT_STARTED`. A connection error with no previous data raises `ConfigEntryNotReady`. Options menu titles
+> (*Primary home features*, calendar preview, change property type) no longer use placeholders: Home Assistant's frontend does not pass them
+> to menu titles (`renderMenuHeader`), which logged « The intl string context variable "property" was not provided ». Runtime values stay in
+> the menu description, which is formatted correctly. An automatic test now checks placeholders against the flows, repairs,
+> exceptions and entities, and forbids placeholders in menu titles.
+
+### Corrigé
+
+- **Démarrage trop long** : le contrôle d'intégrité de Home Assistant signalait que l'intégration mettait **64,5 s** à démarrer,
+  et le journal « Waiting for integrations to complete setup ». Le premier cycle attendait le **sync complet**, y compris la
+  création ou la suppression de codes Keypad et `async_wait_for_auth` (délai d'attente jusqu'à **60 s**), les journaux d'activité,
+  l'iCal, les utilisateurs du compte et des appels API **séquentiels**. Désormais le démarrage ne fait que les lectures utiles
+  aux entités (`GET /auth` et l'état des serrures, en parallèle) ; le reste part en **tâche de fond** (`entry.async_create_background_task`,
+  ou après `EVENT_HOMEASSISTANT_STARTED` si Home Assistant n'a pas encore fini de démarrer). Une coupure de Nuki Web sans données
+  précédentes remonte `ConfigEntryNotReady`.
+- **Titres de menus d'options** : le frontend de Home Assistant n'applique **pas** les variables au titre d'un menu
+  (`renderMenuHeader`), d'où l'erreur « The intl string context variable "property" was not provided to the string
+  "Maison principale — {property}" ». Les titres de *Fonctions de la maison principale*, *Aperçu* du calendrier et
+  *Changer le type du logement* n'ont plus de `{placeholder}` ; le nom du logement (et le nouveau type) restent dans la
+  **description**, qui est bien interpolée. Un test vérifie automatiquement les placeholders de tous les flux, réparations,
+  exceptions et entités, et interdit les variables dans les titres de menus.
+
 ## [0.12.0] — 2026-12-06
 
 > 🇬🇧 **Released 2026-12-06 — four primary-home watch features** (all optional, off by default, labels and counters only, never a code or a name).

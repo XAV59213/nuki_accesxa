@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import re
 from typing import Any
 
-from homeassistant.core import HomeAssistant
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.storage import Store
 
@@ -46,16 +48,32 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 async def async_setup_entry(hass: HomeAssistant, entry: NukiConfigEntry) -> bool:
     main = NukiLocationCoordinator(hass, entry)
     await main.async_setup()
-    await main.async_config_entry_first_refresh()
     locks = NukiLockCoordinator(hass, entry, main)
     main.locks = locks
-    await locks.async_config_entry_first_refresh()
+    # Premier cycle bloquant : lectures minimales en parallèle (auths + état des serrures).
+    # Écritures, journaux, iCal, utilisateurs et compte partent en tâche de fond.
+    await asyncio.gather(main.async_config_entry_first_refresh(), locks.async_config_entry_first_refresh())
+    main.bootstrap = False
+    locks.bootstrap = False
     entry.runtime_data = NukiRuntimeData(main=main, locks=locks)
     await async_setup_realtime(hass, entry)  # option webhooks (désactivée par défaut)
     locks.update_interval = locks.target_interval()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     _async_remove_stale_entities(hass, entry)
     _async_sync_devices(hass, entry)
+
+    async def _initial_sync() -> None:
+        await main.async_refresh()
+        await locks.async_refresh()
+
+    @callback
+    def _schedule(_event: Event | None = None) -> None:
+        entry.async_create_background_task(hass, _initial_sync(), f"{entry.entry_id}_initial_sync")
+
+    if hass.is_running:
+        _schedule()
+    else:
+        entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _schedule))
     return True
 
 

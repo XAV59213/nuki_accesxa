@@ -341,8 +341,8 @@
         }
       },
       "attach_calendar_confirm": {
-        "title": "Aperçu — {property}",
-        "description": "{total} séjour(s) trouvé(s), dont {upcoming} à venir ou en cours.\n\n{list}\n\nSeuls les dates et le nombre de nuits sont affichés ici ; les noms des voyageurs ne sont jamais affichés ni enregistrés par cet assistant.",
+        "title": "Aperçu",
+        "description": "Nouvelle source de calendrier pour {property}.\n\n{total} séjour(s) trouvé(s), dont {upcoming} à venir ou en cours.\n\n{list}\n\nSeuls les dates et le nombre de nuits sont affichés ici ; les noms des voyageurs ne sont jamais affichés ni enregistrés par cet assistant.",
         "menu_options": {
           "attach_calendar_apply": "Rattacher cette source",
           "attach_calendar_source": "Modifier la source"
@@ -363,8 +363,8 @@
         }
       },
       "change_type_confirm": {
-        "title": "Passer {property} en : {to}",
-        "description": "{effects}\n\nChoisissez « Changer le type » pour appliquer ; l'intégration se recharge et crée ou retire les entités concernées.",
+        "title": "Changer le type du logement",
+        "description": "Passer {property} en « {to} ».\n\n{effects}\n\nChoisissez « Changer le type » pour appliquer ; l'intégration se recharge et crée ou retire les entités concernées.",
         "menu_options": {
           "change_type_apply": "Changer le type",
           "init": "Annuler"
@@ -378,8 +378,8 @@
         }
       },
       "home_features_menu": {
-        "title": "Maison principale — {property}",
-        "description": "Choisissez la fonction à régler. Les interrupteurs (verrouillage automatique, mode vacances, mode nuit) sont des entités ; les codes temporaires, les dates de vacances et le bilan se gèrent aussi dans la carte ou par action.",
+        "title": "Maison principale",
+        "description": "Fonctions de {property}. Choisissez la fonction à régler. Les interrupteurs (verrouillage automatique, mode vacances, mode nuit) sont des entités ; les codes temporaires, les dates de vacances et le bilan se gèrent aussi dans la carte ou par action.",
         "menu_options": {
           "care_children": "Retour des enfants",
           "care_autolock": "Verrouillage quand tout le monde est parti",

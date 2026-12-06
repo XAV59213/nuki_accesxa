@@ -15,6 +15,7 @@ from custom_components.nuki_accesxa.const import DOMAIN
 from custom_components.nuki_accesxa.diagnostics import async_get_config_entry_diagnostics
 
 from .test_ha_events import RENTAL, event
+from .conftest import async_wait_initial_sync
 from .test_ha_setup import make_entry
 
 SECRET_CODE = 654321
@@ -30,7 +31,7 @@ def existing_auth() -> dict:
 async def _loaded(hass: HomeAssistant, entry) -> None:
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await async_wait_initial_sync(hass, entry)
 
 
 def _reveal(hass: HomeAssistant, auth_id: str, user_id: str | None):

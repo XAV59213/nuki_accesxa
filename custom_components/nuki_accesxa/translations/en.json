@@ -341,8 +341,8 @@
         }
       },
       "attach_calendar_confirm": {
-        "title": "Preview — {property}",
-        "description": "{total} stay(s) found, {upcoming} upcoming or in progress.\n\n{list}\n\nOnly dates and number of nights are shown here; guest names are never displayed or stored by this assistant.",
+        "title": "Preview",
+        "description": "New calendar source for {property}.\n\n{total} stay(s) found, {upcoming} upcoming or in progress.\n\n{list}\n\nOnly dates and number of nights are shown here; guest names are never displayed or stored by this assistant.",
         "menu_options": {
           "attach_calendar_apply": "Attach this source",
           "attach_calendar_source": "Change the source"
@@ -363,8 +363,8 @@
         }
       },
       "change_type_confirm": {
-        "title": "Switch {property} to: {to}",
-        "description": "{effects}\n\nPick \"Switch the type\" to apply; the integration reloads and creates or removes the entities concerned.",
+        "title": "Change the property type",
+        "description": "Switch {property} to “{to}”.\n\n{effects}\n\nPick \"Switch the type\" to apply; the integration reloads and creates or removes the entities concerned.",
         "menu_options": {
           "change_type_apply": "Switch the type",
           "init": "Cancel"
@@ -378,8 +378,8 @@
         }
       },
       "home_features_menu": {
-        "title": "Primary home — {property}",
-        "description": "Pick the feature to set up. The switches (auto-lock, vacation mode, night mode) are entities; temporary codes, vacation dates and the report can also be handled in the card or with actions.",
+        "title": "Primary home features",
+        "description": "Features for {property}. Pick the feature to set up. The switches (auto-lock, vacation mode, night mode) are entities; temporary codes, vacation dates and the report can also be handled in the card or with actions.",
         "menu_options": {
           "care_children": "Children's return",
           "care_autolock": "Lock when everyone has left",

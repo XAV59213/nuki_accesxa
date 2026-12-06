@@ -17,13 +17,14 @@ from custom_components.nuki_accesxa.const import DOMAIN
 
 from .conftest import FAKE_TOKEN, ICS_TEXT, LOCK_ID
 from .test_ha_events import RENTAL, event
+from .conftest import async_wait_initial_sync
 from .test_ha_setup import make_entry
 
 
 async def _loaded(hass: HomeAssistant, entry) -> None:
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await async_wait_initial_sync(hass, entry)
 
 
 # ------------------------------------------------------------------ configuration initiale
@@ -217,7 +218,7 @@ async def test_stale_devices_are_removed_and_current_ones_are_protected(hass: Ho
     old = devices.async_get_or_create(config_entry_id=entry.entry_id, identifiers={(DOMAIN, "ancien")})
     old_lock = devices.async_get_or_create(config_entry_id=entry.entry_id, identifiers={(DOMAIN, "lock_2222222222")})
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await async_wait_initial_sync(hass, entry)
     assert devices.async_get(old.id) is None and devices.async_get(old_lock.id) is None
     current = devices.async_get_device(identifiers={(DOMAIN, "maison")})
     assert current is not None

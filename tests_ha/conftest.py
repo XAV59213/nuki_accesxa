@@ -7,6 +7,7 @@ Aucun appel réseau : ``NukiApi._request`` est remplacé par un faux serveur Nuk
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 from unittest.mock import patch
 
@@ -38,8 +39,10 @@ class FakeNuki:
         self.door_state = 2  # 2 fermée, 3 ouverte
         self.log: list[dict[str, Any]] = []  # journal Nuki renvoyé par GET /log
         self.actions: list[int] = []  # codes d'action envoyés au verrou (1 = unlock, 2 = lock…)
+        self.calls: list[tuple[str, str]] = []  # (méthode, chemin) de chaque appel
 
     async def request(self, method: str, path: str, *args: Any, **kwargs: Any) -> Any:
+        self.calls.append((method, path))
         if method != "GET":
             self.writes.append((method, path))
             if method == "PUT" and path == "/smartlock/auth":  # le faux serveur applique tout de suite l'écriture
@@ -143,3 +146,16 @@ def clock():
     c, real = Clock(), dt_util.utcnow
     with patch("homeassistant.util.dt.utcnow", side_effect=lambda: real() + c.offset):
         yield c
+
+
+async def async_wait_initial_sync(hass, entry) -> None:
+    """Attend le cycle de fond lancé au setup (tâche background, ignorée par ``async_block_till_done``)."""
+    await hass.async_block_till_done()
+    tasks = [task for task in getattr(entry, "_background_tasks", ())
+             if getattr(task, "get_name", lambda: "")().endswith("_initial_sync")]
+    if tasks:
+        await asyncio.gather(*tasks)
+    elif (runtime := getattr(entry, "runtime_data", None)) is not None:
+        await runtime.main.async_refresh()
+        await runtime.locks.async_refresh()
+    await hass.async_block_till_done()

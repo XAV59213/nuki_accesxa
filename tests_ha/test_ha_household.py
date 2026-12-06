@@ -21,6 +21,7 @@ from custom_components.nuki_accesxa.household_ha import access_plan, async_check
 from custom_components.nuki_accesxa.messages import tr
 from custom_components.nuki_accesxa.profiles import parse_profile
 
+from .conftest import async_wait_initial_sync
 from .test_ha_setup import PROPERTY, make_entry
 
 FAMILY = {"id": "aaaaaaaa", "kind": "family", "label": "Famille", "members": ["person.alice", "person.bob"], "notify": False}
@@ -40,7 +41,7 @@ def home(pid: str = "maison", profiles: list | None = None, **extra) -> dict:
 async def _load(hass: HomeAssistant, entry) -> None:
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await async_wait_initial_sync(hass, entry)
 
 
 def _uids(hass: HomeAssistant, entry) -> set[str]:
@@ -477,7 +478,7 @@ async def test_existing_devices_are_relabelled_at_startup(hass: HomeAssistant, f
     for ident, model in ((f"account_{entry.entry_id}", "Location"), ("lock_1111111111", "Location"), ("maison", "Location"), ("loc", "Maison principale")):
         reg.async_get_or_create(config_entry_id=entry.entry_id, identifiers={(DOMAIN, ident)}, name=ident, model=model, model_id="ancien")
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await async_wait_initial_sync(hass, entry)
     dev = _devices(hass, entry)
     assert (dev["account"].model, dev["account"].model_id) == ("Compte Nuki Web", "nuki_web_api")
     assert dev["lock"].model == "Smart Lock (3e / 4e gén.)" and dev["lock"].model_id == "smartlock_3_4"

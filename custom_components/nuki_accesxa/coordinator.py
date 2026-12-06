@@ -17,7 +17,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .api import NukiApi, NukiApiAuthError, NukiApiError, NukiApiForbiddenError, NukiApiRateLimitError, is_keypad_paired
+from .api import NukiApi, NukiApiAuthError, NukiApiConnectionError, NukiApiError, NukiApiForbiddenError, NukiApiRateLimitError, is_keypad_paired
 from .activity import code_status
 from .alerts import ATTEMPT_KEEP, count_in_window, crossed_threshold, invalid_method, last_method, merge_attempts, new_unmanaged_auths, unmanaged_event_payload
 from .authz import AuthzError, UnmanagedAuthError, build_update_payload, is_managed, require_confirmation, summarize_auths, summarize_users
@@ -121,6 +121,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
         self.locks: Any = None  # NukiLockCoordinator (renseigné par __init__ après sa création)
         self.autolock_rt: dict[str, Any] = {}  # verrouillage auto : état mémoire par maison
         self._only_deletes = False
+        self.bootstrap = True  # premier refresh : lectures seulement, sans écritures ni iCal
         self._windows: dict[str, tuple[datetime, datetime] | None] = {}
         self._turnover: dict[str, list[tuple[datetime, datetime]]] = {}  # logement -> créneaux de ménage
         self.webhook = None  # realtime.WebhookState (option webhooks)
@@ -304,42 +305,73 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
         return await async_fetch_reservations(self.hass, prop)
 
     # ------------------------------------------------------------ mise à jour
+    async def _fetch_auths(self, locks: list[str]) -> dict[str, list[dict[str, Any]]]:
+        """GET /smartlock/{id}/auth en parallèle (lectures seules)."""
+        if not locks:
+            return {}
+        results = await asyncio.gather(*[self.api.async_get_auths(lock) for lock in locks], return_exceptions=True)
+        out: dict[str, list[dict[str, Any]]] = {}
+        errors: list[BaseException] = []
+        for lock, res in zip(locks, results, strict=True):
+            if isinstance(res, NukiApiAuthError):
+                raise res
+            if isinstance(res, BaseException):
+                errors.append(res)
+                continue
+            out[lock] = res
+        if errors and not out:
+            raise errors[0]
+        return out
+
     async def _async_update_data(self) -> dict[str, PropertyState]:
         now = dt_util.utcnow()
         data: dict[str, PropertyState] = {}
         self._raised = set()
-        for prop in self.properties:
+        apply = not self.bootstrap
+        if apply:
+            fetched = await asyncio.gather(
+                *[self._fetch_reservations(prop) for prop in self.properties], return_exceptions=True)
+        else:
+            fetched = [[] for _ in self.properties]
+        for prop, result in zip(self.properties, fetched, strict=True):
             state = PropertyState(prop[CONF_PROP_ID], prop[CONF_PROP_NAME])
             data[state.property_id] = state
-            try:
-                state.reservations = await self._fetch_reservations(prop)
-            except (UpdateFailed, HomeAssistantError) as err:
+            if isinstance(result, (UpdateFailed, HomeAssistantError)):
                 # Flux KO : on NE touche PAS aux codes (un flux vide supprimerait tout)
-                state.last_error = str(err)
+                state.last_error = str(result)
                 self._raise_issue(
                     f"calendar_{state.property_id}", "calendar_unreachable", {"property": state.name},
                     {"entry_id": self.entry.entry_id, "property_id": state.property_id})
                 if self.data and state.property_id in self.data:
                     state.reservations = self.data[state.property_id].reservations
                 continue
+            if isinstance(result, BaseException):
+                raise result
+            state.reservations = result
             try:
-                await self._sync_property(now, prop, state)
+                await self._sync_property(now, prop, state, apply=apply)
             except NukiApiAuthError as err:
                 raise ConfigEntryAuthFailed(translation_domain=DOMAIN, translation_key="auth_failed") from err
+            except NukiApiConnectionError as err:
+                if not self.data:
+                    raise UpdateFailed(translation_domain=DOMAIN, translation_key="unreachable") from err
+                state.last_error = "unreachable"
+                _LOGGER.warning("Nuki Web unreachable for %s", state.name)
             except NukiApiRateLimitError:
                 state.last_error = "rate_limited"
                 _LOGGER.warning("Nuki rate limit reached, retrying on the next cycle")
             except NukiApiError as err:
                 state.last_error = f"nuki_{err.status}"
                 _LOGGER.warning("Nuki API error (%s) for %s", err.status, state.name)
-        await self._refresh_users(now, data)
-        self._refresh_invalid_issues(now)
-        self._prune_fired(data)
-        self._prune_arrivals(now)
-        self._clear_stale_issues()
+        if apply:
+            await self._refresh_users(now, data)
+            self._refresh_invalid_issues(now)
+            self._prune_fired(data)
+            self._prune_arrivals(now)
+            self._clear_stale_issues()
+            await self._save()
         for st in data.values():
             st.real_arrivals = self._arrivals_of(st.property_id)
-        await self._save()
         self.last_sync = dt_util.utcnow()
         return data
 
@@ -418,16 +450,22 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
         for k in stale:
             pending.pop(k, None)
 
-    async def _sync_property(self, now: datetime, prop: dict[str, Any], state: PropertyState) -> None:
+    async def _sync_property(
+        self, now: datetime, prop: dict[str, Any], state: PropertyState, *, apply: bool = True,
+    ) -> None:
         settings = self._settings(prop)
         locks = [str(x) for x in prop.get(CONF_LOCKS, [])]
         self._prune_pending(now)
-        self._windows.update(await self._profile_windows(now, prop, state.reservations))
-        auths_by_lock = {lock: await self.api.async_get_auths(lock) for lock in locks}
+        if apply:
+            self._windows.update(await self._profile_windows(now, prop, state.reservations))
+        auths_by_lock = await self._fetch_auths(locks)
         used = set()
         for auths in auths_by_lock.values():
             used |= used_keypad_codes(auths)
         for lock, auths in auths_by_lock.items():
+            if not apply:
+                state.keypad_counts[lock] = len(keypad_auths(auths))
+                continue
             try:
                 lock_info = await self.api.async_get_smartlock(lock)
             except NukiApiError:
@@ -461,8 +499,12 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
             if plan.creates or plan.updates or plan.deletes:
                 await asyncio.sleep(API_PAUSE)
                 auths_by_lock[lock] = await self.api.async_get_auths(lock)  # état après écritures
-        await tempcodes_ha.async_sweep_orphans(self, prop, auths_by_lock)
-        await self._sync_profiles(now, prop, state, auths_by_lock, used)
+        if apply:
+            await tempcodes_ha.async_sweep_orphans(self, prop, auths_by_lock)
+            await self._sync_profiles(now, prop, state, auths_by_lock, used)
+        else:
+            devices = set(self.profile_devices(prop))
+            state.profiles = self._profile_view(now, prop, {k: v for k, v in auths_by_lock.items() if k in devices})
         self._index_auths(state, settings, auths_by_lock, now)
 
     def _index_auths(self, state: PropertyState, settings: Settings, auths_by_lock: dict[str, list[dict[str, Any]]], now: datetime) -> None:

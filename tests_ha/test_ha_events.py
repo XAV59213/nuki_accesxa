@@ -15,6 +15,7 @@ from custom_components.nuki_accesxa.const import (
 )
 
 from .conftest import FAKE_TOKEN
+from .conftest import async_wait_initial_sync
 from .test_ha_setup import PROPERTY, make_entry
 
 RENTAL = {
@@ -30,7 +31,7 @@ def event(start, end, summary="Reserved (Jean Dupont)"):
 async def _setup(hass: HomeAssistant, entry) -> None:
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await async_wait_initial_sync(hass, entry)
     assert entry.state is ConfigEntryState.LOADED
 
 
