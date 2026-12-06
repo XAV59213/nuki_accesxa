@@ -15,7 +15,7 @@ Sources : [Include default repositories](https://www.hacs.xyz/docs/publish/inclu
 | Ajout comme dépôt personnalisé | l'intégration s'installe déjà ainsi | ✅ | README, « Via HACS » ; release avec `nuki_accesxa.zip` (`zip_release`) |
 | Action HACS (sans `ignore`) | passe sans erreur ni exception | ✅ | `.github/workflows/validate.yaml` (`hacs/action@main`, `category: integration`, aucun `ignore`) |
 | Action hassfest | présente et au vert | ✅ | `.github/workflows/hassfest.yaml` |
-| Release complète (pas seulement un tag) | au moins une, créée après les actions au vert | ✅ | v0.4.0 à v0.8.0 ; la dernière : v0.8.0 (avec `nuki_accesxa.zip`) |
+| Release complète (pas seulement un tag) | au moins une, créée après les actions au vert | ✅ | v0.4.0 à v0.9.0 ; la dernière : v0.9.0 (avec `nuki_accesxa.zip`) |
 | Un seul dossier dans `custom_components/` | une intégration par dépôt | ✅ | `custom_components/nuki_accesxa/` |
 | `manifest.json` | `domain`, `documentation`, `issue_tracker`, `codeowners`, `name`, `version` | ✅ | tous présents (`codeowners: ["@XAV59213"]`) |
 | `hacs.json` | au moins un `name` | ✅ | `name`, `zip_release`, `filename`, `homeassistant`, `hacs`, `render_readme` ; pas de `country` (usage mondial) |
@@ -70,12 +70,12 @@ déjà en place (aucune modification des métadonnées GitHub n'a été faite po
 
 ## Links
 
-Link to current release: https://github.com/XAV59213/nuki_accesxa/releases/tag/v0.8.0
-Link to successful HACS action (without the `ignore` key): https://github.com/XAV59213/nuki_accesxa/actions/runs/47634938257
-Link to successful hassfest action (if integration): https://github.com/XAV59213/nuki_accesxa/actions/runs/47634938251
+Link to current release: https://github.com/XAV59213/nuki_accesxa/releases/tag/v0.9.0
+Link to successful HACS action (without the `ignore` key): https://github.com/XAV59213/nuki_accesxa/actions/runs/47637830851
+Link to successful hassfest action (if integration): https://github.com/XAV59213/nuki_accesxa/actions/runs/47637831042
 ```
 
-> Les liens ci-dessus sont ceux de la v0.8.0 (commit `27aad2f`, tous au vert). **Remplacez-les par ceux de la dernière
+> Les liens ci-dessus sont ceux de la v0.9.0 (commit `a43bf9f`, tous au vert). **Remplacez-les par ceux de la dernière
 > release** si une version plus récente est publiée avant l'envoi. Ne gardez que des liens vers des exécutions au vert.
 
 **Description libre (optionnelle, en anglais)** :
