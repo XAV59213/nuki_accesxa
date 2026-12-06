@@ -172,6 +172,7 @@ class NukiLockCoordinator(DataUpdateCoordinator[dict[str, LockState]]):
         await self._detect_arrivals(lock_id, events, silent=False)
         for ev in events:
             await self.main.async_note_profile_pass(lock_id, ev, silent=False)
+        await self.main.async_note_invalid_attempts(lock_id, events)
         props = [p[CONF_PROP_ID] for p in self.main.properties_of_lock(lock_id)]
         for ev in events:
             if is_relevant(ev):

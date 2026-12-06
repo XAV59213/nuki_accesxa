@@ -170,12 +170,16 @@
           "occupied_mode": "Capteur « occupé » basé sur",
           "enable_lock_entity": "Créer l'entité serrure (verrouiller/déverrouiller via l'API)",
           "show_auth_names": "Afficher les noms des autorisations aux administrateurs",
-          "manage_existing_auths": "Autoriser l'activation, la désactivation et la suppression des autorisations existantes (comptes de l'appli, télécommandes, codes manuels)"
+          "manage_existing_auths": "Autoriser l'activation, la désactivation et la suppression des autorisations existantes (comptes de l'appli, télécommandes, codes manuels)",
+          "invalid_code_threshold": "Alerte après ce nombre de tentatives refusées",
+          "invalid_code_window_minutes": "Fenêtre des tentatives refusées (minutes)"
         },
         "description": "Les intervalles respectent les limites de débit de Nuki (backoff sur HTTP 429). L'entité serrure est désactivée par défaut : votre serrure est peut-être déjà pilotée par Matter.",
         "data_description": {
           "manage_existing_auths": "Désactivé par défaut. Les autorisations non créées par l'intégration sont alors seulement listées. Activé, chaque changement demande encore une confirmation (boîte de dialogue de la carte / confirm_unmanaged) et reste limité à 5 par heure.",
-          "show_auth_names": "Les noms des comptes de l'appli, des empreintes et des codes manuels restent dans Home Assistant (jamais envoyés ailleurs). Les codes eux-mêmes ne sont jamais affichés."
+          "show_auth_names": "Les noms des comptes de l'appli, des empreintes et des codes manuels restent dans Home Assistant (jamais envoyés ailleurs). Les codes eux-mêmes ne sont jamais affichés.",
+          "invalid_code_threshold": "Un problème et une notification sont créés lorsque ce nombre de codes Keypad, d'empreintes ou de badges NFC sont refusés dans la fenêtre. Chaque tentative émet aussi l'événement nuki_accesxa_invalid_code (jamais le code lui-même).",
+          "invalid_code_window_minutes": "Fenêtre glissante utilisée pour compter les tentatives refusées (1 à 60 minutes)."
         }
       },
       "add_property_form": {
@@ -863,6 +867,14 @@
     "code_limit_near": {
       "title": "Limite de codes Keypad bientôt atteinte ({property})",
       "description": "La serrure …{lock} contient {count}/{limit} codes Keypad. Nuki refuse les nouveaux codes à 200 : supprimez les codes inutilisés avant que les prochains séjours soient bloqués."
+    },
+    "invalid_code": {
+      "title": "Tentatives Keypad refusées sur la serrure …{lock}",
+      "description": "{count} codes Keypad, empreintes ou badges NFC ont été refusés en {window} minutes. Cela peut indiquer une tentative d'intrusion. Aucun code n'est enregistré. Consultez le journal d'activité, puis installez le blueprint « tentatives refusées » pour une notification."
+    },
+    "unmanaged_auth_created": {
+      "title": "Nouvelle autorisation sur la serrure …{lock}, non créée par l'intégration",
+      "description": "Une autorisation {category} ({type}) est apparue sur la serrure. Elle a été créée dans l'application Nuki ou ailleurs, pas par Nuki Accès XA. Ouvrez l'onglet Autorisations pour la vérifier. L'intégration n'y a pas touché."
     }
   },
   "exceptions": {

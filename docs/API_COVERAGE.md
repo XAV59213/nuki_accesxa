@@ -28,7 +28,7 @@ exécutée sur une vraie serrure** : ces appels sont vérifiés contre un faux s
 
 | Opération | Statut | Où |
 |---|---|---|
-| `GET /smartlock/{id}/auth` | ✅ | cycle de synchro (codes voyageurs et profils), `list_authorizations`, onglet *Autorisations*, capteurs par catégorie. Champs lus : `id`, `type`, `name`, `enabled`, `remoteAllowed`, `lockCount`, `lastActiveDate`, `creationDate`, `allowedFromDate`, `allowedUntilDate`, `allowedWeekDays`, `allowedFromTime`, `allowedUntilTime`, `accountUserId`, `fingerprints` (le `code` n'est jamais exposé) |
+| `GET /smartlock/{id}/auth` | ✅ | cycle de synchro (codes voyageurs et profils), `list_authorizations`, onglet *Autorisations*, capteurs par catégorie, détection d'une **nouvelle autorisation hors intégration** (`nuki_accesxa_unmanaged_auth_created`, identifiants mémorisés, pas d'alerte au premier cycle). Champs lus : `id`, `type`, `name`, `enabled`, `remoteAllowed`, `lockCount`, `lastActiveDate`, `creationDate`, `allowedFromDate`, `allowedUntilDate`, `allowedWeekDays`, `allowedFromTime`, `allowedUntilTime`, `accountUserId`, `fingerprints` (le `code` n'est jamais exposé) |
 | `GET /smartlock/{id}/auth/{id}` | ⛔ | la liste suffit |
 | `PUT /smartlock/{id}/auth` | ✅ | création des codes Keypad (type 13) : voyageurs, profils, `create_keypad_code` |
 | `POST /smartlock/{id}/auth/{id}` | ✅ | mise à jour : dates, horaires, jours, `enabled` (suspension), `update_authorization` |
@@ -43,7 +43,8 @@ L'API Nuki Web n'a **pas de ressource « empreinte »** : le Swagger décrit seu
 schéma). Observé le 06/12/2026 en lecture seule : l'objet est porté **uniquement par les autorisations de type 13 (code Keypad)** et associe
 l'identifiant de chaque empreinte à son nom. Il n'existe ni liste d'empreintes séparée, ni dernier usage par empreinte, ni activation,
 ajout ou suppression d'une empreinte isolée. Une ouverture par empreinte se reconnaît dans le journal (`source` = 2, `state` 225 si
-refusée). L'intégration compte donc les empreintes par code Keypad, les affiche et les attribue au journal quand c'est possible.
+refusée). Un code / une empreinte / un badge refusé porte `state` 224 / 225 / 226 (Swagger) ;
+le 06/12/2026, 400 entrées de journal lues en lecture seule ne contenaient aucun refus (tous `state` 0). L'intégration compte donc les empreintes par code Keypad, les affiche et les attribue au journal quand c'est possible.
 
 Observé sur un vrai compte (comptages seulement) : 16 autorisations = 8 de type 0 (comptes de l'appli), 1 de type 2 (télécommande), 1 de
 type 5 (accessoire NFC, absent du Swagger), 6 de type 13 dont 4 portent des empreintes (6 empreintes au total) ; `GET /account/user` renvoie 1 utilisateur.
@@ -64,7 +65,7 @@ Contraintes observées et prises en compte :
 
 | Opération | Statut | Où |
 |---|---|---|
-| `GET /smartlock/{id}/log` | ✅ | activité, arrivée réelle, passages des profils ; `get_activity_log` (pagination par `id`, 50 entrées par page) |
+| `GET /smartlock/{id}/log` | ✅ | activité, arrivée réelle, passages des profils, **refus Keypad** (`state` 224/225/226 → événement `nuki_accesxa_invalid_code`, sans le code saisi) ; `get_activity_log` (pagination par `id`, 50 entrées par page) |
 | `GET /smartlock/log` (toutes serrures) | ⛔ | une lecture par serrure suffit |
 
 ## Compte, notifications, intégrations

@@ -1,4 +1,4 @@
-"""Publication et enregistrement automatique des deux cartes Lovelace."""
+"""Publication et enregistrement automatique des cartes Lovelace."""
 
 from __future__ import annotations
 

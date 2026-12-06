@@ -92,5 +92,5 @@
     setTimeout(() => map.invalidateSize(), 200);
     return { destroy() { map.remove(); } };
   }
-  window.NukiAccesXaMap = { ensureLeaflet, points, mount, listHtml, linksHtml, css: CSS, i18n: I18N, lang, esc, version: "0.3.1" };
+  window.NukiAccesXaMap = { ensureLeaflet, points, mount, listHtml, linksHtml, css: CSS, i18n: I18N, lang, esc, version: "0.4.0" };
 })();

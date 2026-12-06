@@ -12,7 +12,7 @@ from homeassistant.util import dt as dt_util
 
 from .authz import auth_status
 from .codes import reservation_key
-from .const import CONF_LOCKS, CONF_PROP_ID, CONF_PROP_NAME, DOMAIN, KEYPAD_CODE_LIMIT
+from .const import CONF_LOCKS, CONF_PROP_ID, CONF_PROP_NAME, DOMAIN, KEYPAD_CODE_LIMIT, PROFILE_HISTORY_MAX
 from .data import NukiConfigEntry
 from .profiles import occurrences
 
@@ -60,6 +60,7 @@ def async_setup(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_get_code)
     websocket_api.async_register_command(hass, ws_profile_slots)
     websocket_api.async_register_command(hass, ws_authorizations)
+    websocket_api.async_register_command(hass, ws_profile_history)
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/overview"})
@@ -198,3 +199,30 @@ def ws_authorizations(hass: HomeAssistant, connection: websocket_api.ActiveConne
                 "items": items, "users": users, "users_error": main.users_error,
             }
     connection.send_result(msg["id"], {"locks": out, "can_manage_existing": manage, "names_visible": names})
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/profile_history",
+    vol.Optional("property_id"): str,
+    vol.Optional("profile_id"): str,
+    vol.Optional("limit", default=100): vol.All(int, vol.Range(min=1, max=200)),
+})
+@callback
+def ws_profile_history(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Passages des profils d'accès (historique local) : date, type, méthode (code / empreinte), sans aucun code."""
+    limit = msg["limit"]
+    events: list[dict[str, Any]] = []
+    profiles: list[dict[str, Any]] = []
+    for entry in _entries(hass):
+        main = entry.runtime_data.main
+        for prop in main.properties:
+            if msg.get("property_id") and msg["property_id"] != prop[CONF_PROP_ID]:
+                continue
+            for p in main.profiles_of(prop):
+                profiles.append({"id": p.id, "label": p.label, "kind": p.kind,
+                                 "property_id": prop[CONF_PROP_ID], "property_name": prop[CONF_PROP_NAME]})
+        events += main.profile_history(msg.get("property_id"), limit=PROFILE_HISTORY_MAX)
+    if msg.get("profile_id"):
+        events = [e for e in events if e.get("profile_id") == msg["profile_id"]]
+    events.sort(key=lambda e: e["date"], reverse=True)
+    connection.send_result(msg["id"], {"events": events[:limit], "profiles": profiles})

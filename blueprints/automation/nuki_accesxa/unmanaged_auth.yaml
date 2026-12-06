@@ -1,0 +1,37 @@
+blueprint:
+  name: Nuki Accès XA – Nouvelle autorisation hors intégration
+  description: >-
+    Vous prévient lorsqu'une autorisation (compte de l'appli, code Keypad, télécommande, badge)
+    est créée en dehors de Nuki Accès XA — typiquement depuis l'application Nuki.
+    Aucun code n'est inclus. Le nom n'apparaît que s'il est présent dans l'événement
+    (option « Afficher les noms des autorisations »).
+  domain: automation
+  author: XAV59213
+  homeassistant:
+    min_version: 2026.8.0
+  source_url: https://github.com/XAV59213/nuki_accesxa/blob/main/blueprints/automation/nuki_accesxa/unmanaged_auth.yaml
+  input:
+    notify_action:
+      name: Notification à envoyer
+      description: Actions exécutées (la variable `message` contient le texte).
+      selector:
+        action: {}
+
+mode: queued
+max_exceeded: silent
+
+triggers:
+  - trigger: event
+    event_type: nuki_accesxa_unmanaged_auth_created
+
+actions:
+  - variables:
+      message: >-
+        Nouvelle autorisation ({{ trigger.event.data.category }})
+        sur la serrure …{{ trigger.event.data.smartlock_id | string | slice(-4) }},
+        créée hors de Nuki Accès XA.
+        {% if trigger.event.data.name %}Nom : {{ trigger.event.data.name }}.{% endif %}
+        Ouvrez l'onglet Autorisations pour la vérifier. L'intégration n'y a pas touché.
+  - alias: Notifier
+    choose: []
+    default: !input notify_action

@@ -1,0 +1,72 @@
+blueprint:
+  name: Nuki Accès XA – Tentatives Keypad refusées
+  description: >-
+    Vous prévient lorsqu'un nombre de codes Keypad, d'empreintes ou de badges NFC
+    sont refusés dans une fenêtre de temps (possible tentative d'intrusion).
+    L'événement nuki_accesxa_invalid_code ne contient **jamais** le code saisi.
+    Un délai égal à la fenêtre évite une notification à chaque tentative suivante.
+  domain: automation
+  author: XAV59213
+  homeassistant:
+    min_version: 2026.8.0
+  source_url: https://github.com/XAV59213/nuki_accesxa/blob/main/blueprints/automation/nuki_accesxa/invalid_code.yaml
+  input:
+    threshold:
+      name: Nombre de refus avant alerte
+      default: 3
+      selector:
+        number:
+          min: 1
+          max: 50
+          mode: box
+    window_minutes:
+      name: Fenêtre (minutes)
+      default: 10
+      selector:
+        number:
+          min: 1
+          max: 60
+          mode: box
+    notify_action:
+      name: Notification à envoyer
+      description: Actions exécutées (la variable `message` contient le texte). Aucun code n'y figure.
+      selector:
+        action: {}
+
+mode: single
+max_exceeded: silent
+
+variables:
+  threshold: !input threshold
+  window_minutes: !input window_minutes
+
+triggers:
+  - trigger: event
+    event_type: nuki_accesxa_invalid_code
+
+conditions:
+  - condition: template
+    value_template: >-
+      {% set win = window_minutes | int %}
+      {% set cut = now().timestamp() - (win * 60) %}
+      {% set recent = trigger.event.data.recent | default([]) %}
+      {% set n = recent | selectattr('ts', 'defined') | selectattr('ts', 'ge', cut) | list | length %}
+      {{ n >= (threshold | int) }}
+
+actions:
+  - variables:
+      window_minutes: !input window_minutes
+      threshold: !input threshold
+      n: >-
+        {% set win = window_minutes | int %}
+        {% set cut = now().timestamp() - (win * 60) %}
+        {{ trigger.event.data.recent | default([]) | selectattr('ts', 'defined') | selectattr('ts', 'ge', cut) | list | length }}
+      message: >-
+        {{ n }} tentative(s) d'accès refusée(s) en {{ window_minutes }} min
+        sur la serrure …{{ trigger.event.data.smartlock_id | string | slice(-4) }}.
+        Dernière méthode : {{ trigger.event.data.method }}. Aucun code n'est enregistré.
+  - alias: Notifier
+    choose: []
+    default: !input notify_action
+  - delay:
+      minutes: !input window_minutes

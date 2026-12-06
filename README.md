@@ -1,6 +1,6 @@
 ![Nuki Accès XA — bannière](docs/images/banner.jpg)
 
-[![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz) [![Quality Scale auto-évaluation](https://img.shields.io/badge/Quality%20Scale%20(auto%C3%A9valuation)-43%20done%20%2F%205%20todo%20%2F%206%20exempt-blue)](custom_components/nuki_accesxa/quality_scale.yaml) [![Release](https://img.shields.io/github/v/release/XAV59213/nuki_accesxa?label=release)](https://github.com/XAV59213/nuki_accesxa/releases/latest) [![Hassfest](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/hassfest.yaml?branch=main&label=Hassfest&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/hassfest.yaml) [![HACS validation](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/validate.yaml?branch=main&label=HACS%20validation&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/validate.yaml) [![Tests](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/tests.yaml?branch=main&label=Tests&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/tests.yaml) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![Version](https://img.shields.io/badge/VERSION-0.3.1-blue)](CHANGELOG.md) [![Home Assistant](https://img.shields.io/badge/HOME%20ASSISTANT-%3E%3D2026.8.0-41BDF5.svg)](https://www.home-assistant.io) [![Découvre ma vitrine](docs/badges/vitrine-badge-40.svg)](https://xav59213.github.io/forumdomotique/) [![GitHub Stars](https://img.shields.io/github/stars/XAV59213/nuki_accesxa?style=social)](https://github.com/XAV59213/nuki_accesxa/stargazers)
+[![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz) [![Quality Scale auto-évaluation](https://img.shields.io/badge/Quality%20Scale%20(auto%C3%A9valuation)-43%20done%20%2F%205%20todo%20%2F%206%20exempt-blue)](custom_components/nuki_accesxa/quality_scale.yaml) [![Release](https://img.shields.io/github/v/release/XAV59213/nuki_accesxa?label=release)](https://github.com/XAV59213/nuki_accesxa/releases/latest) [![Hassfest](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/hassfest.yaml?branch=main&label=Hassfest&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/hassfest.yaml) [![HACS validation](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/validate.yaml?branch=main&label=HACS%20validation&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/validate.yaml) [![Tests](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/tests.yaml?branch=main&label=Tests&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/tests.yaml) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![Version](https://img.shields.io/badge/VERSION-0.4.0-blue)](CHANGELOG.md) [![Home Assistant](https://img.shields.io/badge/HOME%20ASSISTANT-%3E%3D2026.8.0-41BDF5.svg)](https://www.home-assistant.io) [![Découvre ma vitrine](docs/badges/vitrine-badge-40.svg)](https://xav59213.github.io/forumdomotique/) [![GitHub Stars](https://img.shields.io/github/stars/XAV59213/nuki_accesxa?style=social)](https://github.com/XAV59213/nuki_accesxa/stargazers)
 
 [![Buy Me A Coffee](https://img.buymeacoffee.com/button-api/?text=xav59213&emoji=&slug=xav59213&button_colour=5F7FFF&font_colour=ffffff&font_family=Cookie&outline_colour=000000&coffee_colour=FFDD00)](https://www.buymeacoffee.com/xav59213)
 
@@ -28,7 +28,7 @@
 Intégration **Home Assistant** pour gérer les **codes Keypad Nuki** d'une **résidence principale** et de **logements en
 location**, avec une **Nuki Smart Lock Pro (5ᵉ génération)** et un **Keypad 2 NFC**, via l'API Nuki Web.
 
-**Version actuelle :** 0.3.1 · Home Assistant **2026.8.0+** · licence MIT
+**Version actuelle :** 0.4.0 · Home Assistant **2026.8.0+** · licence MIT
 
 > Projet indépendant, non affilié à Nuki Home Solutions. « Nuki » est une marque de son propriétaire.
 > Non testé en conditions réelles de verrouillage : voir [État de la vérification](#état-de-la-vérification).
@@ -57,8 +57,8 @@ Les autres serrures du même compte sont visibles, mais seuls les **codes du Key
 | Serrure | État, porte, batterie, Keypad, mode, connexion, firmware, journal d'activité ; entité `lock` **facultative** |
 | API Nuki Web | Couverture complète par services : voir [docs/API_COVERAGE.md](docs/API_COVERAGE.md) |
 | Toutes les autorisations | Comptes de l'appli, codes Keypad, **empreintes** (comme propriété d'un code Keypad), badges/télécommandes et utilisateurs du compte Nuki Web, listés **en lecture seule** par défaut (onglet *Autorisations* de la carte) |
-| Cartes Lovelace | Trois cartes avec éditeur visuel : principale (avec onglet *Autorisations*), calendrier, carte |
-| Blueprints | Batterie faible, message d'accueil avec liens de carte, rappel de fin d'accès |
+| Cartes Lovelace | Quatre cartes avec éditeur visuel : principale (onglet *Autorisations*), calendrier, carte géographique, historique des passages |
+| Blueprints | Batterie faible, message d'accueil, rappel de fin d'accès, tentatives Keypad refusées, nouvelle autorisation hors intégration |
 | Assist | Un capteur « Résumé (Assist) » avec une phrase prête à lire par la voix |
 | Sécurité | Jeton jamais journalisé, aucun nom de personne chez Nuki, diagnostics masqués, PIN lisible par un administrateur seulement |
 
@@ -176,6 +176,14 @@ zoom: 15
 height: 280
 ```
 
+```yaml
+# Historique des passages d'un profil (ou de tous)
+type: custom:nuki-accesxa-history-card
+property: ma_maison          # facultatif
+profile: all                 # ou l'identifiant d'un profil
+limit: 50
+```
+
 ## Voir (et gérer) toutes les autorisations de la serrure
 
 Par défaut l'intégration ne **touche** qu'aux codes `NA-…` qu'elle crée, mais elle **affiche** tout ce que l'API Nuki Web
@@ -229,6 +237,8 @@ attribue à l'autorisation concernée (`actor_name`, vide pour un non-administra
 | `nuki_accesxa_profile_access` | passage d'un profil | type, libellé, membre, heure, action, `location` |
 | `nuki_accesxa_code_created` | code créé chez Nuki | type, validité, `location` |
 | `nuki_accesxa_activity` | entrée du journal Nuki | type, action, date, logements concernés |
+| `nuki_accesxa_invalid_code` | tentative Keypad refusée (code, empreinte ou badge) | nombre dans la fenêtre, méthodes, horodatages ; **jamais le code saisi** |
+| `nuki_accesxa_unmanaged_auth_created` | nouvelle autorisation hors intégration | type, catégorie ; le nom seulement si l'option d'affichage est active |
 
 `location` contient `address`, `latitude`, `longitude` et `links` (`google_maps`, `waze`, `apple_maps`). Les événements ne contiennent
 **jamais** le code.
@@ -253,7 +263,7 @@ Les services qui lisent ou écrivent un code sont **réservés aux administrateu
 
 ## Blueprints
 
-Trois blueprints d'automatisation sont fournis dans [`blueprints/automation/nuki_accesxa/`](blueprints/automation/nuki_accesxa)
+Cinq blueprints d'automatisation sont fournis dans [`blueprints/automation/nuki_accesxa/`](blueprints/automation/nuki_accesxa)
 (HACS n'installe pas les blueprints : importez-les par leur adresse).
 
 | Blueprint | Rôle | Importer |
@@ -261,6 +271,8 @@ Trois blueprints d'automatisation sont fournis dans [`blueprints/automation/nuki
 | Batterie faible | prévient quand la batterie de la serrure ou du Keypad est critique, puis rappelle tous les N jours | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Flow_battery.yaml) |
 | Message d'accueil | compose le message (code, adresse, liens Google Maps / Waze / Plans) à la création du code ou à l'arrivée et le passe à **votre** action d'envoi | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Fwelcome_message.yaml) |
 | Rappel de fin d'accès | prévient N jours avant la date de fin d'un profil d'accès | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Fprofile_expiry_reminder.yaml) |
+| Tentatives Keypad refusées | alerte après N codes, empreintes ou badges refusés dans une fenêtre (seuil et durée réglables) | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Finvalid_code.yaml) |
+| Nouvelle autorisation hors intégration | prévient quand un compte, un code ou un badge est créé depuis l'application Nuki | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Funmanaged_auth.yaml) |
 
 ## Exemples d'automatisations
 
@@ -328,6 +340,9 @@ location:
 
 ![Carte des logements](docs/images/map-card.png)
 
+![Historique des accès — données fictives](docs/images/historique-light.png)
+*Carte historique des passages (données de démonstration fictives) : date, intervenant, méthode (code ou empreinte).*
+
 ## FAQ
 
 **Faut-il un Bridge ?** Non pour un Smart Lock Pro (Wi-Fi intégré). Il en faut un pour un modèle plus ancien sans Wi-Fi.
@@ -359,6 +374,11 @@ plus tard. L'intégration attend et évite les doublons.
 ayant la portée `smartlock.action`. C'est désactivé par défaut.
 
 **Où lire un PIN ?** Carte principale (bouton *Afficher le code*) ou `get_code` / `get_access_info`, réservés aux administrateurs.
+
+
+**Comment être prévenu d'une série de codes refusés ?** L'événement `nuki_accesxa_invalid_code` part à chaque refus (code, empreinte ou badge, **jamais le code saisi**). Un problème de réparation et une notification apparaissent au franchissement du seuil (3 refus en 10 min par défaut, réglable dans les options). Importez aussi le blueprint *Tentatives Keypad refusées*.
+
+**Que se passe-t-il si quelqu'un crée un accès dans l'application Nuki ?** Au cycle suivant, l'événement `nuki_accesxa_unmanaged_auth_created` part, une notification persistante et un problème de réparation apparaissent, et le blueprint *Nouvelle autorisation hors intégration* peut vous prévenir. L'intégration n'y touche pas. Le premier cycle après l'installation (ou l'ajout d'une serrure) n'émet rien : il enregistre seulement les identifiants déjà présents.
 
 **L'intégration fonctionne-t-elle hors ligne ?** Non : elle dépend de l'API Nuki Web (`connectivity: cloud`).
 

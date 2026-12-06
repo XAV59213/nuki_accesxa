@@ -45,6 +45,8 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: NukiCon
         "properties": props,
         "locks": lock_info,
         "account": dict(locks.account),
+        "known_auth_counts": {k: len(v) for k, v in (main._stored.get("known_auth_ids") or {}).items()},
+        "invalid_attempt_counts": {k: len(v) for k, v in (main._stored.get("invalid_attempts") or {}).items()},
         "update_interval": {"main": str(main.update_interval), "locks": str(locks.update_interval)},
     }, TO_REDACT)
 

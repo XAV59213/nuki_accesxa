@@ -170,12 +170,16 @@
           "occupied_mode": "Occupied sensor based on",
           "enable_lock_entity": "Create the lock entity (lock/unlock via the API)",
           "show_auth_names": "Show authorization names to administrators",
-          "manage_existing_auths": "Allow enabling, disabling and deleting existing authorizations (app accounts, fobs, manual codes)"
+          "manage_existing_auths": "Allow enabling, disabling and deleting existing authorizations (app accounts, fobs, manual codes)",
+          "invalid_code_threshold": "Alert after this many refused Keypad attempts",
+          "invalid_code_window_minutes": "Window for refused attempts (minutes)"
         },
         "description": "Intervals respect Nuki's rate limits (backoff on HTTP 429). The lock entity is off by default: your lock may already be driven by Matter.",
         "data_description": {
           "manage_existing_auths": "Off by default. Authorizations not created by this integration are only listed. When on, each change still needs a confirmation (card dialog / confirm_unmanaged) and is limited to 5 per hour.",
-          "show_auth_names": "Names of app accounts, fingerprints and manual codes stay inside Home Assistant (never sent anywhere). Codes themselves are never shown."
+          "show_auth_names": "Names of app accounts, fingerprints and manual codes stay inside Home Assistant (never sent anywhere). Codes themselves are never shown.",
+          "invalid_code_threshold": "A repair issue and a notification are raised when this many invalid Keypad codes, fingerprints or NFC tags are refused within the window. Each attempt also fires nuki_accesxa_invalid_code (never includes the code itself).",
+          "invalid_code_window_minutes": "Rolling window used to count refused attempts (1–60 minutes)."
         }
       },
       "add_property_form": {
@@ -863,6 +867,14 @@
     "code_limit_near": {
       "title": "Keypad code limit approaching ({property})",
       "description": "The lock …{lock} holds {count}/{limit} Keypad codes. Nuki refuses new codes at 200: delete codes you no longer use before new stays are blocked."
+    },
+    "invalid_code": {
+      "title": "Refused Keypad attempts on lock …{lock}",
+      "description": "{count} Keypad codes, fingerprints or NFC tags were refused in {window} minutes. This may be an intrusion attempt. No code is stored. Review the activity log, then install the « refused attempts » blueprint if you want a notification."
+    },
+    "unmanaged_auth_created": {
+      "title": "New authorization on lock …{lock} was not created by this integration",
+      "description": "A new {category} authorization ({type}) appeared on the lock. It was created in the Nuki app or elsewhere, not by Nuki Accès XA. Open the Authorizations tab to review it. This integration has not changed it."
     }
   },
   "exceptions": {

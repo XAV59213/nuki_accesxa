@@ -23,6 +23,10 @@ CONF_SHOW_AUTH_NAMES: Final = "show_auth_names"
 # Autorise l'intégration à activer / désactiver / supprimer les autorisations qu'elle n'a pas créées
 # (comptes de l'appli, télécommandes, codes et empreintes existants). Désactivé par défaut.
 CONF_MANAGE_EXISTING: Final = "manage_existing_auths"
+CONF_INVALID_THRESHOLD: Final = "invalid_code_threshold"
+CONF_INVALID_WINDOW: Final = "invalid_code_window_minutes"
+DEFAULT_INVALID_THRESHOLD: Final = 3
+DEFAULT_INVALID_WINDOW: Final = 10
 EXISTING_CHANGES_MAX: Final = 5  # modifications d'autorisations existantes par heure (garde-fou)
 EXISTING_CHANGES_WINDOW: Final = 3600
 ACCOUNT_USERS_REFRESH_MINUTES: Final = 60
@@ -78,6 +82,8 @@ EVENT_GUEST_ARRIVED: Final = "nuki_accesxa_guest_arrived"
 EVENT_ACTIVITY: Final = "nuki_accesxa_activity"
 EVENT_PROFILE_ACCESS: Final = "nuki_accesxa_profile_access"
 EVENT_CODE_CREATED: Final = "nuki_accesxa_code_created"
+EVENT_INVALID_CODE: Final = "nuki_accesxa_invalid_code"
+EVENT_UNMANAGED_AUTH: Final = "nuki_accesxa_unmanaged_auth_created"
 
 # Services
 SERVICE_REFRESH: Final = "refresh"
@@ -101,8 +107,8 @@ SERVICE_LIST_PROFILES: Final = "list_profiles"
 SERVICE_PROFILE_HISTORY: Final = "get_profile_history"
 
 CARD_URL_BASE: Final = "/nuki_accesxa_static"
-CARD_FILES: Final = ("nuki-accesxa-map-lib.js", "nuki-accesxa-card.js", "nuki-accesxa-calendar-card.js", "nuki-accesxa-map-card.js")
-INTEGRATION_VERSION: Final = "0.3.1"
+CARD_FILES: Final = ("nuki-accesxa-map-lib.js", "nuki-accesxa-card.js", "nuki-accesxa-calendar-card.js", "nuki-accesxa-map-card.js", "nuki-accesxa-history-card.js")
+INTEGRATION_VERSION: Final = "0.4.0"
 PROFILE_HISTORY_MAX: Final = 200
 
 STORAGE_VERSION: Final = 1

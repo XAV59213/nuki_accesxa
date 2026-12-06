@@ -2,7 +2,7 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 
-## [Unreleased]
+## [0.4.0] — 2026-12-06
 
 ### Ajouté
 - **Toutes les autorisations de la serrure** (et plus seulement les codes `NA-`) : comptes de l'appli (type 0),
@@ -24,13 +24,21 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 - **Capteur « Résumé (Assist) »** par serrure : phrase courte en français ou en anglais (état, porte, batterie, occupation, nombre d'accès).
 - **Réparation « limite de codes bientôt atteinte »** dès 180 codes Keypad (avant le blocage à 190).
 - **Blueprints** (`blueprints/automation/nuki_accesxa/`) : batterie faible (serrure et Keypad), message d'accueil avec adresse et liens
-  Google Maps / Waze / Plans, rappel avant la fin d'un profil d'accès.
+  Google Maps / Waze / Plans, rappel avant la fin d'un profil d'accès, **tentatives Keypad refusées**, **nouvelle autorisation hors intégration**.
+- **Codes Keypad refusés** : l'événement `nuki_accesxa_invalid_code` part à chaque refus (état journal 224 code, 225 empreinte, 226 badge NFC ;
+  aucun code saisi). Comptage glissant (seuil et fenêtre réglables, 3 refus / 10 min par défaut) : au franchissement, notification et
+  problème de réparation. Blueprint avec seuil, fenêtre et délai anti-répétition.
+- **Autorisation créée hors de l'intégration** : les identifiants déjà présents sont mémorisés au premier cycle (aucune alerte). Ensuite,
+  toute nouvelle autorisation non `NA-` émet `nuki_accesxa_unmanaged_auth_created` (type, catégorie ; nom seulement si l'option d'affichage
+  est active), une notification persistante et un problème de réparation. Blueprint d'alerte.
+- **Carte « Historique des accès »** (`nuki-accesxa-history-card`) : éditeur visuel (logement, profil ou tous), frise des passages avec
+  date, heure, intervenant, type et méthode (code Keypad / empreinte / appli), filtres (méthode, période), thèmes clair et sombre, fr/en.
 - Tests : catégories et comptages, absence de code et de noms, utilisateurs masqués, attribution du journal, phrases Assist,
-  redaction des diagnostics, validité des blueprints, garde-fous de la carte et de la commande WebSocket.
+  redaction des diagnostics, validité des blueprints, garde-fous de la carte et de la commande WebSocket, alertes (fenêtre, premier cycle, codes masqués).
 
 ### Modifié
 - Diagnostics : masquage ajouté pour `actor_name`, `fingerprint_names`, `email_masked`, `accountUserId`, `profile_key`.
-- Documentation : README (section *Voir et gérer toutes les autorisations*, FAQ empreintes, blueprints), `docs/API_COVERAGE.md`.
+- Documentation : README (autorisations, FAQ empreintes et alertes, blueprints, quatrième carte), `docs/API_COVERAGE.md`.
 
 ## [0.3.1] — 2026-12-05
 

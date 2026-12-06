@@ -9,7 +9,7 @@ Web (Smart Lock Pro 5 + Keypad 2 NFC).
 - **Résidence principale** : profils d'accès récurrents (ménage, médecin, infirmière, gardien, amis, famille) avec
   jours, horaires, dates, suspension et historique des passages.
 - **Famille** : un code par personne Home Assistant, passage attribué localement, notification mobile optionnelle.
-- **Cartes** Lovelace : serrure et intervenants, calendrier des séjours et des créneaux, carte géographique.
+- **Cartes** Lovelace : serrure et intervenants, calendrier des séjours et des créneaux, carte géographique, historique des passages.
 - **Messages d'accueil** : adresse et liens Google Maps / Waze / Apple Plans dans `get_access_info` et les événements.
 - Aucun nom de personne n'est envoyé à Nuki ; limite de 190 codes ; services, diagnostics, réparations.
 
