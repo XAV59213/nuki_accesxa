@@ -6,7 +6,7 @@ Les notes sont rédigées en français ; chaque version porte un **résumé en a
 
 ## [0.12.1] — 2026-12-06
 
-> 🇬🇧 **Prepared 2026-12-06 — two fixes for 0.12.0.** Startup no longer waits for the full Nuki sync: the first refresh only fetches
+> 🇬🇧 **Released 2026-12-06 — two fixes for 0.12.0.** Startup no longer waits for the full Nuki sync: the first refresh only fetches
 > authorizations and lock snapshots (in parallel) so entities can be created; code writes (and their up-to-60 s propagation wait),
 > activity logs, iCal/calendars, account users and the weekly/battery background work run in a background task after setup or
 > after `EVENT_HOMEASSISTANT_STARTED`. A connection error with no previous data raises `ConfigEntryNotReady`. Options menu titles
