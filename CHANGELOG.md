@@ -4,9 +4,9 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Les notes sont rédigées en français ; chaque version porte un **résumé en anglais** (`> 🇬🇧`).
 *Notes are written in French; every version carries an English summary (`> 🇬🇧`).*
 
-## [Non publié]
+## [0.8.0] — 2026-12-06
 
-> 🇬🇧 **Unreleased — fully bilingual French / English.** Every user-facing text now has a French and an English version:
+> 🇬🇧 **Fully bilingual French / English.** Every user-facing text now has a French and an English version:
 > notifications and calendar events follow Home Assistant's language, cards format dates with the HA locale (and 12/24 h),
 > blueprints are bilingual with a language input, English README / API coverage / contributing / security, bilingual issue
 > templates. Also: several properties on one lock (documented + one-time warning), automatic registry cleanup of removed

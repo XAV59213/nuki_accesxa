@@ -275,4 +275,6 @@ def test_changelog_has_english_summaries():
     versions = re.findall(r"(?m)^## \[(?!Non publié)[^\]]+\]", text)
     summaries = re.findall(r"(?m)^> 🇬🇧 ", text)
     assert len(summaries) >= len(versions), "un résumé anglais par version"
-    assert "## [Non publié]" in text.split("## [0.7.0]")[0]
+    first = re.search(r"(?m)^## \[([^\]]+)\]", text)
+    version = json.loads(_read("custom_components/nuki_accesxa/manifest.json"))["version"]
+    assert first and first.group(1) in {"Non publié", version}, first.group(1) if first else None

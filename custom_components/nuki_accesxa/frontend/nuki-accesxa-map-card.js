@@ -1,6 +1,6 @@
 /* Nuki Accès XA — carte géographique : logements + personnes de la famille liées (Leaflet à la demande).
  * Aucune donnée personnelle envoyée : les positions viennent de hass.states ; seules les tuiles OSM sont demandées. */
-const NAM_VERSION = "0.7.0";
+const NAM_VERSION = "0.8.0";
 const NAM_ED = {
   fr: { title: "Titre", properties: "Logements (vide = tous)", show_persons: "Positions de la famille", show_links: "Liens Google Maps / Waze / Apple Plans", zoom: "Zoom maximal", height: "Hauteur (px)", language: "Langue", auto: "Automatique" },
   en: { title: "Title", properties: "Properties (empty = all)", show_persons: "Family positions", show_links: "Google Maps / Waze / Apple Maps links", zoom: "Maximum zoom", height: "Height (px)", language: "Language", auto: "Automatic" },
