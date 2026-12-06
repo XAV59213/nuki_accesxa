@@ -19,6 +19,7 @@ from .coordinator import NukiLocationCoordinator
 from .data import NukiConfigEntry, NukiRuntimeData
 from .devices import account_model, home_model, lock_model
 from .frontend import async_register_cards
+from .children_ha import child_entities, slug_of
 from .household_ha import family_entities
 from .hygiene import device_is_current, mode_stale_unique_ids, stale_unique_ids
 from .lock_coordinator import NukiLockCoordinator
@@ -46,6 +47,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: NukiConfigEntry) -> bool
     await main.async_setup()
     await main.async_config_entry_first_refresh()
     locks = NukiLockCoordinator(hass, entry, main)
+    main.locks = locks
     await locks.async_config_entry_first_refresh()
     entry.runtime_data = NukiRuntimeData(main=main, locks=locks)
     await async_setup_realtime(hass, entry)  # option webhooks (désactivée par défaut)
@@ -56,6 +58,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: NukiConfigEntry) -> bool
     return True
 
 
+_CHILD_UID = re.compile(r"^(.+?)_child_([a-z0-9_]+?)_(?:home_today|last_return)$")
 _PROFILE_UID = re.compile(r"^.+_profile_([0-9a-f]{8})_(?:status|enabled)$")
 
 
@@ -70,6 +73,12 @@ def _async_remove_stale_entities(hass: HomeAssistant, entry: NukiConfigEntry) ->
     # Changement de type de logement : retire les entités de séjours (principale) ou de présence familiale (location)
     stale |= set(mode_stale_unique_ids(
         (ent.unique_id for ent in entries), {p[CONF_PROP_ID]: main.residence_type(p) for p in main.properties}))
+    for p in main.properties:  # capteurs d'enfants qui ne sont plus suivis dans cette maison
+        keep_children = {slug_of(c) for c in child_entities(p)} if main.residence_type(p) == RESIDENCE_PRIMARY else set()
+        for ent in entries:
+            m = _CHILD_UID.match(ent.unique_id or "")
+            if m and m.group(1) == p[CONF_PROP_ID] and m.group(2) not in keep_children:
+                stale.add(ent.unique_id)
     for p in main.properties:  # présences de personnes qui ne sont plus de la famille de cette maison
         if main.residence_type(p) == RESIDENCE_PRIMARY:
             keep = {f"{p[CONF_PROP_ID]}_member_{e.split('.', 1)[-1]}" for e in family_entities(main, p)}

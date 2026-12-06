@@ -442,3 +442,77 @@ link_fob:
     smartlock_id:
       selector:
         text:
+create_temporary_code:
+  fields:
+    property_id:
+      required: true
+      selector:
+        text:
+    duration:
+      required: true
+      default: 2h
+      selector:
+        select:
+          translation_key: temp_duration
+          options:
+            - 30m
+            - 1h
+            - 2h
+            - 4h
+            - day
+          custom_value: true
+    label:
+      selector:
+        text:
+    single_use:
+      default: false
+      selector:
+        boolean:
+delete_temporary_code:
+  fields:
+    property_id:
+      required: true
+      selector:
+        text:
+    key:
+      required: true
+      selector:
+        text:
+set_vacation_mode:
+  fields:
+    property_id:
+      required: true
+      selector:
+        text:
+    enabled:
+      required: true
+      default: true
+      selector:
+        boolean:
+    start:
+      selector:
+        date:
+    end:
+      selector:
+        date:
+    include_family:
+      selector:
+        boolean:
+    keep:
+      selector:
+        object:
+    dry_run:
+      default: false
+      selector:
+        boolean:
+mark_child_home:
+  fields:
+    property_id:
+      required: true
+      selector:
+        text:
+    person:
+      required: true
+      selector:
+        entity:
+          domain: person

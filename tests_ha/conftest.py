@@ -19,12 +19,12 @@ LOCK_ID = 1111111111
 FAKE_TOKEN = "fake-test-token"
 
 
-def smartlock() -> dict[str, Any]:
-    """Une Smart Lock Pro avec Keypad 2 (données fictives)."""
+def smartlock(state: int = 1, door: int = 2) -> dict[str, Any]:
+    """Une Smart Lock Pro avec Keypad 2 (données fictives). ``state`` : 1 verrouillée, 3 déverrouillée ; ``door`` : 2 fermée, 3 ouverte."""
     return {
         "smartlockId": LOCK_ID, "name": "Porte test", "type": 4, "authId": 1, "firmwareVersion": "5.0.0",
         "config": {"name": "Porte test", "keypad2Paired": True},
-        "state": {"state": 1, "batteryCritical": False, "batteryCharge": 90, "doorState": 2, "keypad2BatteryCritical": False},
+        "state": {"state": state, "batteryCritical": False, "batteryCharge": 90, "doorState": door, "keypad2BatteryCritical": False},
     }
 
 
@@ -34,6 +34,10 @@ class FakeNuki:
     def __init__(self) -> None:
         self.writes: list[tuple[str, str]] = []
         self.auths: list[dict[str, Any]] = []
+        self.lock_state = 1  # 1 verrouillée, 3 déverrouillée
+        self.door_state = 2  # 2 fermée, 3 ouverte
+        self.log: list[dict[str, Any]] = []  # journal Nuki renvoyé par GET /log
+        self.actions: list[int] = []  # codes d'action envoyés au verrou (1 = unlock, 2 = lock…)
 
     async def request(self, method: str, path: str, *args: Any, **kwargs: Any) -> Any:
         if method != "GET":
@@ -47,15 +51,22 @@ class FakeNuki:
                 })
             elif method == "DELETE":
                 self.auths = [a for a in self.auths if not path.endswith(f"/{a['id']}")]
+            elif method == "POST" and path.endswith("/action"):
+                self.actions.append((kwargs.get("payload") or {}).get("action"))
+            elif method == "POST" and "/auth/" in path:  # mise à jour d'une autorisation (ex. enabled)
+                auth_id = path.rsplit("/", 1)[-1]
+                for a in self.auths:
+                    if a["id"] == auth_id:
+                        a.update({k: v for k, v in (kwargs.get("payload") or {}).items() if k in ("enabled", "name")})
             return None
         if path == "/smartlock":
-            return [smartlock()]
+            return [smartlock(self.lock_state, self.door_state)]
         if path.startswith(f"/smartlock/{LOCK_ID}/auth"):
             return list(self.auths)
         if path.startswith(f"/smartlock/{LOCK_ID}/log"):
-            return []
+            return list(self.log)
         if path.startswith(f"/smartlock/{LOCK_ID}"):
-            return smartlock()
+            return smartlock(self.lock_state, self.door_state)
         if path.startswith("/account"):
             return []
         return [] if path.endswith("s") else {}

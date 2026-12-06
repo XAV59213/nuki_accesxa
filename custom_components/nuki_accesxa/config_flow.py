@@ -29,13 +29,16 @@ from .const import (
     DEFAULT_MARGIN_BEFORE, DEFAULT_PREFIX, DEFAULT_SCAN_INTERVAL, DOMAIN, NUKI_NAME_MAX,
     CONF_ADDRESS, CONF_LOCATION, CONF_PROFILES, CONF_RESIDENCE_TYPE, RESIDENCE_PRIMARY, RESIDENCE_RENTAL,
     CONF_ENABLE_OPENER, CONF_PROFILE_DEVICES, CONF_TURNOVER, CONF_WEBHOOK_ENABLED, CONF_WEBHOOK_SECRET,
+    CONF_NOTIFY_TARGETS, CONF_VACATION_KEEP,
 )
+from . import care_options
 from .cleaning import parse_settings as parse_turnover, settings_to_dict as turnover_to_dict
 from .hygiene import shared_locks
 from .preview import render as render_preview, summarize as summarize_preview
 from .reservations import async_fetch_reservations
 from .messages import tr
 from .nuki_map import OPENER_TYPE
+from .vacation_ha import keep_options as vacation_keep_options
 from .profiles import DAYS, PROFILE_KINDS, ProfileError, load_profiles, new_profile_id, parse_profile, profile_to_dict
 
 
@@ -134,7 +137,7 @@ def _normalize_property(user_input: dict[str, Any], residence: str, previous: di
     if not prop.get(CONF_ADDRESS):
         prop.pop(CONF_ADDRESS, None)
     prop[CONF_PROFILES] = list((previous or {}).get(CONF_PROFILES, []))
-    for extra in (CONF_TURNOVER, CONF_PROFILE_DEVICES):  # réglages faits dans l'étape « Ménage & appareils »
+    for extra in (CONF_TURNOVER, CONF_PROFILE_DEVICES, *care_options.CARE_KEYS):  # réglages faits dans d'autres étapes
         if extra in (previous or {}):
             prop[extra] = previous[extra]
     if residence == RESIDENCE_PRIMARY:  # sources de location conservées (inutilisées) pour pouvoir revenir en arrière
@@ -369,9 +372,84 @@ class NukiAccesOptionsFlow(OptionsFlowWithReload):
             step_id="init",
             menu_options=[
                 "add_property", "edit_property", "change_type", "attach_calendar", "remove_property",
-                "add_profile", "edit_profile", "remove_profile", "turnover", "settings",
+                "add_profile", "edit_profile", "remove_profile", "turnover", "home_features", "settings",
             ],
         )
+
+    # ------------------------------------------------------------------ fonctions de la maison principale
+    def _primary_options(self) -> list[selector.SelectOptionDict]:
+        return [selector.SelectOptionDict(value=p[CONF_PROP_ID], label=p[CONF_PROP_NAME]) for p in self._props()
+                if p.get(CONF_RESIDENCE_TYPE) == RESIDENCE_PRIMARY]
+
+    async def async_step_home_features(self, user_input: dict[str, Any] | None = None) -> Any:
+        """Choix de la maison principale dont on règle les fonctions (enfants, verrouillage, codes temporaires, vacances)."""
+        options = self._primary_options()
+        if not options:
+            return self.async_abort(reason="no_primary_home")
+        if user_input is not None:
+            self._edit_id = user_input["property"]
+            return await self.async_step_home_features_menu()
+        return self.async_show_form(
+            step_id="home_features",
+            data_schema=vol.Schema({vol.Required("property", default=options[0]["value"]): selector.SelectSelector(
+                selector.SelectSelectorConfig(options=options))}))
+
+    async def async_step_home_features_menu(self, user_input: dict[str, Any] | None = None) -> Any:
+        return self.async_show_menu(
+            step_id="home_features_menu",
+            menu_options=["care_children", "care_autolock", "care_temp", "care_vacation", "care_notify"],
+            description_placeholders={"property": self._edit_prop()[CONF_PROP_NAME]})
+
+    def _save_care(self, keys: tuple[str, ...], values: dict[str, Any]) -> Any:
+        props = [care_options.apply(p, keys, values) if p[CONF_PROP_ID] == self._edit_id else p for p in self._props()]
+        return self._save(**{CONF_PROPERTIES: props})
+
+    async def async_step_care_children(self, user_input: dict[str, Any] | None = None) -> Any:
+        """Retour des enfants : qui, horaires attendus par jour, tolérance, jours sans retour, notifications."""
+        current = self._edit_prop()
+        if user_input is not None:
+            return self._save_care(care_options.CHILDREN_KEYS, care_options.children_to_prop(user_input))
+        return self.async_show_form(step_id="care_children", data_schema=care_options.children_schema(current),
+                                    description_placeholders={"property": current[CONF_PROP_NAME]})
+
+    async def async_step_care_autolock(self, user_input: dict[str, Any] | None = None) -> Any:
+        """Verrouillage quand tout le monde est parti : délai, visiteurs, notification (l'interrupteur est une entité)."""
+        current = self._edit_prop()
+        if user_input is not None:
+            return self._save_care(care_options.AUTOLOCK_KEYS, dict(user_input))
+        return self.async_show_form(step_id="care_autolock", data_schema=care_options.autolock_schema(current),
+                                    description_placeholders={"property": current[CONF_PROP_NAME]})
+
+    async def async_step_care_temp(self, user_input: dict[str, Any] | None = None) -> Any:
+        current = self._edit_prop()
+        if user_input is not None:
+            return self._save_care(care_options.TEMP_KEYS, dict(user_input))
+        return self.async_show_form(step_id="care_temp", data_schema=care_options.temp_schema(current),
+                                    description_placeholders={"property": current[CONF_PROP_NAME]})
+
+    async def async_step_care_vacation(self, user_input: dict[str, Any] | None = None) -> Any:
+        """Mode vacances : accès à garder, famille incluse ou non, notification (dates et activation : carte ou action)."""
+        current = self._edit_prop()
+        if user_input is not None:
+            values = dict(user_input)
+            if not values.get(CONF_VACATION_KEEP):
+                values.pop(CONF_VACATION_KEEP, None)
+            return self._save_care(care_options.VACATION_KEYS, values)
+        main = getattr(getattr(self.config_entry, "runtime_data", None), "main", None)
+        keep = vacation_keep_options(main, current) if main else []
+        return self.async_show_form(step_id="care_vacation", data_schema=care_options.vacation_schema(current, keep),
+                                    description_placeholders={"property": current[CONF_PROP_NAME]})
+
+    async def async_step_care_notify(self, user_input: dict[str, Any] | None = None) -> Any:
+        """Cibles des notifications de la maison (services notify.*) ; vide = service global de l'intégration."""
+        current = self._edit_prop()
+        if user_input is not None:
+            targets = care_options.clean_targets(user_input.get(CONF_NOTIFY_TARGETS))
+            return self._save_care(care_options.NOTIFY_KEYS, {CONF_NOTIFY_TARGETS: targets} if targets else {})
+        services = [f"notify.{name}" for name in self.hass.services.async_services_for_domain("notify")
+                    if name not in ("send_message", "persistent_notification")]
+        return self.async_show_form(step_id="care_notify", data_schema=care_options.notify_schema(current, services),
+                                    description_placeholders={"property": current[CONF_PROP_NAME]})
 
     async def _ensure_locks(self) -> None:
         if not self._locks:

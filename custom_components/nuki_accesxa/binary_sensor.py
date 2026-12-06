@@ -9,6 +9,8 @@ from homeassistant.components.binary_sensor import (
     BinarySensorDeviceClass, BinarySensorEntity, BinarySensorEntityDescription,
 )
 from homeassistant.const import EntityCategory
+from typing import Any
+
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -16,6 +18,7 @@ from .const import CONF_OCCUPIED_MODE, CONF_PROP_ID, CONF_PROP_NAME, OCCUPIED_RE
 from .coordinator import NukiLocationCoordinator
 from .data import NukiConfigEntry
 from .entity import LockEntityBase, PropertyEntity
+from .children_ha import child_entities, child_view, slug_of
 from .household_ha import family_entities, family_view
 from .lock_coordinator import LockState, NukiLockCoordinator
 
@@ -60,6 +63,59 @@ def _setup_member_sensors(entry: NukiConfigEntry, async_add_entities: AddConfigE
 
     _discover()
     entry.async_on_unload(main.async_add_listener(_discover))
+    _setup_child_sensors(entry, async_add_entities)
+
+
+def _setup_child_sensors(entry: NukiConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
+    """« Rentré aujourd'hui » par enfant suivi (option « Retour des enfants » de la maison principale)."""
+    main = entry.runtime_data.main
+    known: set[str] = set()
+
+    @callback
+    def _discover() -> None:
+        new: list[ChildHomeTodayBinarySensor] = []
+        for p in main.properties:
+            if main.residence_type(p) != RESIDENCE_PRIMARY:
+                continue
+            for person in child_entities(p):
+                uid = f"{p[CONF_PROP_ID]}_child_{slug_of(person)}_home_today"
+                if uid not in known:
+                    known.add(uid)
+                    new.append(ChildHomeTodayBinarySensor(main, p[CONF_PROP_ID], p[CONF_PROP_NAME], person))
+        if new:
+            async_add_entities(new)
+
+    _discover()
+    entry.async_on_unload(main.async_add_listener(_discover))
+
+
+class ChildHomeTodayBinarySensor(PropertyEntity, BinarySensorEntity):
+    """Un enfant est rentré aujourd'hui (passage de code, d'empreinte, de télécommande ou d'appli, ou présence).
+
+    Remis à zéro à minuit. Attributs : heure prévue, état du jour (``waiting`` / ``late`` / ``returned`` / ``skipped`` / ``none``).
+    """
+
+    _attr_translation_key = "child_home_today"
+
+    def __init__(self, coordinator: NukiLocationCoordinator, property_id: str, name: str, person: str) -> None:
+        super().__init__(coordinator, property_id, name)
+        self._person = person
+        self._attr_unique_id = f"{property_id}_child_{slug_of(person)}_home_today"
+        self._attr_translation_placeholders = {"person": coordinator.person_name(person) or person}
+
+    def _view(self) -> dict[str, Any] | None:
+        prop = self.coordinator.prop_by_id(self._property_id)
+        return child_view(self.coordinator, prop, self._person) if prop and self._person in child_entities(prop) else None
+
+    @property
+    def is_on(self) -> bool | None:
+        v = self._view()
+        return v["returned_today"] if v else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        v = self._view()
+        return {"status": v["state"], "expected_return": v["expected"], "returned_at": v["returned_at"], "method": v["method"]} if v else None
 
 
 class SomeoneHomeBinarySensor(PropertyEntity, BinarySensorEntity):

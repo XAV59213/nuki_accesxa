@@ -119,7 +119,8 @@
           "edit_profile": "Edit / suspend a profile",
           "remove_profile": "Remove a profile",
           "turnover": "Cleaning between stays & devices",
-          "attach_calendar": "Attach a calendar / iCal URL"
+          "attach_calendar": "Attach a calendar / iCal URL",
+          "home_features": "Primary home features (children, auto-lock, temporary codes, vacation)"
         }
       },
       "add_property": {
@@ -368,6 +369,79 @@
           "change_type_apply": "Switch the type",
           "init": "Cancel"
         }
+      },
+      "home_features": {
+        "title": "Primary home features",
+        "description": "Choose the primary home to set up: children's return, auto-lock, temporary codes, vacation mode and notification targets.",
+        "data": {
+          "property": "Primary home"
+        }
+      },
+      "home_features_menu": {
+        "title": "Primary home — {property}",
+        "description": "Pick the feature to set up. The switches (auto-lock, vacation mode) are entities; temporary codes and vacation dates are handled in the card or with actions.",
+        "menu_options": {
+          "care_children": "Children's return",
+          "care_autolock": "Lock when everyone has left",
+          "care_temp": "Temporary codes",
+          "care_vacation": "Vacation mode",
+          "care_notify": "Notification targets"
+        }
+      },
+      "care_children": {
+        "title": "Children's return — {property}",
+        "description": "Children are part of the family (presence). A return is detected by their Keypad code, fingerprint, fob or app (access linked to the person), or by their person entity arriving home. The expected times are shared by the children of this home; leave a day empty when no return is expected.",
+        "data": {
+          "child_members": "Children (person entities)",
+          "return_mon": "Expected return — Monday",
+          "return_tue": "Expected return — Tuesday",
+          "return_wed": "Expected return — Wednesday",
+          "return_thu": "Expected return — Thursday",
+          "return_fri": "Expected return — Friday",
+          "return_sat": "Expected return — Saturday",
+          "return_sun": "Expected return — Sunday",
+          "return_grace_min": "Grace period before the alert (minutes)",
+          "return_skip_entity": "Skip when this entity is on (school holidays, day off)",
+          "return_workday_entity": "Expect a return only when this entity is on (e.g. workday)",
+          "child_notify_home": "Notify when a child comes home",
+          "child_notify_late": "Alert when a child is late"
+        },
+        "data_description": {
+          "return_skip_entity": "Calendar, binary sensor, input boolean, schedule or switch.",
+          "return_workday_entity": "For example binary_sensor.workday: no alert on days when it is off."
+        }
+      },
+      "care_autolock": {
+        "title": "Auto-lock — {property}",
+        "description": "When the family presence drops to zero for this delay and the lock is unlocked, it is locked (never unlocked). With the door open, nothing is locked and an alert is sent. Turn the feature on with the “Auto-lock” switch of the home.",
+        "data": {
+          "autolock_delay_min": "Delay after the last departure (minutes)",
+          "autolock_skip_visitors": "Do not lock if a visitor (nurse, cleaning…) is estimated inside",
+          "autolock_notify": "Notify"
+        }
+      },
+      "care_temp": {
+        "title": "Temporary codes — {property}",
+        "description": "Temporary codes are created from the card, the “Create temporary code” action or a notification button. They are named NA-TMP-… at Nuki (no label) and deleted at expiry.",
+        "data": {
+          "temp_notify_use": "Notify at the first use of a temporary code"
+        }
+      },
+      "care_vacation": {
+        "title": "Vacation mode — {property}",
+        "description": "Vacation mode suspends (never deletes) the home's profile codes and adopted Keypad codes, except those you keep. Existing codes need the “manage existing accesses” option and follow the 5-changes-per-hour guard. Dates and activation are set in the card or with the “Set vacation mode” action.",
+        "data": {
+          "vacation_keep": "Accesses to keep active (e.g. caretaker, neighbour)",
+          "vacation_include_family": "Also suspend family codes",
+          "vacation_notify": "Notify"
+        }
+      },
+      "care_notify": {
+        "title": "Notification targets — {property}",
+        "description": "notify services that receive this home's alerts (children, auto-lock, temporary codes, vacation). Empty = the integration's general notification service. Buttons are only sent to mobile app services.",
+        "data": {
+          "notify_targets": "notify services (e.g. notify.mobile_app_phone)"
+        }
       }
     },
     "error": {
@@ -386,7 +460,8 @@
       "no_property": "Add a property first.",
       "no_profile": "No profile configured.",
       "no_rental": "No rental property: add one first.",
-      "same_type": "{property} is already set to “{current}”: nothing was changed. Pick the other type to switch."
+      "same_type": "{property} is already set to “{current}”: nothing was changed. Pick the other type to switch.",
+      "no_primary_home": "Add a primary home first (Options → Add a property → Primary home)."
     }
   },
   "entity": {
@@ -425,6 +500,9 @@
       },
       "member_presence": {
         "name": "{person} at home"
+      },
+      "child_home_today": {
+        "name": "{person} home today"
       }
     },
     "sensor": {
@@ -589,6 +667,12 @@
       },
       "last_opened_at": {
         "name": "Last opening"
+      },
+      "child_last_return": {
+        "name": "{person} last return"
+      },
+      "temp_codes": {
+        "name": "Temporary codes"
       }
     },
     "switch": {
@@ -603,6 +687,12 @@
       },
       "opener_continuous_mode": {
         "name": "Continuous mode"
+      },
+      "auto_lock": {
+        "name": "Auto-lock when everyone is away"
+      },
+      "vacation_mode": {
+        "name": "Vacation mode"
       }
     },
     "button": {
@@ -1109,6 +1199,90 @@
           "description": "Number of days to add (1 to 90)."
         }
       }
+    },
+    "create_temporary_code": {
+      "name": "Create a temporary code",
+      "description": "Creates a Keypad code (NA-TMP-… at Nuki) valid for a short time, for example a delivery person, a craftsman or a visit. The code is returned in the response only to a signed-in administrator (never to an automation) and only if code display is allowed; otherwise show it in the card. Nuki has no single-use code: “single use” means a short window (2 h at most) and deletion at the first detected pass. Administrators only.",
+      "fields": {
+        "property_id": {
+          "name": "Property",
+          "description": "Primary home identifier (slug of its name)."
+        },
+        "duration": {
+          "name": "Duration",
+          "description": "30m, 1h, 2h, 4h, day, or a number of minutes (5 to 1440)."
+        },
+        "label": {
+          "name": "Label",
+          "description": "Free text kept in Home Assistant only (e.g. Delivery, Craftsman, Visit). Never sent to Nuki."
+        },
+        "single_use": {
+          "name": "Single use (best effort)",
+          "description": "Short window and deletion at the first detected pass (polling pace, near real time with webhooks)."
+        }
+      }
+    },
+    "delete_temporary_code": {
+      "name": "Delete a temporary code",
+      "description": "Deletes a temporary code now (Nuki and Home Assistant). Administrators only.",
+      "fields": {
+        "property_id": {
+          "name": "Property",
+          "description": "Primary home identifier."
+        },
+        "key": {
+          "name": "Code key",
+          "description": "8-character key of the temporary code (as shown in the card)."
+        }
+      }
+    },
+    "set_vacation_mode": {
+      "name": "Set vacation mode",
+      "description": "Turns vacation mode on or off for a primary home. On: suspends (never deletes) profile codes and adopted Keypad codes, except those kept; without dates it is manual, with a start and a return date it starts and ends by itself (the return date is the day accesses are restored, from midnight). Off: restores exactly what was active. With “dry run” nothing is written and the counts are returned. Administrators only.",
+      "fields": {
+        "property_id": {
+          "name": "Property",
+          "description": "Primary home identifier."
+        },
+        "enabled": {
+          "name": "Vacation mode on",
+          "description": "On to start (or schedule), off to end and restore."
+        },
+        "start": {
+          "name": "First day away",
+          "description": "Optional. Empty = starts now."
+        },
+        "end": {
+          "name": "Return date",
+          "description": "Optional. Accesses are restored from midnight on this day. Empty = manual end."
+        },
+        "include_family": {
+          "name": "Also suspend family codes",
+          "description": "Default: the option of the home."
+        },
+        "keep": {
+          "name": "Accesses to keep",
+          "description": "List of profile or authorization identifiers kept active. Default: the option of the home."
+        },
+        "dry_run": {
+          "name": "Dry run",
+          "description": "Write nothing; return what would be suspended."
+        }
+      }
+    },
+    "mark_child_home": {
+      "name": "Mark a child as home",
+      "description": "Records the return of a tracked child by hand (also cancels the late alert). Administrators only.",
+      "fields": {
+        "property_id": {
+          "name": "Property",
+          "description": "Primary home identifier."
+        },
+        "person": {
+          "name": "Child",
+          "description": "Person entity of a child tracked in this home."
+        }
+      }
     }
   },
   "issues": {
@@ -1265,6 +1439,30 @@
     },
     "reveal_disabled": {
       "message": "Code display is turned off in the integration options."
+    },
+    "unknown_child": {
+      "message": "This person is not a tracked child of this home."
+    },
+    "temp_not_primary": {
+      "message": "Temporary codes are only available for a primary home."
+    },
+    "temp_invalid_duration": {
+      "message": "Invalid duration: choose 30m, 1h, 2h, 4h, day or a number of minutes (5 to 1440)."
+    },
+    "temp_limit": {
+      "message": "The lock already holds {count} Keypad codes (safety limit {limit}). Delete unused codes first."
+    },
+    "temp_unknown": {
+      "message": "Unknown temporary code."
+    },
+    "vacation_not_primary": {
+      "message": "Vacation mode is only available for a primary home."
+    },
+    "vacation_invalid_dates": {
+      "message": "Invalid dates: the return date must be after today and after the start date."
+    },
+    "vacation_ending": {
+      "message": "Vacation mode is being ended (accesses are being restored). Try again in a minute."
     }
   },
   "selector": {
@@ -1325,6 +1523,15 @@
         "family_presence": "Family arrivals and departures",
         "out_of_hours": "Visitor passage outside the planned slot",
         "missed_visit": "Expected visit not seen (doctor, nurse, cleaning, caretaker)"
+      }
+    },
+    "temp_duration": {
+      "options": {
+        "30m": "30 minutes",
+        "1h": "1 hour",
+        "2h": "2 hours",
+        "4h": "4 hours",
+        "day": "All day (24 h)"
       }
     }
   }

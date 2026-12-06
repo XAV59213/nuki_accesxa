@@ -210,6 +210,58 @@ configuré, par exemple).
 
 ![Planning des accès — données fictives](docs/images/planning-acces-light.png)
 
+## Fonctions de la maison principale
+
+Quatre fonctions complémentaires, réservées aux **maisons principales** (Options → *Fonctions de la maison principale* : choisissez la
+maison, puis la fonction). Elles s'appuient sur l'API Nuki Web et sur la présence des entités `person` ; aucun code et aucun nom
+n'apparaissent dans les états, les attributs, les journaux, les événements, les notifications ou les diagnostics.
+
+![Maison principale : enfants, verrouillage automatique, code temporaire, vacances — données fictives](docs/images/maison-fonctions-light.png)
+
+### Retour des enfants
+
+Désignez les **enfants** (entités `person`, déjà membres de la famille) et l'**heure de retour attendue par jour de semaine**
+(ex. lundi, mardi, jeudi, vendredi 17:30, mercredi 12:30) avec une **tolérance**. Un retour est reconnu par le **code Keypad**, l'**empreinte**,
+la **télécommande** ou l'**appli** de l'enfant (accès rattaché à la personne), à défaut par l'**arrivée de sa présence** à la maison ; un passage du matin
+n'est pas un retour. À chaque retour : événement `nuki_accesxa_child_home` et notification. Passé l'heure prévue plus la tolérance sans retour :
+événement `nuki_accesxa_child_late` et alerte (une seule par jour, jamais à retardement après un redémarrage). Vous pouvez désigner une entité qui
+**ignore** le jour (vacances scolaires, jour off, calendrier) ou une entité « jour travaillé » ; les services de notification sont réglables (boutons
+**Marquer rentré** et **OK** sur l'appli mobile). Entités : `binary_sensor` *rentré(e) aujourd'hui* et `sensor` *dernier retour*, par enfant.
+Service `mark_child_home` pour déclarer un retour à la main.
+
+### Verrouillage quand tout le monde est parti
+
+Quand la présence de la famille tombe à **zéro** pendant le délai choisi (5 min par défaut) et que la serrure est **déverrouillée**, elle est
+**verrouillée** (action Nuki « lock », jamais « unlock ») et vous êtes prévenu. Si le détecteur indique la **porte ouverte**, rien n'est verrouillé :
+une alerte « porte restée ouverte » part à la place (avec un bouton **Verrouiller maintenant**). Option : ne pas verrouiller quand une **personne de passage**
+(infirmière, ménage…) est **estimée** à l'intérieur. Un **interrupteur par maison** (*Verrouillage auto quand tout le monde est parti*, éteint par défaut) active la fonction ; la
+présence inconnue n'a jamais pour effet de verrouiller. L'intégration **ne déverrouille jamais** automatiquement ; un Opener n'est pas concerné.
+
+### Code temporaire en un clic
+
+Le service `create_temporary_code` (ou le bouton de la carte) crée un code **`NA-TMP-…`** pour une durée **30 min, 1 h, 2 h, 4 h ou 1 jour**, avec un
+**libellé** local (Livreur, Artisan, Visite…) qui n'est jamais envoyé à Nuki. Le **code n'est renvoyé qu'à un utilisateur administrateur** (réponse du service, si l'option
+d'affichage des codes est activée) : la carte l'affiche **une seule fois** dans une boîte de dialogue, avec **Copier** et **Partager**, puis l'efface (2 min au plus). Le code est
+**supprimé automatiquement** à l'échéance (+ 2 min), l'option **usage unique** limite la fenêtre à 2 h et supprime le code au **premier passage constaté** (voir les limites
+ci-dessous), et une notification prévient au premier usage. Le blueprint *Sonnerie* peut proposer le bouton **Créer un code 2 h** (notification actionnable) : le code
+n'est jamais dans la notification, il se lit dans la carte. Le plafond souple de **190 codes Keypad** par serrure est respecté. Entité : `sensor` *Codes temporaires* (nombre).
+
+![Code temporaire affiché une seule fois — code fictif](docs/images/code-temporaire-light.png)
+
+### Mode vacances
+
+Un **interrupteur par maison** (*Mode vacances*) ou le service `set_vacation_mode` **suspend** (désactive, sans supprimer) les codes des profils non familiaux et les codes
+Keypad **adoptés**, sauf une **liste à garder** (gardien, voisin) ; la famille peut être incluse en option. Début et fin (dates) facultatifs : sans date, le contrôle est
+manuel. La carte demande une **confirmation** avec un aperçu (`dry_run`), affiche un **badge** (carte et vue d'ensemble), et à la fin **rétablit exactement l'état précédent**
+(ce qui était déjà suspendu le reste). L'état est **conservé au redémarrage**. Les accès Nuki non adoptés ne sont **jamais touchés** ; les accès adoptés ne sont modifiés que si
+l'option *Autoriser … les autorisations existantes* est activée, et suivent le **garde-fou de 5 modifications par heure** : un grand nombre d'accès est traité **par lots** sur
+plusieurs heures (la carte indique le délai estimé), sans jamais dépasser la limite en silence.
+
+![Confirmation du mode vacances avec aperçu — données fictives](docs/images/mode-vacances-light.png)
+
+**Limites à connaître.** Nuki n'a **pas de code à usage unique** : « usage unique » = fenêtre courte + suppression au premier passage lu dans le journal (au rythme du sondage,
+presque en temps réel avec les webhooks). La présence d'une personne de passage est une **estimation**. Les horaires de retour sont **communs** aux enfants d'une maison.
+
 ## Profils d'accès
 
 | Type | Préfixe Nuki | Usage typique |
@@ -444,6 +496,8 @@ attribue à l'autorisation concernée (`actor_name`, vide pour un non-administra
 | `binary_sensor` Occupé | logement | selon l'option *mode d'occupation* : après l'**arrivée réelle** (par défaut) ou pendant la fenêtre du calendrier |
 | `sensor` Accès *\<profil\>* | profil | `active`, `pending`, `scheduled`, `suspended`, `expired` |
 | `switch` *\<profil\>* | profil | activer / suspendre |
+| `switch` Verrouillage auto quand tout le monde est parti ; `switch` Mode vacances | **maison principale** | une paire par maison (voir *Fonctions de la maison principale*) |
+| `binary_sensor` *\<enfant\>* rentré(e) aujourd'hui ; `sensor` *\<enfant\>* dernier retour ; `sensor` Codes temporaires | **maison principale** | retour des enfants et nombre de codes temporaires actifs (jamais un code) |
 | `sensor` Codes Keypad | logement / serrure | nombre de codes utilisés (limite 200) |
 | `sensor` Autorisations (total) ; Comptes de l'appli, Codes Keypad (tous), Empreintes, Télécommandes, Badges NFC | serrure | comptage par catégorie ; l'attribut `items` liste chaque autorisation (type, origine, état, dernier usage, planning, nombre d'empreintes) — **jamais le code** |
 | `sensor` Accès existant *\<libellé\>* | serrure | **profil importé** : un code Keypad (avec empreintes), un compte de l'appli ou un badge NFC déjà chez Nuki ; état `active`, `disabled`, `scheduled`, `expired` ; attributs : empreintes, planning, dernier passage, type de profil / personne adoptés — **jamais le code** |
@@ -475,6 +529,10 @@ attribue à l'autorisation concernée (`actor_name`, vide pour un non-administra
 | `nuki_accesxa_fob_used` | télécommande utilisée | identifiant, dernier usage, profil lié ; le nom seulement si l'option d'affichage est active |
 | `nuki_accesxa_ring` | sonnerie détectée par un Opener | appareil, heure, `suppressed` (sonnerie coupée), logements |
 | `nuki_accesxa_family_presence` | un membre arrive / part (maison principale) | logement, personne, `arrived` / `left`, `someone_home` ; ni code, ni nom Nuki |
+| `nuki_accesxa_child_home` / `nuki_accesxa_child_late` | retour d'un enfant / pas encore rentré (maison principale) | logement, personne, `method`, `late` ou `expected` ; ni code, ni nom Nuki |
+| `nuki_accesxa_auto_lock` | verrouillage automatique (maison principale) | `result` : `locked`, `failed`, `door_open` ou `visitor` |
+| `nuki_accesxa_temp_code` | code temporaire (maison principale) | `type` : `created`, `used`, `used_deleted`, `expired`, `deleted` ; clé locale, jamais le code |
+| `nuki_accesxa_vacation` | mode vacances (maison principale) | `type` : `started` ou `ended` |
 | `nuki_accesxa_household_alert` | visite manquée ou passage hors créneau (maison principale) | `type`, logement, profil, créneau ; ni code, ni nom Nuki |
 
 `location` contient `address`, `latitude`, `longitude` et `links` (`google_maps`, `waze`, `apple_maps`). Les événements ne contiennent
@@ -492,6 +550,9 @@ attribue à l'autorisation concernée (`actor_name`, vide pour un non-administra
 | `create_profile` / `update_profile` / `delete_profile` | gérer les profils |
 | `set_profile_enabled` | activer ou suspendre un profil |
 | `list_profiles` / `get_profile_history` | lecture locale |
+| `create_temporary_code` / `delete_temporary_code` | code temporaire `NA-TMP-…` (durée, libellé, usage unique) ; le code n'est renvoyé qu'à un administrateur (maison principale) |
+| `set_vacation_mode` | activer / terminer le mode vacances, avec dates, liste à garder et `dry_run` (maison principale, administrateur) |
+| `mark_child_home` | déclarer à la main le retour d'un enfant (maison principale, administrateur) |
 | `extend_profile_access` | prolonger de N jours la date de fin d'un profil (maison principale, administrateur) |
 | `adopt_authorization` | rattacher (ou libérer) un accès Nuki existant à un type de profil / une personne HA, **en local seulement** |
 | `link_fob` | lier (ou détacher) une télécommande à un profil, **en local seulement** |
@@ -505,7 +566,7 @@ Les services qui lisent ou écrivent un code sont **réservés aux administrateu
 
 ## Blueprints
 
-Onze blueprints d'automatisation sont fournis dans [`blueprints/automation/nuki_accesxa/`](blueprints/automation/nuki_accesxa)
+Treize blueprints d'automatisation sont fournis dans [`blueprints/automation/nuki_accesxa/`](blueprints/automation/nuki_accesxa)
 (HACS n'installe pas les blueprints : importez-les par leur adresse). Chaque nom porte une étiquette : **🏠 Maison principale**, **🧳 Location** ou **🔑 Tous types**. Noms, descriptions et entrées sont bilingues, et chacun
 propose une entrée *Langue du message* (français par défaut).
 
@@ -515,13 +576,15 @@ propose une entrée *Langue du message* (français par défaut).
 | Message d'accueil | compose le message (code, adresse, liens Google Maps / Waze / Plans) à la création du code, à l'arrivée ou **entre deux séjours pour l'agent d'entretien**, et le passe à **votre** action d'envoi | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Fwelcome_message.yaml) |
 | Rappel de fin d'accès | prévient N jours avant la date de fin d'un profil d'accès | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Fprofile_expiry_reminder.yaml) |
 | Arrivée ou départ d'un membre de la famille | notification quand une personne arrive ou part, et quand plus personne n'est à la maison | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Ffamily_presence.yaml) |
+| Retour des enfants | notification au retour d'un enfant et alerte « pas encore rentré » (un seul enfant ou tous) | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Fchild_return.yaml) |
+| Verrouillage automatique à la sortie | prévient quand la porte a été verrouillée, n'a pas pu l'être, est restée ouverte ou qu'une personne de passage est estimée à l'intérieur | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Fauto_lock.yaml) |
 | Visite manquée ou passage hors créneau | prévient quand un médecin, un infirmier, le ménage ou le gardien n'est pas venu, ou qu'un accès sert hors créneau | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Fhousehold_alert.yaml) |
 | Tentatives Keypad refusées | alerte après N codes, empreintes ou badges refusés dans une fenêtre (seuil et durée réglables) | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Finvalid_code.yaml) |
 | Nouvelle autorisation hors intégration | prévient quand un compte, un code ou un badge est créé depuis l'application Nuki | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Funmanaged_auth.yaml) |
 | Porte restée ouverte | prévient quand la porte reste ouverte plus longtemps que le seuil (5 min par défaut, réglable) | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Fdoor_left_open.yaml) |
 | Porte ouverte alors que verrouillée | prévient d'un état inhabituel (porte forcée ou détecteur à recaler) | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Fdoor_locked_open.yaml) |
 | Télécommande utilisée | déclenche une scène, une arrivée ou une notification à l'usage d'un Fob | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Ffob_used.yaml) |
-| Sonnerie (Opener) | notification, carillon ou caméra quand ça sonne à l'interphone (option : seulement si la sonnerie est coupée) | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Fring.yaml) |
+| Sonnerie (Opener) | notification, carillon ou caméra quand ça sonne à l'interphone (option : seulement si la sonnerie est coupée ; option : bouton **Créer un code 2 h** sur la notification, maison principale) | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Fring.yaml) |
 
 ## Exemples d'automatisations
 

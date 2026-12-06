@@ -17,6 +17,8 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
+from . import tempcodes_ha
+from .children_ha import child_entities, child_view, slug_of
 from .const import CONF_LOCKS, CONF_PROP_ID, CONF_PROP_NAME, DOMAIN, KEYPAD_CODE_LIMIT, NAME, RESIDENCE_PRIMARY, RESIDENCE_RENTAL
 from .data import NukiConfigEntry
 from .devices import account_model
@@ -43,6 +45,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: NukiConfigEntry, async_a
         if main.residence_type(p) == RESIDENCE_PRIMARY:  # famille et visiteurs : pas de séjours ni d'occupation voyageur
             entities += [
                 FamilyPresenceSensor(main, pid, name), LastOpenedBySensor(main, pid, name), LastOpenedAtSensor(main, pid, name),
+                TempCodesSensor(main, pid, name),
             ]
         else:
             entities += [
@@ -62,8 +65,84 @@ async def async_setup_entry(hass: HomeAssistant, entry: NukiConfigEntry, async_a
     entities.append(AccountSensor(locks, entry.entry_id))
     entities.append(WebhookStatusSensor(locks, entry.entry_id))
     async_add_entities(entities)
+    _setup_child_sensors(entry, async_add_entities)
     _setup_fob_sensors(entry, locks, async_add_entities)
     _setup_imported_sensors(entry, locks, async_add_entities)
+
+
+def _setup_child_sensors(entry: NukiConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
+    """« Dernier retour » par enfant suivi ; les enfants ajoutés plus tard apparaissent au cycle suivant."""
+    main = entry.runtime_data.main
+    known: set[str] = set()
+
+    @callback
+    def _discover() -> None:
+        new: list[ChildLastReturnSensor] = []
+        for p in main.properties:
+            if main.residence_type(p) != RESIDENCE_PRIMARY:
+                continue
+            for person in child_entities(p):
+                uid = f"{p[CONF_PROP_ID]}_child_{slug_of(person)}_last_return"
+                if uid not in known:
+                    known.add(uid)
+                    new.append(ChildLastReturnSensor(main, p[CONF_PROP_ID], p[CONF_PROP_NAME], person))
+        if new:
+            async_add_entities(new)
+
+    _discover()
+    entry.async_on_unload(main.async_add_listener(_discover))
+
+
+class ChildLastReturnSensor(PropertyEntity, SensorEntity):
+    """Heure du dernier retour d'un enfant (conservée d'un jour à l'autre)."""
+
+    _attr_translation_key = "child_last_return"
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    def __init__(self, coordinator: Any, property_id: str, name: str, person: str) -> None:
+        super().__init__(coordinator, property_id, name)
+        self._person = person
+        self._attr_unique_id = f"{property_id}_child_{slug_of(person)}_last_return"
+        self._attr_translation_placeholders = {"person": coordinator.person_name(person) or person}
+
+    @property
+    def native_value(self) -> datetime | None:
+        prop = self.coordinator.prop_by_id(self._property_id)
+        if prop is None or self._person not in child_entities(prop):
+            return None
+        when = child_view(self.coordinator, prop, self._person)["last_return"]
+        return dt_util.parse_datetime(when) if when else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        prop = self.coordinator.prop_by_id(self._property_id)
+        if prop is None or self._person not in child_entities(prop):
+            return None
+        v = child_view(self.coordinator, prop, self._person)
+        return {"method": v["last_method"], "status": v["state"], "expected_return": v["expected"]}
+
+
+class TempCodesSensor(PropertyEntity, SensorEntity):
+    """Nombre de codes temporaires actifs ou à venir (aucun libellé, aucun code dans l'état ni les attributs)."""
+
+    _attr_translation_key = "temp_codes"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    def __init__(self, coordinator: Any, property_id: str, name: str) -> None:
+        super().__init__(coordinator, property_id, name)
+        self._attr_unique_id = f"{property_id}_temp_codes"
+
+    def _live(self) -> list[dict[str, Any]]:
+        return [v for v in tempcodes_ha.temp_list(self.coordinator, self._property_id) if v["status"] in ("active", "pending")]
+
+    @property
+    def native_value(self) -> int:
+        return len(self._live())
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        live = self._live()
+        return {"next_expiry": min((v["valid_until"] for v in live), default=None)}
 
 
 def _setup_fob_sensors(entry: NukiConfigEntry, locks: NukiLockCoordinator, async_add_entities: AddConfigEntryEntitiesCallback) -> None:

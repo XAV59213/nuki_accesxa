@@ -11,7 +11,8 @@ from typing import Any, Iterable
 # Identifiants uniques des entités liées à un logement : ``<id_logement>_<suffixe>``.
 _PROPERTY_UID = re.compile(
     r"^(?!lock_)(?P<pid>.+?)_(?:occupied|calendar|occupancy|next_arrival|actual_arrival|current_stay"
-    r"|family_presence|someone_home|last_opened_by|last_opened_at|access_plan|member_[a-z0-9_]+"
+    r"|family_presence|someone_home|last_opened_by|last_opened_at|access_plan|auto_lock|vacation_mode|temp_codes"
+    r"|member_[a-z0-9_]+|child_[a-z0-9_]+"
     r"|\d+_keypad_codes|profile_(?P<prof>[0-9a-f]{8})_(?:status|enabled))$"
 )
 # Entités liées à une serrure : ``lock_<id_serrure>_<suffixe>``.
@@ -51,7 +52,8 @@ def stale_unique_ids(
 
 # Entités propres au type de logement : ``<id_logement>_<suffixe>`` (location) ou ``<id_logement>_<suffixe>`` (principale).
 RENTAL_ONLY: tuple[str, ...] = ("occupied", "calendar", "occupancy", "next_arrival", "actual_arrival", "current_stay")
-PRIMARY_ONLY: tuple[str, ...] = ("family_presence", "someone_home", "last_opened_by", "last_opened_at", "access_plan")
+PRIMARY_ONLY: tuple[str, ...] = (
+    "family_presence", "someone_home", "last_opened_by", "last_opened_at", "access_plan", "auto_lock", "vacation_mode", "temp_codes")
 
 
 def mode_stale_unique_ids(unique_ids: Iterable[str], residences: dict[str, str]) -> list[str]:
@@ -67,7 +69,7 @@ def mode_stale_unique_ids(unique_ids: Iterable[str], residences: dict[str, str])
             suffix = uid[len(pid) + 1:]
             if kind == "primary" and suffix in RENTAL_ONLY:
                 stale.append(uid)
-            elif kind != "primary" and (suffix in PRIMARY_ONLY or suffix.startswith("member_")):
+            elif kind != "primary" and (suffix in PRIMARY_ONLY or suffix.startswith(("member_", "child_"))):
                 stale.append(uid)
     return stale
 

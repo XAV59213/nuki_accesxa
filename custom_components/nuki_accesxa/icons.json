@@ -71,6 +71,18 @@
     },
     "extend_profile_access": {
       "service": "mdi:calendar-expand-horizontal"
+    },
+    "create_temporary_code": {
+      "service": "mdi:key-plus"
+    },
+    "delete_temporary_code": {
+      "service": "mdi:key-remove"
+    },
+    "set_vacation_mode": {
+      "service": "mdi:palm-tree"
+    },
+    "mark_child_home": {
+      "service": "mdi:home-account"
     }
   },
   "entity": {
@@ -195,6 +207,12 @@
       },
       "last_opened_at": {
         "default": "mdi:clock-check-outline"
+      },
+      "child_last_return": {
+        "default": "mdi:home-clock"
+      },
+      "temp_codes": {
+        "default": "mdi:key-clock"
       }
     },
     "binary_sensor": {
@@ -237,6 +255,13 @@
         "state": {
           "off": "mdi:account-arrow-right"
         }
+      },
+      "child_home_today": {
+        "default": "mdi:school-outline",
+        "state": {
+          "on": "mdi:home-account",
+          "off": "mdi:school-outline"
+        }
       }
     },
     "switch": {
@@ -251,6 +276,20 @@
       },
       "opener_continuous_mode": {
         "default": "mdi:door-sliding-open"
+      },
+      "auto_lock": {
+        "default": "mdi:lock-clock",
+        "state": {
+          "on": "mdi:lock-clock",
+          "off": "mdi:lock-off-outline"
+        }
+      },
+      "vacation_mode": {
+        "default": "mdi:palm-tree",
+        "state": {
+          "on": "mdi:palm-tree",
+          "off": "mdi:home"
+        }
       }
     },
     "button": {

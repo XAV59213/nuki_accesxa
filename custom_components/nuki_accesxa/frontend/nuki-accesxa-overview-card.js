@@ -6,6 +6,7 @@ const NOC_I18N = {
   fr: {
     title: "Nuki Accès XA", loading: "Chargement…", error: "Erreur", no_property: "Aucun logement configuré.",
     tab_homes: "Logements", tab_status: "Statut",
+    care: { vac: "Vacances", vac_to: "jusqu'au {d}", late: "{n} pas encore rentré(s)", home_all: "Enfants rentrés", expected: "{n} attendu(s)", autolock: "Verrouillage auto", autolock_on: "activé", autolock_off: "désactivé", temp: "{n} code(s) temporaire(s)" },
     hh: { home: "À la maison", nobody: "Personne", unknown: "Inconnu", last_open: "Dernière ouverture", never: "jamais", missed: "visite non constatée", family: "Famille", carers: "Soignants", friends: "Amis", services: "Services", other: "Autres", n: "{n} personne(s)", badge_primary: "Maison principale", badge_rental: "Location", sec_primary: "Maison principale", sec_rental: "Locations" },
     occupied: "Occupé", free: "Libre", primary: "Maison principale", until: "jusqu'au", nights: "nuit(s)",
     arrival: "Prochaine arrivée", departure: "Départ", none: "—", in_days: "dans {n} j", today: "aujourd'hui", tomorrow: "demain",
@@ -29,6 +30,7 @@ const NOC_I18N = {
   en: {
     title: "Nuki Accès XA", loading: "Loading…", error: "Error", no_property: "No property configured.",
     tab_homes: "Properties", tab_status: "Status",
+    care: { vac: "Vacation", vac_to: "until {d}", late: "{n} not home yet", home_all: "Children home", expected: "{n} expected", autolock: "Auto-lock", autolock_on: "on", autolock_off: "off", temp: "{n} temporary code(s)" },
     hh: { home: "At home", nobody: "Nobody", unknown: "Unknown", last_open: "Last opening", never: "never", missed: "visit not seen", family: "Family", carers: "Carers", friends: "Friends", services: "Services", other: "Other", n: "{n} people", badge_primary: "Primary home", badge_rental: "Rental", sec_primary: "Primary home", sec_rental: "Rentals" },
     occupied: "Occupied", free: "Vacant", primary: "Primary home", until: "until", nights: "night(s)",
     arrival: "Next arrival", departure: "Departure", none: "—", in_days: "in {n} d", today: "today", tomorrow: "tomorrow",
@@ -183,11 +185,25 @@ class NukiAccesXaOverviewCard extends HTMLElement {
       facts.push(`<div><span class="lb">${H.last_open}</span><b>${lo ? nocEsc(lo.who) : H.never}</b>${lo ? `<span class="muted">${nocEsc(this._fmtDateTime(lo.when))}</span>` : ""}</div>`);
       family = (hh.groups || []).length ? `<div class="pr">${hh.groups.map((g) => `<span class="chip ${g.missed ? "bad" : ""}">${nocEsc(H[g.id] || g.id)} ${g.present}/${g.total}${g.missed ? " · " + nocEsc(H.missed) : ""}</span>`).join("")}</div>` : "";
     }
+    let care = "";
+    if (!rental && p.care) {
+      const c = p.care, C = t.care, kids = c.children || [], v = c.vacation || {}, chips = [];
+      if (v.state && v.state !== "off") chips.push(`<span class="chip warn"><ha-icon icon="mdi:beach"></ha-icon>${nocEsc(C.vac)}${v.end ? " · " + nocEsc(nocFill(C.vac_to, { d: this._fmtDate(v.end) })) : ""}</span>`);
+      const late = kids.filter((k) => k.state === "late").length, wait = kids.filter((k) => k.state === "waiting").length;
+      if (late) chips.push(`<span class="chip bad"><ha-icon icon="mdi:school-outline"></ha-icon>${nocEsc(nocFill(C.late, { n: late }))}</span>`);
+      else if (kids.length && kids.every((k) => k.returned_today)) chips.push(`<span class="chip free"><ha-icon icon="mdi:school"></ha-icon>${nocEsc(C.home_all)}</span>`);
+      else if (wait) chips.push(`<span class="chip"><ha-icon icon="mdi:school"></ha-icon>${nocEsc(nocFill(C.expected, { n: wait }))}</span>`);
+      const al = c.autolock || {};
+      chips.push(`<span class="chip ${al.enabled ? "free" : ""}"><ha-icon icon="mdi:lock-clock"></ha-icon>${nocEsc(C.autolock)} · ${al.enabled ? C.autolock_on : C.autolock_off}</span>`);
+      const tc = (c.temp_codes || []).filter((x) => x.status === "active" || x.status === "pending").length;
+      if (tc) chips.push(`<span class="chip"><ha-icon icon="mdi:key-clock"></ha-icon>${nocEsc(nocFill(C.temp, { n: tc }))}</span>`);
+      care = `<div class="pr">${chips.join("")}</div>`;
+    }
     const act = (p.profiles || []).filter((x) => x.status === "active");
     const profs = act.length ? `<div class="pr"><span class="lb">${t.profiles_active}</span>${act.map((x) => `<span class="chip">${nocEsc(x.label)}</span>`).join("")}</div>` : "";
     const locks = this._config.show_locks ? (p.locks || []).map((id) => this._lockHtml(id, ov, t)).join("") : "";
     return `<section class="home ${rental ? "rt" : "pm"}"><div class="hh"><h3><ha-icon icon="${rental ? "mdi:key-variant" : "mdi:home-heart"}"></ha-icon>${nocEsc(p.name)}</h3><span class="hbadges">${badge}${head}</span></div>
-      ${facts.length ? `<div class="facts">${facts.join("")}</div>` : ""}${rental ? this._timeline(p, this._stays, this._slots, t) : ""}${family}${rental ? profs : ""}${locks}</section>`;
+      ${facts.length ? `<div class="facts">${facts.join("")}</div>` : ""}${rental ? this._timeline(p, this._stays, this._slots, t) : ""}${family}${care}${rental ? profs : ""}${locks}</section>`;
   }
   _barHtml(v, max, level) { return `<span class="cb big ${level || ""}"><i style="width:${Math.min(100, Math.round(v / Math.max(1, max) * 100))}%"></i></span>`; }
   _statusHtml(t) {

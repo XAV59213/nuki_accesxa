@@ -1,0 +1,88 @@
+blueprint:
+  name: Nuki Accès XA – [🏠 Maison principale / Primary home] Verrouillage automatique à la sortie / Automatic lock when everyone has left
+  description: >-
+    Réagit à l'événement nuki_accesxa_auto_lock : la serrure a été verrouillée parce que toute la famille est partie (result = locked), le verrouillage a échoué (failed), la porte est restée ouverte (door_open) ou une personne de passage est estimée à l'intérieur (visitor). Le verrouillage lui-même est réglé dans Options → Fonctions maison principale et par l'interrupteur « Verrouillage auto » de la maison ; l'intégration ne déverrouille jamais. Variables : `message`, `result` et `trigger.event.data`.
+
+    Reacts to the nuki_accesxa_auto_lock event: the lock was locked because the whole family has left (result = locked), locking failed (failed), the door was left open (door_open) or a visitor is estimated inside (visitor). Automatic locking is set up in Options → Primary home features and with the home's "Auto-lock" switch; the integration never unlocks. Variables: `message`, `result` and `trigger.event.data`.
+  domain: automation
+  author: XAV59213
+  homeassistant:
+    min_version: 2026.8.0
+  source_url: https://github.com/XAV59213/nuki_accesxa/blob/main/blueprints/automation/nuki_accesxa/auto_lock.yaml
+  input:
+    results:
+      name: Résultats à signaler / Results to report
+      description: >-
+        Choisissez ce qui doit déclencher l'automatisation.
+
+        Choose what should trigger the automation.
+      default:
+        - failed
+        - door_open
+      selector:
+        select:
+          multiple: true
+          options:
+            - label: Verrouillée / Locked
+              value: locked
+            - label: Échec / Failed
+              value: failed
+            - label: Porte restée ouverte / Door left open
+              value: door_open
+            - label: Personne de passage à l'intérieur / Visitor inside
+              value: visitor
+    notify_action:
+      name: Actions à exécuter / Actions to run
+      description: >-
+        Notification, sirène, lumière, etc. (la variable `message` contient le texte).
+
+        Notification, siren, light, etc. (the `message` variable holds the text).
+      selector:
+        action: {}
+    language:
+      name: Langue du message / Message language
+      description: Langue du texte généré (variable `message`) / Language of the generated text (`message` variable).
+      default: fr
+      selector:
+        select:
+          options:
+            - label: Français
+              value: fr
+            - label: English
+              value: en
+
+mode: queued
+max_exceeded: silent
+
+variables:
+  wanted: !input results
+
+triggers:
+  - trigger: event
+    event_type: nuki_accesxa_auto_lock
+
+conditions:
+  - condition: template
+    value_template: "{{ trigger.event.data.result in wanted }}"
+
+actions:
+  - variables:
+      language: !input language
+      result: "{{ trigger.event.data.result }}"
+      message: >-
+        {% set home = trigger.event.data.property_name %}
+        {% set r = trigger.event.data.result %}
+        {% if language == 'en' %}
+        {% if r == 'locked' %}Everyone has left {{ home }}: the door was locked.
+        {% elif r == 'door_open' %}The door of {{ home }} was left open: it was not locked.
+        {% elif r == 'visitor' %}Everyone from the family has left {{ home }} but a visitor seems to be inside: the door was not locked.
+        {% else %}Automatic locking of {{ home }} failed. Please check the door.{% endif %}
+        {% else %}
+        {% if r == 'locked' %}Tout le monde est parti de {{ home }} : la porte a été verrouillée.
+        {% elif r == 'door_open' %}La porte de {{ home }} est restée ouverte : elle n'a pas été verrouillée.
+        {% elif r == 'visitor' %}Toute la famille a quitté {{ home }} mais une personne de passage semble à l'intérieur : la porte n'a pas été verrouillée.
+        {% else %}Le verrouillage automatique de {{ home }} a échoué. Vérifiez la porte.{% endif %}
+        {% endif %}
+  - alias: Exécuter / Run
+    choose: []
+    default: !input notify_action

@@ -36,7 +36,9 @@ from .const import (
     SERVICE_SYNC, SERVICE_UPDATE_AUTH, SERVICE_ACCESS_INFO, SERVICE_CREATE_PROFILE, SERVICE_UPDATE_PROFILE,
     SERVICE_DELETE_PROFILE, SERVICE_EXTEND_PROFILE, SERVICE_SET_PROFILE_ENABLED, SERVICE_LIST_PROFILES, SERVICE_PROFILE_HISTORY,
     SERVICE_LINK_FOB, SERVICE_OPENER_ACTION, SERVICE_REVEAL_CODE, CONF_ENABLE_OPENER, SERVICE_ADOPT_AUTH,
+    SERVICE_TEMP_CREATE, SERVICE_TEMP_DELETE, SERVICE_VACATION, SERVICE_MARK_CHILD, TEMP_DURATIONS,
 )
+from . import children_ha, tempcodes_ha, vacation_ha
 from .data import NukiConfigEntry
 from .imported import auth_id_of
 from .lockcfg import ADVANCED_FIELDS, CONFIG_FIELDS, ConfigValidationError, validate
@@ -148,6 +150,25 @@ SCHEMA_ACCESS_INFO = vol.Schema({
     vol.Required("property_id"): cv.string, vol.Optional("reservation_key"): cv.string,
     vol.Optional("profile_id"): cv.string, vol.Optional("person"): cv.entity_id,
 })
+
+
+SCHEMA_TEMP_CREATE = vol.Schema({
+    vol.Required("property_id"): cv.string,
+    vol.Optional("duration", default="2h"): vol.Any(vol.In(sorted(TEMP_DURATIONS)), vol.All(vol.Coerce(int), vol.Range(min=5, max=1440))),
+    vol.Optional("label", default=""): cv.string,
+    vol.Optional("single_use", default=False): cv.boolean,
+})
+SCHEMA_TEMP_DELETE = vol.Schema({vol.Required("property_id"): cv.string, vol.Required("key"): vol.Match(r"^[0-9a-f]{8}$")})
+SCHEMA_VACATION = vol.Schema({
+    vol.Required("property_id"): cv.string,
+    vol.Required("enabled"): cv.boolean,
+    vol.Optional("start"): vol.Any(None, cv.date),
+    vol.Optional("end"): vol.Any(None, cv.date),
+    vol.Optional("include_family"): cv.boolean,
+    vol.Optional("keep"): vol.All(cv.ensure_list, [cv.string]),
+    vol.Optional("dry_run", default=False): cv.boolean,
+})
+SCHEMA_MARK_CHILD = vol.Schema({vol.Required("property_id"): cv.string, vol.Required("person"): cv.entity_id})
 
 
 def _error(key: str, **placeholders: str) -> HomeAssistantError:
@@ -419,6 +440,40 @@ def async_setup_services(hass: HomeAssistant) -> None:
             call.data["property_id"], call.data["profile_id"], call.data["days"]))
         return {"date_to": new_end}
 
+    async def _is_admin_call(call: ServiceCall) -> bool:
+        user = await hass.auth.async_get_user(call.context.user_id) if call.context.user_id else None
+        return bool(user and user.is_admin)
+
+    async def temp_create(call: ServiceCall) -> dict[str, Any]:
+        """Code temporaire. Le code n'est renvoyé qu'à un administrateur connecté (jamais à une automatisation, sans trace)."""
+        entry = _entry_for_property(hass, call.data["property_id"])
+        main = entry.runtime_data.main
+        source = "service" if call.context.user_id else "automation"
+        created = await _guard(hass, entry, tempcodes_ha.async_create(
+            main, call.data["property_id"], call.data["duration"], label=call.data["label"],
+            single_use=call.data["single_use"], source=source))
+        reveal = main.reveal_allowed and await _is_admin_call(call)
+        return {
+            "key": created["key"], "valid_from": created["valid_from"], "valid_until": created["valid_until"],
+            "single_use": created["single_use"], "label": created["label"],
+            "code": created["code"] if reveal else None, "revealed": bool(reveal),
+        }
+
+    async def temp_delete(call: ServiceCall) -> None:
+        entry = _entry_for_property(hass, call.data["property_id"])
+        await _guard(hass, entry, tempcodes_ha.async_delete(entry.runtime_data.main, call.data["key"]))
+
+    async def vacation(call: ServiceCall) -> dict[str, Any]:
+        entry = _entry_for_property(hass, call.data["property_id"])
+        return await _guard(hass, entry, vacation_ha.async_set(
+            entry.runtime_data.main, call.data["property_id"], call.data["enabled"], start=call.data.get("start"),
+            end=call.data.get("end"), include_family=call.data.get("include_family"), keep=call.data.get("keep"),
+            dry_run=call.data["dry_run"]))
+
+    async def mark_child(call: ServiceCall) -> None:
+        entry = _entry_for_property(hass, call.data["property_id"])
+        await _guard(hass, entry, children_ha.async_mark_home(entry.runtime_data.main, call.data["property_id"], call.data["person"]))
+
     async def list_profiles(call: ServiceCall) -> dict[str, Any]:
         out: dict[str, Any] = {}
         for entry in _entries(hass):
@@ -481,3 +536,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
     reg(SERVICE_LINK_FOB, link_fob, SCHEMA_LINK_FOB)
     reg(SERVICE_ADOPT_AUTH, adopt_auth, SCHEMA_ADOPT)
     reg(SERVICE_OPENER_ACTION, opener_action, SCHEMA_OPENER)
+    reg(SERVICE_TEMP_CREATE, temp_create, SCHEMA_TEMP_CREATE, SupportsResponse.OPTIONAL)
+    reg(SERVICE_TEMP_DELETE, temp_delete, SCHEMA_TEMP_DELETE)
+    reg(SERVICE_VACATION, vacation, SCHEMA_VACATION, SupportsResponse.OPTIONAL)
+    reg(SERVICE_MARK_CHILD, mark_child, SCHEMA_MARK_CHILD)

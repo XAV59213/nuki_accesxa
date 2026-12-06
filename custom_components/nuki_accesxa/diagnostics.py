@@ -7,7 +7,10 @@ from typing import Any
 from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_CALENDAR_ENTITIES, CONF_ICAL_URLS, CONF_LOCKS, CONF_TOKEN
+from .const import (
+    CONF_CALENDAR_ENTITIES, CONF_CHILD_MEMBERS, CONF_ICAL_URLS, CONF_LOCKS, CONF_NOTIFY_TARGETS, CONF_RETURN_SKIP,
+    CONF_RETURN_WORKDAY, CONF_TOKEN, CONF_VACATION_KEEP,
+)
 from .data import NukiConfigEntry
 
 TO_REDACT = {
@@ -17,6 +20,8 @@ TO_REDACT = {
     "address", "location", "label", "members", "member", "member_name", "calendar_entity", "profile_id", "person", "links",
     "secret", "webhook_secret", "webhookUrl", "url", "ha_id", "nuki_id",
     "actor_name", "fingerprint_names", "email_masked", "account_user_id", "accountUserId", "fingerprints", "profile_key",
+    # maison principale : enfants, services de notification, accès à garder, entités de jour off (noms et appareils personnels)
+    CONF_NOTIFY_TARGETS, CONF_CHILD_MEMBERS, CONF_VACATION_KEEP, CONF_RETURN_SKIP, CONF_RETURN_WORKDAY, "return_schedule",
 }
 
 

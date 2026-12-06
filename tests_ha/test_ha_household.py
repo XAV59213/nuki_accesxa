@@ -451,8 +451,8 @@ async def test_device_labels_apply_to_the_right_devices(
 
     base = conftest.smartlock
 
-    def pro() -> dict:
-        return {**base(), "type": 5, "firmwareVersion": 0x050203, "hardwareVersion": 0x0A18,
+    def pro(*args, **kwargs) -> dict:
+        return {**base(*args, **kwargs), "type": 5, "firmwareVersion": 0x050203, "hardwareVersion": 0x0A18,
                 "config": {"name": "Porte test", "productVariant": 2, "keypad2Paired": True}}
 
     hass.config.language = language

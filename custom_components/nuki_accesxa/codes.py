@@ -65,6 +65,7 @@ def reservation_key(property_id: str, uid: str) -> str:
 KIND_CODES: dict[str, str] = {
     "guest": "VOY", "cleaning": "MEN", "doctor": "MED", "nurse": "INF",
     "guardian": "GAR", "friends": "AMI", "family": "FAM", "custom": "PER",
+    "temp": "TMP",  # code temporaire (service create_temporary_code) : jamais un profil
 }
 _CODE_TO_KIND = {v: k for k, v in KIND_CODES.items()}
 _KEY_RE = re.compile(r"[0-9a-f]{8}")
@@ -101,3 +102,8 @@ def parse_managed_name(prefix: str, name: str | None) -> str | None:
     """Clé de séjour si ``name`` est un code **voyageur** géré, sinon None (profils exclus)."""
     parsed = parse_managed(prefix, name)
     return parsed[1] if parsed and parsed[0] == "guest" else None
+
+
+def new_temp_key() -> str:
+    """Clé aléatoire (8 hex) d'un code temporaire : aucune donnée personnelle, aucun libellé."""
+    return secrets.token_hex(4)

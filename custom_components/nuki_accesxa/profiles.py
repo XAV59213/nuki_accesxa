@@ -24,7 +24,7 @@ from .authz import AuthzError, WEEKDAY_BITS, build_update_payload, weekdays_mask
 from .codes import KIND_CODES, managed_name, parse_managed
 from .rotation import keypad_auths, parse_nuki_date, to_nuki_date
 
-PROFILE_KINDS: tuple[str, ...] = tuple(k for k in KIND_CODES if k != "guest")
+PROFILE_KINDS: tuple[str, ...] = tuple(k for k in KIND_CODES if k not in ("guest", "temp"))
 DAYS: tuple[str, ...] = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 LABEL_MAX = 40
 _PERSON_RE = re.compile(r"person\.[a-z0-9_]+")
@@ -313,8 +313,8 @@ def plan_profiles(
     removed: set[str] = set()
     for auth in kp:
         parsed = parse_managed(prefix, auth.get("name"))
-        if parsed is None or parsed[0] == "guest":
-            continue  # code voyageur ou non géré : jamais touché ici
+        if parsed is None or parsed[0] in ("guest", "temp"):
+            continue  # code voyageur, code temporaire ou non géré : jamais touché ici
         key = parsed[1]
         aid = str(auth.get("id"))
         if key not in known_keys:

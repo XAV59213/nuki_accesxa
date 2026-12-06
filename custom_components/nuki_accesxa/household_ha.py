@@ -14,7 +14,7 @@ from homeassistant.helpers.event import TrackStates, async_track_state_change_fi
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    CONF_FAMILY_MEMBERS, CONF_HOUSEHOLD_NOTIFY, CONF_LOCKS, CONF_PROP_ID, CONF_PROP_NAME, DOMAIN,
+    CONF_CHILD_MEMBERS, CONF_FAMILY_MEMBERS, CONF_HOUSEHOLD_NOTIFY, CONF_LOCKS, CONF_PROP_ID, CONF_PROP_NAME, DOMAIN,
     EVENT_FAMILY_PRESENCE, EVENT_HOUSEHOLD_ALERT, HOUSEHOLD_NOTIFY, RESIDENCE_PRIMARY,
 )
 from .household import (
@@ -68,6 +68,7 @@ def family_entities(main: NukiLocationCoordinator, prop: dict[str, Any]) -> list
                 and attached_here(main, prop, rec.get("property_id"), meta[0]):
             out.append(rec["person"])
     out += [str(x) for x in (prop.get(CONF_FAMILY_MEMBERS) or [])]
+    out += [str(x) for x in (prop.get(CONF_CHILD_MEMBERS) or [])]  # les enfants suivis font partie de la famille
     return list(dict.fromkeys(out))
 
 

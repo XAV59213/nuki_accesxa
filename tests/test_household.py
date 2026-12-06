@@ -91,7 +91,7 @@ def test_primary_view_has_no_rental_vocabulary():
         assert len(blocks) == 2, (name, len(blocks))  # fr + en
         for b in blocks:
             assert not RENTAL_WORDS.search(b), (name, RENTAL_WORDS.search(b).group(0))
-    for bp in ("family_presence", "household_alert", "profile_expiry_reminder"):
+    for bp in ("family_presence", "household_alert", "profile_expiry_reminder", "child_return", "auto_lock"):
         raw = (ROOT / "blueprints" / "automation" / "nuki_accesxa" / f"{bp}.yaml").read_text(encoding="utf-8")
         assert "Maison principale / Primary home" in raw and not RENTAL_WORDS.search(raw.split("input:")[0].split("name:")[1]), bp
 

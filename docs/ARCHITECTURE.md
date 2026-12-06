@@ -89,6 +89,19 @@ Pour des types différents selon la serrure, créer un logement par serrure.
 - **Données exposées** : `overview.properties[].household` (maison principale seulement) et `nuki_accesxa/access_plan` ; aucune ne contient un
   code (l'œil passe par `reveal_code`, réservé aux administrateurs et soumis à l'option).
 
+### Fonctions de la maison principale (enfants, verrouillage automatique, code temporaire, vacances)
+
+- **Règles pures** dans `homecare.py` (horaires de retour, statut du jour, décision de verrouillage, fenêtres et états des codes temporaires, cibles et phases du mode vacances,
+  lots) ; câblage Home Assistant dans `children_ha.py`, `autolock_ha.py`, `tempcodes_ha.py`, `vacation_ha.py` et `notify_ha.py` (notifications, boutons `mobile_app_notification_action`, identifiants
+  `NAX|op|logement|arg` validés). Les options sont dans `care_options.py` (menu *Fonctions de la maison principale* du flux d'options).
+- **Cycle** : le tick du coordinateur principal exécute, par maison principale et sous `try/except`, la surveillance des enfants, le verrouillage, le balayage des codes temporaires et un pas du mode vacances.
+  L'état persistant est dans le stockage de l'intégration (`children`, `autolock`, `temp_codes`, `vacation`) ; rien n'est dans un état ou un attribut d'entité.
+- **Codes temporaires** : `NA-TMP-<clé>` chez Nuki (le libellé reste local), fenêtre `allowedFromDate` / `allowedUntilDate`, suppression à l'échéance + 2 min, balayage des orphelins à chaque synchronisation,
+  premier usage détecté dans les passages (`async_note_profile_pass`). Le service renvoie le code seulement à un administrateur (`_is_admin_call`) quand l'affichage des codes est autorisé.
+- **Mode vacances** : instantané des cibles à l'activation, suspension `enabled=false` (profils : vue effective superposée dans `profiles_of`, accès adoptés : lots de `VACATION_BATCH` limités par le
+  garde-fou de 5 modifications par heure), restauration exacte (ce qui était déjà suspendu ne l'est pas rétabli), jamais de suppression, les accès non adoptés ne sont jamais touchés.
+- **Verrouillage** : seule l'action `lock` (2) est envoyée, jamais `unlock` ; porte ouverte, présence inconnue, Opener ou serrure non déverrouillée : aucune action.
+
 ## 3. Modèle de données
 
 ```
@@ -199,7 +212,7 @@ ou les diagnostics (testé dans `tests_ha/test_ha_reveal.py`) ; l'entité `lock`
 `custom_components/nuki_accesxa/` : `__init__`, `config_flow`, `coordinator`, `lock_coordinator`, `api`, `services`,
 `websocket`, `reservations` (lecture des calendriers et iCal, partagée avec l'assistant d'import), `preview` (aperçu des
 séjours, dates seulement), `status` (page Statut), `apistats` (compteurs d'appels), `frontend` (+ `frontend/*.js`), `diagnostics`, `repairs`, `entity`, `data`, `const`, plateformes ; modules
-purs testés : `codes`, `ical`, `rotation`, `profiles`, `activity`, `authz`, `location`, `nuki_map`, `lockcfg`.
+purs testés : `codes`, `ical`, `rotation`, `profiles`, `activity`, `authz`, `location`, `nuki_map`, `lockcfg`, `household`, `homecare`.
 `tests/` : pytest (modules purs, client API contre un faux serveur, cohérence du paquet). `tests_ha/` : vrai Home Assistant
 (flux, réauthentification, notifications et événements avec un faux calendrier, WebSocket, appareils périmés, révélation des codes).
 

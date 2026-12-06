@@ -67,6 +67,36 @@ CONF_PROFILE_DEVICES: Final = "profile_devices"  # appareils recevant les codes 
 CONF_FAMILY_MEMBERS: Final = "family_members"
 CONF_HOUSEHOLD_NOTIFY: Final = "household_notify"
 HOUSEHOLD_NOTIFY: Final = ("family_presence", "out_of_hours", "missed_visit")
+# Fonctions de la maison principale (réglages par maison, dans l'entrée de logement)
+CONF_NOTIFY_TARGETS: Final = "notify_targets"  # services notify.* (vide = service global)
+# 1) Retour des enfants
+CONF_CHILD_MEMBERS: Final = "child_members"  # entités person suivies comme « enfants »
+CONF_RETURN_SCHEDULE: Final = "return_schedule"  # {"mon": "17:30", ...} (jours absents = aucun retour attendu)
+CONF_RETURN_GRACE: Final = "return_grace_min"
+CONF_RETURN_SKIP: Final = "return_skip_entity"  # actif = pas de retour attendu (vacances scolaires, jour off)
+CONF_RETURN_WORKDAY: Final = "return_workday_entity"  # retour attendu seulement si actif (ex. binary_sensor.workday)
+CONF_CHILD_NOTIFY_HOME: Final = "child_notify_home"
+CONF_CHILD_NOTIFY_LATE: Final = "child_notify_late"
+DEFAULT_RETURN_GRACE: Final = 30
+DEFAULT_RETURN_EARLIEST: Final = "12:00"  # sans horaire du jour : un passage avant cette heure n'est pas un retour
+RETURN_EARLY_MIN: Final = 120  # un passage jusqu'à 2 h avant l'heure prévue compte comme le retour
+RETURN_LATE_WINDOW_MIN: Final = 180  # on n'alerte plus 3 h après la fin de la tolérance (redémarrage tardif)
+# 2) Verrouillage quand tout le monde est parti
+CONF_AUTOLOCK_DELAY: Final = "autolock_delay_min"
+CONF_AUTOLOCK_VISITORS: Final = "autolock_skip_visitors"
+CONF_AUTOLOCK_NOTIFY: Final = "autolock_notify"
+DEFAULT_AUTOLOCK_DELAY: Final = 5
+# 3) Code temporaire
+CONF_TEMP_NOTIFY_USE: Final = "temp_notify_use"
+TEMP_DURATIONS: Final = {"30m": 30, "1h": 60, "2h": 120, "4h": 240, "day": 1440}  # minutes
+TEMP_SINGLE_USE_MAX_MIN: Final = 120  # « usage unique » : fenêtre courte (Nuki n'a pas de code à usage unique)
+TEMP_PURGE_GRACE_MIN: Final = 2
+TEMP_LABEL_MAX: Final = 40
+# 4) Mode vacances
+CONF_VACATION_KEEP: Final = "vacation_keep"  # identifiants de profils / d'autorisations adoptées à garder actifs
+CONF_VACATION_FAMILY: Final = "vacation_include_family"
+CONF_VACATION_NOTIFY: Final = "vacation_notify"
+VACATION_BATCH: Final = 8  # codes suspendus / rétablis par minute (le débit de l'API Nuki est ménagé)
 
 # Valeurs par défaut
 DEFAULT_PREFIX: Final = "NA-"
@@ -107,6 +137,13 @@ EVENT_DOOR_LOCKED_OPEN: Final = "nuki_accesxa_door_locked_open"
 EVENT_RING: Final = "nuki_accesxa_ring"
 EVENT_FAMILY_PRESENCE: Final = "nuki_accesxa_family_presence"
 EVENT_HOUSEHOLD_ALERT: Final = "nuki_accesxa_household_alert"
+EVENT_CHILD_HOME: Final = "nuki_accesxa_child_home"
+EVENT_CHILD_LATE: Final = "nuki_accesxa_child_late"
+EVENT_AUTO_LOCK: Final = "nuki_accesxa_auto_lock"
+EVENT_TEMP_CODE: Final = "nuki_accesxa_temp_code"
+EVENT_VACATION: Final = "nuki_accesxa_vacation"
+MOBILE_ACTION_EVENT: Final = "mobile_app_notification_action"
+ACTION_PREFIX: Final = "NAX|"  # identifiants d'actions des notifications interactives
 
 # Services
 SERVICE_REFRESH: Final = "refresh"
@@ -133,6 +170,10 @@ SERVICE_PROFILE_HISTORY: Final = "get_profile_history"
 SERVICE_LINK_FOB: Final = "link_fob"
 SERVICE_ADOPT_AUTH: Final = "adopt_authorization"
 SERVICE_OPENER_ACTION: Final = "opener_action"
+SERVICE_TEMP_CREATE: Final = "create_temporary_code"
+SERVICE_TEMP_DELETE: Final = "delete_temporary_code"
+SERVICE_VACATION: Final = "set_vacation_mode"
+SERVICE_MARK_CHILD: Final = "mark_child_home"
 
 CARD_URL_BASE: Final = "/nuki_accesxa_static"
 CARD_FILES: Final = ("nuki-accesxa-map-lib.js", "nuki-accesxa-card.js", "nuki-accesxa-calendar-card.js", "nuki-accesxa-map-card.js", "nuki-accesxa-history-card.js", "nuki-accesxa-overview-card.js")
@@ -147,3 +188,5 @@ STORAGE_VERSION: Final = 1
 AUTH_PROPAGATION_TIMEOUT: Final = 60
 AUTH_PROPAGATION_INTERVAL: Final = 5
 PENDING_TTL_SECONDS: Final = 600
+
+API_PAUSE: Final = 0.5  # s entre deux écritures Nuki (limite ≈ 4 req/s)

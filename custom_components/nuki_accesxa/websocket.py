@@ -9,12 +9,16 @@ import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers import entity_registry as er, issue_registry as ir
 from homeassistant.util import dt as dt_util
 
 from .authz import auth_status
 from .codes import reservation_key
-from .const import CONF_LOCKS, CONF_PROP_ID, CONF_PROP_NAME, DOMAIN, KEYPAD_CODE_LIMIT, PROFILE_HISTORY_MAX, RESIDENCE_PRIMARY
+from . import autolock_ha, children_ha, tempcodes_ha, vacation_ha
+from .const import (
+    CONF_LOCKS, CONF_PROP_ID, CONF_PROP_NAME, CONF_RETURN_SCHEDULE, CONF_VACATION_KEEP, DOMAIN, KEYPAD_CODE_LIMIT,
+    PROFILE_HISTORY_MAX, RESIDENCE_PRIMARY, TEMP_DURATIONS,
+)
 from .data import NukiConfigEntry
 from .cleaning import slots_between as turnover_slots
 from .profiles import occurrences
@@ -64,6 +68,31 @@ def _recent(event: dict[str, Any], is_admin: bool) -> dict[str, Any]:
     return event if is_admin else {**event, "actor_name": None}
 
 
+def _care(hass: HomeAssistant, main: Any, prop: dict[str, Any], is_admin: bool) -> dict[str, Any]:
+    """Fonctions de la maison principale pour les cartes : enfants, verrouillage auto, codes temporaires, vacances.
+
+    Aucun code, aucun nom Nuki. Les libellés (enfants, codes temporaires, accès à garder) sont locaux à Home Assistant ;
+    la liste des accès adoptés n'est donnée qu'aux administrateurs.
+    """
+    pid = prop[CONF_PROP_ID]
+    registry = er.async_get(hass)
+    vac = vacation_ha.status(main, prop)
+    vac["keep_ids"] = [str(x) for x in (prop.get(CONF_VACATION_KEEP) or [])]
+    vac["keep_options"] = vacation_ha.keep_options(main, prop) if is_admin else []
+    return {
+        "children": children_ha.children_view(main, prop),
+        "return_schedule": dict(prop.get(CONF_RETURN_SCHEDULE) or {}),
+        "autolock": autolock_ha.status(main, prop),
+        "temp_codes": tempcodes_ha.temp_list(main, pid),
+        "temp_durations": list(TEMP_DURATIONS),
+        "vacation": vac,
+        "entities": {
+            "auto_lock": registry.async_get_entity_id("switch", DOMAIN, f"{pid}_auto_lock"),
+            "vacation": registry.async_get_entity_id("switch", DOMAIN, f"{pid}_vacation_mode"),
+        },
+    }
+
+
 @callback
 def async_setup(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_overview)
@@ -95,6 +124,7 @@ def ws_overview(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
                 "residence_type": main.residence_type(p),
                 "household": main.household(pid) if main.residence_type(p) == RESIDENCE_PRIMARY else None,
                 "location": main.location_of(p),
+                "care": _care(hass, main, p, connection.user.is_admin) if main.residence_type(p) == RESIDENCE_PRIMARY else None,
                 "profiles": [_profile(v) for v in ((main.data or {}).get(pid).profiles if (main.data or {}).get(pid) else [])],
                 "imported": main.imported_view(pid) if connection.user.is_admin else [],
                 "persons": sorted({m["entity"] for v in ((main.data or {}).get(pid).profiles if (main.data or {}).get(pid) else [])

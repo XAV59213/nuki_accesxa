@@ -119,7 +119,8 @@
           "edit_profile": "Modifier / suspendre un profil",
           "remove_profile": "Supprimer un profil",
           "turnover": "Ménage entre séjours & appareils",
-          "attach_calendar": "Rattacher un calendrier / une URL iCal"
+          "attach_calendar": "Rattacher un calendrier / une URL iCal",
+          "home_features": "Fonctions de la maison principale (enfants, verrouillage, codes temporaires, vacances)"
         }
       },
       "add_property": {
@@ -368,6 +369,79 @@
           "change_type_apply": "Changer le type",
           "init": "Annuler"
         }
+      },
+      "home_features": {
+        "title": "Fonctions de la maison principale",
+        "description": "Choisissez la maison principale à régler : retour des enfants, verrouillage automatique, codes temporaires, mode vacances et cibles des notifications.",
+        "data": {
+          "property": "Maison principale"
+        }
+      },
+      "home_features_menu": {
+        "title": "Maison principale — {property}",
+        "description": "Choisissez la fonction à régler. Les interrupteurs (verrouillage automatique, mode vacances) sont des entités ; les codes temporaires et les dates de vacances se gèrent dans la carte ou par action.",
+        "menu_options": {
+          "care_children": "Retour des enfants",
+          "care_autolock": "Verrouillage quand tout le monde est parti",
+          "care_temp": "Codes temporaires",
+          "care_vacation": "Mode vacances",
+          "care_notify": "Cibles des notifications"
+        }
+      },
+      "care_children": {
+        "title": "Retour des enfants — {property}",
+        "description": "Les enfants font partie de la famille (présence). Un retour est détecté par leur code Keypad, leur empreinte, leur télécommande ou leur appli (accès rattaché à la personne), ou par l'arrivée de leur entité personne à la maison. Les horaires attendus sont communs aux enfants de cette maison ; laissez un jour vide quand aucun retour n'est attendu.",
+        "data": {
+          "child_members": "Enfants (entités personne)",
+          "return_mon": "Retour attendu — lundi",
+          "return_tue": "Retour attendu — mardi",
+          "return_wed": "Retour attendu — mercredi",
+          "return_thu": "Retour attendu — jeudi",
+          "return_fri": "Retour attendu — vendredi",
+          "return_sat": "Retour attendu — samedi",
+          "return_sun": "Retour attendu — dimanche",
+          "return_grace_min": "Tolérance avant l'alerte (minutes)",
+          "return_skip_entity": "Ignorer quand cette entité est active (vacances scolaires, jour off)",
+          "return_workday_entity": "N'attendre un retour que si cette entité est active (ex. jour travaillé)",
+          "child_notify_home": "Notifier quand un enfant rentre",
+          "child_notify_late": "Alerter quand un enfant est en retard"
+        },
+        "data_description": {
+          "return_skip_entity": "Calendrier, capteur binaire, interrupteur virtuel, planning ou interrupteur.",
+          "return_workday_entity": "Par exemple binary_sensor.workday : aucune alerte les jours où il est inactif."
+        }
+      },
+      "care_autolock": {
+        "title": "Verrouillage automatique — {property}",
+        "description": "Quand la présence de la famille reste à zéro pendant ce délai et que la serrure est déverrouillée, elle est verrouillée (jamais déverrouillée). Porte ouverte, rien n'est verrouillé et une alerte est envoyée. Activez la fonction avec l'interrupteur « Verrouillage auto » de la maison.",
+        "data": {
+          "autolock_delay_min": "Délai après le dernier départ (minutes)",
+          "autolock_skip_visitors": "Ne pas verrouiller si une personne de passage (infirmier, ménage…) est estimée à l'intérieur",
+          "autolock_notify": "Notifier"
+        }
+      },
+      "care_temp": {
+        "title": "Codes temporaires — {property}",
+        "description": "Les codes temporaires se créent depuis la carte, l'action « Créer un code temporaire » ou un bouton de notification. Ils s'appellent NA-TMP-… chez Nuki (sans libellé) et sont supprimés à l'échéance.",
+        "data": {
+          "temp_notify_use": "Notifier au premier usage d'un code temporaire"
+        }
+      },
+      "care_vacation": {
+        "title": "Mode vacances — {property}",
+        "description": "Le mode vacances suspend (sans jamais supprimer) les codes des profils de la maison et les codes Keypad adoptés, sauf ceux que vous gardez. Les codes existants demandent l'option « gérer les accès existants » et suivent le garde-fou de 5 modifications par heure. Les dates et l'activation se règlent dans la carte ou par l'action « Régler le mode vacances ».",
+        "data": {
+          "vacation_keep": "Accès à garder actifs (ex. gardien, voisin)",
+          "vacation_include_family": "Suspendre aussi les codes de la famille",
+          "vacation_notify": "Notifier"
+        }
+      },
+      "care_notify": {
+        "title": "Cibles des notifications — {property}",
+        "description": "Services notify qui reçoivent les alertes de cette maison (enfants, verrouillage, codes temporaires, vacances). Vide = le service de notification général de l'intégration. Les boutons ne sont envoyés qu'aux services de l'appli mobile.",
+        "data": {
+          "notify_targets": "Services notify (ex. notify.mobile_app_telephone)"
+        }
       }
     },
     "error": {
@@ -386,7 +460,8 @@
       "no_property": "Ajoutez d'abord un logement.",
       "no_profile": "Aucun profil configuré.",
       "no_rental": "Aucun logement en location : ajoutez-en un d'abord.",
-      "same_type": "{property} est déjà en « {current} » : rien n'a été modifié. Choisissez l'autre type pour en changer."
+      "same_type": "{property} est déjà en « {current} » : rien n'a été modifié. Choisissez l'autre type pour en changer.",
+      "no_primary_home": "Ajoutez d'abord une maison principale (Options → Ajouter un logement → Maison principale)."
     }
   },
   "entity": {
@@ -425,6 +500,9 @@
       },
       "member_presence": {
         "name": "{person} à la maison"
+      },
+      "child_home_today": {
+        "name": "{person} rentré(e) aujourd'hui"
       }
     },
     "sensor": {
@@ -589,6 +667,12 @@
       },
       "last_opened_at": {
         "name": "Dernière ouverture"
+      },
+      "child_last_return": {
+        "name": "{person} dernier retour"
+      },
+      "temp_codes": {
+        "name": "Codes temporaires"
       }
     },
     "switch": {
@@ -603,6 +687,12 @@
       },
       "opener_continuous_mode": {
         "name": "Mode continu"
+      },
+      "auto_lock": {
+        "name": "Verrouillage auto quand tout le monde est parti"
+      },
+      "vacation_mode": {
+        "name": "Mode vacances"
       }
     },
     "button": {
@@ -1109,6 +1199,90 @@
           "description": "Nombre de jours à ajouter (1 à 90)."
         }
       }
+    },
+    "create_temporary_code": {
+      "name": "Créer un code temporaire",
+      "description": "Crée un code Keypad (NA-TMP-… chez Nuki) valable peu de temps, par exemple pour un livreur, un artisan ou une visite. Le code n'est renvoyé dans la réponse qu'à un administrateur connecté (jamais à une automatisation) et seulement si l'affichage des codes est autorisé ; sinon affichez-le dans la carte. Nuki n'a pas de code à usage unique : « usage unique » = fenêtre courte (2 h au plus) et suppression au premier passage détecté. Réservé aux administrateurs.",
+      "fields": {
+        "property_id": {
+          "name": "Logement",
+          "description": "Identifiant de la maison principale (slug de son nom)."
+        },
+        "duration": {
+          "name": "Durée",
+          "description": "30m, 1h, 2h, 4h, day, ou un nombre de minutes (5 à 1440)."
+        },
+        "label": {
+          "name": "Libellé",
+          "description": "Texte libre conservé dans Home Assistant seulement (ex. Livreur, Artisan, Visite). Jamais envoyé à Nuki."
+        },
+        "single_use": {
+          "name": "Usage unique (au mieux)",
+          "description": "Fenêtre courte et suppression au premier passage détecté (rythme du sondage, presque temps réel avec les webhooks)."
+        }
+      }
+    },
+    "delete_temporary_code": {
+      "name": "Supprimer un code temporaire",
+      "description": "Supprime un code temporaire tout de suite (Nuki et Home Assistant). Réservé aux administrateurs.",
+      "fields": {
+        "property_id": {
+          "name": "Logement",
+          "description": "Identifiant de la maison principale."
+        },
+        "key": {
+          "name": "Clé du code",
+          "description": "Clé à 8 caractères du code temporaire (visible dans la carte)."
+        }
+      }
+    },
+    "set_vacation_mode": {
+      "name": "Régler le mode vacances",
+      "description": "Active ou arrête le mode vacances d'une maison principale. Activé : suspend (sans jamais supprimer) les codes des profils et les codes Keypad adoptés, sauf ceux à garder ; sans dates c'est manuel, avec un départ et une date de retour il démarre et s'arrête tout seul (la date de retour est le jour où les accès sont rétablis, dès minuit). Arrêté : rétablit exactement ce qui était actif. Avec « simulation », rien n'est écrit et les comptes sont renvoyés. Réservé aux administrateurs.",
+      "fields": {
+        "property_id": {
+          "name": "Logement",
+          "description": "Identifiant de la maison principale."
+        },
+        "enabled": {
+          "name": "Mode vacances activé",
+          "description": "Activé pour démarrer (ou planifier), désactivé pour arrêter et rétablir."
+        },
+        "start": {
+          "name": "Premier jour d'absence",
+          "description": "Facultatif. Vide = démarre maintenant."
+        },
+        "end": {
+          "name": "Date de retour",
+          "description": "Facultatif. Les accès sont rétablis dès minuit ce jour-là. Vide = fin manuelle."
+        },
+        "include_family": {
+          "name": "Suspendre aussi les codes de la famille",
+          "description": "Par défaut : l'option de la maison."
+        },
+        "keep": {
+          "name": "Accès à garder",
+          "description": "Liste d'identifiants de profils ou d'autorisations gardés actifs. Par défaut : l'option de la maison."
+        },
+        "dry_run": {
+          "name": "Simulation",
+          "description": "N'écrit rien ; renvoie ce qui serait suspendu."
+        }
+      }
+    },
+    "mark_child_home": {
+      "name": "Marquer un enfant rentré",
+      "description": "Enregistre à la main le retour d'un enfant suivi (annule aussi l'alerte de retard). Réservé aux administrateurs.",
+      "fields": {
+        "property_id": {
+          "name": "Logement",
+          "description": "Identifiant de la maison principale."
+        },
+        "person": {
+          "name": "Enfant",
+          "description": "Entité personne d'un enfant suivi dans cette maison."
+        }
+      }
     }
   },
   "issues": {
@@ -1265,6 +1439,30 @@
     },
     "reveal_disabled": {
       "message": "L'affichage des codes est désactivé dans les options de l'intégration."
+    },
+    "unknown_child": {
+      "message": "Cette personne n'est pas un enfant suivi de cette maison."
+    },
+    "temp_not_primary": {
+      "message": "Les codes temporaires ne sont disponibles que pour une maison principale."
+    },
+    "temp_invalid_duration": {
+      "message": "Durée invalide : choisissez 30m, 1h, 2h, 4h, day ou un nombre de minutes (5 à 1440)."
+    },
+    "temp_limit": {
+      "message": "La serrure porte déjà {count} codes Keypad (limite de sécurité {limit}). Supprimez d'abord des codes inutilisés."
+    },
+    "temp_unknown": {
+      "message": "Code temporaire inconnu."
+    },
+    "vacation_not_primary": {
+      "message": "Le mode vacances n'est disponible que pour une maison principale."
+    },
+    "vacation_invalid_dates": {
+      "message": "Dates invalides : la date de retour doit être après aujourd'hui et après la date de départ."
+    },
+    "vacation_ending": {
+      "message": "Le mode vacances se termine (les accès sont en cours de rétablissement). Réessayez dans une minute."
     }
   },
   "selector": {
@@ -1325,6 +1523,15 @@
         "family_presence": "Arrivées et départs de la famille",
         "out_of_hours": "Passage d'un visiteur hors du créneau prévu",
         "missed_visit": "Visite attendue non constatée (médecin, infirmier, ménage, gardien)"
+      }
+    },
+    "temp_duration": {
+      "options": {
+        "30m": "30 minutes",
+        "1h": "1 heure",
+        "2h": "2 heures",
+        "4h": "4 heures",
+        "day": "Toute la journée (24 h)"
       }
     }
   }

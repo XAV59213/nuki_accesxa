@@ -4,6 +4,49 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Les notes sont rédigées en français ; chaque version porte un **résumé en anglais** (`> 🇬🇧`).
 *Notes are written in French; every version carries an English summary (`> 🇬🇧`).*
 
+## [Non publié]
+
+> 🇬🇧 **Unreleased — four primary-home features.** (1) **Children coming home**: pick the children and an expected return time per weekday with a grace
+> period; a return is recognised from their Keypad code, fingerprint, fob or app (or their presence as a fallback), fires `nuki_accesxa_child_home`
+> and a notification, and a single `nuki_accesxa_child_late` alert is sent when they are not home in time (days off skipped via an entity); *home today* /
+> *last return* entities per child. (2) **Lock when everyone has left**: after a configurable delay with family presence at zero, an unlocked lock is locked
+> (never unlocked), unless the door is open (alert instead) or a visitor is estimated inside; one switch per home, off by default. (3) **One-click temporary
+> code**: `create_temporary_code` (30 min to 1 day, local label, optional single use = short window deleted at first pass) returns the code **only to an
+> administrator**, shown once in the card with copy / share, `NA-TMP-` name, automatic deletion at expiry, first-use notification, actionable "Create a 2 h
+> code" button from the doorbell blueprint. (4) **Vacation mode**: one switch per home suspends (never deletes) non-family profile codes and adopted Keypad codes except a
+> keep list, optional dates, preview + confirmation, exact restoration, badge, state kept across restarts, batched changes that respect the 5-per-hour guard. Options
+> UI, cards, 2 blueprints (🏠), FR/EN, tests and docs included. No code or name in states, attributes, events, logs, notifications or diagnostics. No release yet.
+
+### Ajouté
+
+- **Retour des enfants** (maison principale) : Options → *Fonctions de la maison principale* → *Retour des enfants* (enfants = entités `person`, heure de retour
+  attendue par jour de semaine, tolérance, entité « ignorer » ou « jour travaillé », cibles de notification). Un retour est reconnu par le **code Keypad,
+  l'empreinte, la télécommande ou l'appli** rattachés à la personne, à défaut par sa **présence** ; un passage du matin n'est pas un retour. Événements
+  `nuki_accesxa_child_home` / `nuki_accesxa_child_late`, notifications (boutons **Marquer rentré** et **OK** sur l'appli mobile), `binary_sensor` *rentré(e)
+  aujourd'hui*, `sensor` *dernier retour*, service `mark_child_home`.
+- **Verrouillage quand tout le monde est parti** : après le délai choisi avec la famille à zéro, une serrure déverrouillée est **verrouillée** (jamais déverrouillée) ;
+  **porte ouverte** : pas de verrouillage, alerte « porte restée ouverte » (bouton **Verrouiller maintenant**) ; option : ne pas verrouiller si une personne de passage est
+  estimée à l'intérieur ; présence inconnue : jamais de verrouillage. `switch` *Verrouillage auto* par maison (éteint par défaut), événement `nuki_accesxa_auto_lock`.
+- **Code temporaire en un clic** : services `create_temporary_code` (30 min, 1 h, 2 h, 4 h, 1 jour ; libellé local ; usage unique = fenêtre ≤ 2 h supprimée au premier passage constaté) et
+  `delete_temporary_code`. Nom Nuki `NA-TMP-…`, **suppression automatique** à l'échéance (+ 2 min), plafond souple de 190 codes respecté, notification au premier usage.
+  Le **code n'est renvoyé qu'à un administrateur** (option d'affichage des codes) ; la carte l'affiche une fois (copier / partager) puis l'efface. `sensor` *Codes temporaires* (nombre).
+  Le blueprint *Sonnerie* propose le bouton **Créer un code 2 h** (notification actionnable, sans code).
+- **Mode vacances** : `switch` par maison et service `set_vacation_mode` (dates facultatives, `include_family`, liste à garder, `dry_run`). **Suspend sans supprimer** les profils non familiaux et les codes
+  Keypad **adoptés** (les accès non adoptés ne sont jamais touchés), **rétablit exactement l'état précédent** à la fin, conserve son état au redémarrage, traite les accès adoptés **par lots** dans la
+  limite de **5 modifications par heure** (la carte annonce le délai), badge dans la carte et la vue d'ensemble, événement `nuki_accesxa_vacation`.
+- **Cartes** : section *Retour des enfants*, *Verrouillage automatique*, *Code temporaire* (boîte de dialogue, code affiché une fois, copier, partager, liste, suppression) et *Mode vacances*
+  (confirmation avec aperçu) dans la carte principale (option `show_care`) ; badges et pastilles dans la vue d'ensemble. Réponse WebSocket `overview` enrichie (`care`) sans aucun code.
+- **Blueprints** (🏠) *Retour des enfants* et *Verrouillage automatique à la sortie* ; *Sonnerie* : proposition d'un code temporaire (maison principale). Treize blueprints au total.
+- Options : *Cibles des notifications* par maison (services `notify.*`), français et anglais complets ; diagnostics : enfants, cibles de notification, accès à garder et horaires masqués.
+- Tests : règles pures (`tests/test_homecare.py`) et banc Home Assistant (`tests_ha/test_ha_care.py` : codes temporaires, mode vacances et garde-fou, verrouillage, enfants, entités, WebSocket, options, diagnostics).
+
+### Limites
+
+- Nuki n'a **pas de code à usage unique** : l'usage unique est une fenêtre courte suivie d'une suppression au premier passage lu dans le journal (au rythme du sondage, presque en temps réel avec les webhooks).
+- La présence d'une personne de passage est une **estimation** ; les horaires de retour sont communs aux enfants d'une maison.
+- Mode vacances : les accès adoptés exigent l'option *Autoriser … les autorisations existantes* et suivent le garde-fou de 5 modifications par heure (un grand nombre d'accès prend plusieurs heures) ;
+  le jour de fin est celui du **retour** (rétabli à minuit).
+
 ## [0.10.1] — 2026-12-06
 
 > 🇬🇧 **Released 2026-12-06 — fixes for 0.10.0.** The "Primary home" / "Rental" label now applies to **home devices only**: the Nuki Web account device reads

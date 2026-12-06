@@ -1,0 +1,197 @@
+"""Maison principale : code temporaire en un clic (livreur, artisan, visite).
+
+* Nom côté Nuki ``NA-TMP-<clé>`` : ni libellé ni nom de personne ; le libellé reste local (stockage de l'intégration).
+* Fenêtre ``allowedFromDate`` / ``allowedUntilDate`` : le code cesse de fonctionner tout seul à l'échéance, puis il est supprimé.
+* Nuki n'a pas de code à usage unique : « usage unique » = fenêtre courte (2 h au plus) + suppression dès le premier
+  passage détecté dans le journal (au rythme du sondage du journal, ou presque en temps réel avec les webhooks).
+* Plafond souple de 190 codes Keypad respecté ; le code n'est ni un état, ni un attribut, ni un événement, ni un journal.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from datetime import datetime, timedelta
+from typing import TYPE_CHECKING, Any
+
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.util import dt as dt_util
+
+from .api import NukiApiError
+from .codes import generate_code, managed_name, new_temp_key, parse_managed
+from .const import (
+    API_PAUSE, AUTH_PROPAGATION_INTERVAL, AUTH_PROPAGATION_TIMEOUT, CONF_PROP_ID, CONF_PROP_NAME, CONF_TEMP_NOTIFY_USE, DOMAIN,
+    EVENT_TEMP_CODE, KEYPAD_CODE_SOFT_LIMIT, RESIDENCE_PRIMARY,
+)
+from .homecare import clean_label, parse_duration, temp_purge_reason, temp_view, temp_window
+from .messages import tr
+from .notify_ha import notify_home
+from .rotation import keypad_auths, to_nuki_date, used_keypad_codes
+
+if TYPE_CHECKING:
+    from .coordinator import NukiLocationCoordinator
+
+_LOGGER = logging.getLogger(__name__)
+
+
+def _error(key: str, **placeholders: str) -> HomeAssistantError:
+    return HomeAssistantError(translation_domain=DOMAIN, translation_key=key, translation_placeholders=placeholders)
+
+
+def records(main: NukiLocationCoordinator) -> dict[str, dict[str, Any]]:
+    return main._stored.setdefault("temp_codes", {})
+
+
+def temp_list(main: NukiLocationCoordinator, pid: str, now: datetime | None = None) -> list[dict[str, Any]]:
+    """Codes temporaires d'une maison (libellé local, fenêtre, état) : jamais le code."""
+    now = now or dt_util.utcnow()
+    return sorted(
+        (temp_view(now, k, r) for k, r in records(main).items() if r.get("property_id") == pid),
+        key=lambda v: str(v["valid_until"]), reverse=True)
+
+
+async def async_create(
+    main: NukiLocationCoordinator, property_id: str, duration: Any, *, label: str = "", single_use: bool = False,
+    source: str = "service",
+) -> dict[str, Any]:
+    """Crée le code sur chaque serrure de la maison. Renvoie la clé, la fenêtre et le code (à l'appelant d'en décider)."""
+    prop = main.prop_by_id(property_id)
+    if prop is None:
+        raise _error("unknown_property")
+    if main.residence_type(prop) != RESIDENCE_PRIMARY:
+        raise _error("temp_not_primary")
+    try:
+        minutes = parse_duration(duration)
+    except ValueError:
+        raise _error("temp_invalid_duration") from None
+    devices = main.profile_devices(prop)
+    auths = {lock: await main.api.async_get_auths(lock) for lock in devices}
+    for lock, items in auths.items():
+        if len(keypad_auths(items)) >= KEYPAD_CODE_SOFT_LIMIT:
+            raise _error("temp_limit", count=str(len(keypad_auths(items))), limit=str(KEYPAD_CODE_SOFT_LIMIT))
+    used: set[Any] = set()
+    for items in auths.values():
+        used |= used_keypad_codes(items)
+    now = dt_util.utcnow()
+    start, until = temp_window(now, minutes, single_use)
+    key = new_temp_key()
+    while key in records(main):
+        key = new_temp_key()
+    code = generate_code(used)
+    name = managed_name(main.prefix, key, "temp")
+    # Persistant AVANT l'appel API : un échec en cours de route laisse une trace nettoyée par le balayage.
+    main._stored["codes"][f"{property_id}:{key}"] = code
+    records(main)[key] = {
+        "property_id": property_id, "label": clean_label(label), "created": now.isoformat(),
+        "valid_from": start.isoformat(), "valid_until": until.isoformat(), "single_use": bool(single_use),
+        "used_at": None, "source": source,
+    }
+    await main.async_save()
+    try:
+        for lock in devices:
+            await main.api.async_create_keypad_code(
+                lock, name=name, code=code, allowed_from=to_nuki_date(start), allowed_until=to_nuki_date(until))
+            appeared = await main.api.async_wait_for_auth(
+                lock, name=name, present=True, timeout=AUTH_PROPAGATION_TIMEOUT, interval=AUTH_PROPAGATION_INTERVAL)
+            pending = main._stored.setdefault("pending", {})
+            if appeared is None:
+                pending[main._pending_key(lock, name)] = dt_util.utcnow().timestamp()
+            await asyncio.sleep(API_PAUSE)
+    except NukiApiError:
+        await async_delete(main, key, quiet=True)  # annule ce qui a pu être créé
+        raise
+    main.hass.bus.async_fire(EVENT_TEMP_CODE, {
+        "type": "created", "property_id": property_id, "property_name": prop[CONF_PROP_NAME], "key": key,
+        "valid_until": until.isoformat(), "single_use": bool(single_use)})
+    if source != "service":  # création depuis une notification ou une automatisation : prévenir sans montrer le code
+        notify_home(main, prop, tr(main.lang, "temp_created", name=prop[CONF_PROP_NAME], label=clean_label(label) or "—",
+                                   until=f"{dt_util.as_local(until):%H:%M}"))
+    main.async_update_listeners()
+    return {"key": key, "code": code, "valid_from": start.isoformat(), "valid_until": until.isoformat(),
+            "single_use": bool(single_use), "label": clean_label(label)}
+
+
+async def _purge_on_locks(main: NukiLocationCoordinator, prop: dict[str, Any] | None, key: str) -> bool:
+    """Supprime le code ``NA-TMP-<clé>`` sur chaque serrure de la maison. Vrai si plus rien ne reste."""
+    rec = records(main).get(key) or {}
+    prop = prop or main.prop_by_id(rec.get("property_id", ""))
+    if prop is None:
+        return True
+    name = managed_name(main.prefix, key, "temp")
+    clean = True
+    for lock in main.profile_devices(prop):
+        for auth in await main.api.async_get_auths(lock):
+            if auth.get("name") == name:
+                await main.api.async_delete_auth(lock, str(auth["id"]))
+                await main.api.async_wait_for_auth(
+                    lock, auth_id=str(auth["id"]), present=False, timeout=AUTH_PROPAGATION_TIMEOUT,
+                    interval=AUTH_PROPAGATION_INTERVAL)
+                await asyncio.sleep(API_PAUSE)
+        main._stored.setdefault("pending", {}).pop(main._pending_key(lock, name), None)
+    return clean
+
+
+async def async_delete(main: NukiLocationCoordinator, key: str, *, quiet: bool = False) -> None:
+    """Supprime un code temporaire (Nuki + stockage local)."""
+    rec = records(main).get(key)
+    if rec is None:
+        raise _error("temp_unknown")
+    await _purge_on_locks(main, None, key)
+    records(main).pop(key, None)
+    main._stored["codes"].pop(f"{rec.get('property_id')}:{key}", None)
+    await main.async_save()
+    if not quiet:
+        prop = main.prop_by_id(rec.get("property_id", "")) or {}
+        main.hass.bus.async_fire(EVENT_TEMP_CODE, {
+            "type": "deleted", "property_id": rec.get("property_id"), "property_name": prop.get(CONF_PROP_NAME), "key": key})
+    main.async_update_listeners()
+
+
+async def async_sweep(main: NukiLocationCoordinator, now: datetime | None = None) -> None:
+    """Chaque minute : supprime les codes échus ou à usage unique consommé."""
+    now = now or dt_util.utcnow()
+    for key, rec in list(records(main).items()):
+        reason = temp_purge_reason(now, rec)
+        if reason is None:
+            continue
+        try:
+            await async_delete(main, key, quiet=True)
+        except NukiApiError:
+            _LOGGER.warning("Temporary code purge postponed (Nuki error)")
+            continue
+        prop = main.prop_by_id(rec.get("property_id", "")) or {}
+        main.hass.bus.async_fire(EVENT_TEMP_CODE, {
+            "type": "expired" if reason == "expired" else "used_deleted", "property_id": rec.get("property_id"),
+            "property_name": prop.get(CONF_PROP_NAME), "key": key})
+
+
+async def async_sweep_orphans(main: NukiLocationCoordinator, prop: dict[str, Any], auths_by_lock: dict[str, list[dict[str, Any]]]) -> None:
+    """Un code ``NA-TMP-`` inconnu du stockage (restauration, ancien essai) est supprimé : il n'a plus de propriétaire."""
+    known = set(records(main))
+    for lock, auths in auths_by_lock.items():
+        for auth in list(auths):
+            parsed = parse_managed(main.prefix, auth.get("name"))
+            if parsed and parsed[0] == "temp" and parsed[1] not in known and auth.get("id"):
+                await main.api.async_delete_auth(lock, str(auth["id"]))
+                auths.remove(auth)
+                await asyncio.sleep(API_PAUSE)
+
+
+async def async_note_use(main: NukiLocationCoordinator, key: str, when: datetime) -> bool:
+    """Premier passage avec un code temporaire : événement et notification (sans le code). Vrai si c'est le premier."""
+    rec = records(main).get(key)
+    if rec is None or rec.get("used_at"):
+        return False
+    rec["used_at"] = when.isoformat()
+    await main.async_save()
+    prop = main.prop_by_id(rec.get("property_id", ""))
+    if prop is not None:
+        main.hass.bus.async_fire(EVENT_TEMP_CODE, {
+            "type": "used", "property_id": prop[CONF_PROP_ID], "property_name": prop[CONF_PROP_NAME], "key": key,
+            "date": when.isoformat(), "single_use": bool(rec.get("single_use"))})
+        if prop.get(CONF_TEMP_NOTIFY_USE, True) and dt_util.utcnow() - when < timedelta(hours=3):
+            msg = "temp_used_single" if rec.get("single_use") else "temp_used"
+            notify_home(main, prop, tr(main.lang, msg, label=rec.get("label") or "—", time=f"{dt_util.as_local(when):%H:%M}",
+                                       name=prop[CONF_PROP_NAME]))
+    main.async_update_listeners()
+    return True

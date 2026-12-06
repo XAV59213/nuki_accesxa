@@ -19,6 +19,33 @@ blueprint:
       default: false
       selector:
         boolean: {}
+    offer_code:
+      name: Proposer un code temporaire / Offer a temporary code
+      description: >-
+        Envoie une notification avec le bouton « Créer un code 2 h » (maison principale uniquement). Le code n'apparaît jamais dans la notification : il s'affiche dans la carte, pour un administrateur.
+
+        Sends a notification with a "Create a 2 h code" button (primary homes only). The code never appears in the notification: it is shown in the card, to an administrator.
+      default: false
+      selector:
+        boolean: {}
+    offer_property:
+      name: Maison concernée par le code / Home for the code
+      description: >-
+        Identifiant de la maison principale (visible dans les attributs de ses entités ou dans la carte). Requis si le bouton est proposé.
+
+        Primary home identifier (visible in its entities' attributes or in the card). Required when the button is offered.
+      default: ""
+      selector:
+        text: {}
+    offer_notify:
+      name: Service de notification / Notification service
+      description: >-
+        Service notify de l'appli mobile, par exemple notify.mobile_app_telephone (les boutons n'existent que sur l'appli Home Assistant).
+
+        Mobile app notify service, for example notify.mobile_app_phone (buttons only exist in the Home Assistant app).
+      default: ""
+      selector:
+        text: {}
     notify_action:
       name: Actions à exécuter / Actions to run
       description: Notification, carillon, caméra, etc. / Notification, chime, camera, etc.
@@ -41,6 +68,9 @@ max_exceeded: silent
 
 variables:
   only_suppressed: !input only_when_suppressed
+  offer_code: !input offer_code
+  offer_property: !input offer_property
+  offer_notify: !input offer_notify
 
 triggers:
   - trigger: event
@@ -64,6 +94,20 @@ actions:
         à {{ as_timestamp(trigger.event.data.date) | timestamp_custom('%H:%M') }}.
         {% if trigger.event.data.suppressed %}Sonnerie coupée.{% endif %}
         {% endif %}
+  - alias: Proposer un code temporaire / Offer a temporary code
+    if:
+      - condition: template
+        value_template: "{{ offer_code and offer_property and offer_notify }}"
+    then:
+      - action: "{{ offer_notify }}"
+        data:
+          title: Nuki Accès XA
+          message: "{{ message }}"
+          data:
+            tag: "nax_ring_{{ offer_property }}"
+            actions:
+              - action: "NAX|temp|{{ offer_property }}|120"
+                title: "{{ 'Create a 2 h code' if language == 'en' else 'Créer un code 2 h' }}"
   - alias: Exécuter / Run
     choose: []
     default: !input notify_action

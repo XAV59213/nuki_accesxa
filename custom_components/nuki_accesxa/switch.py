@@ -13,7 +13,8 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .api import NukiApiError
-from .const import CONF_ENABLE_OPENER, CONF_PROP_ID, CONF_PROP_NAME, DOMAIN
+from . import autolock_ha, vacation_ha
+from .const import CONF_ENABLE_OPENER, CONF_PROP_ID, CONF_PROP_NAME, DOMAIN, RESIDENCE_PRIMARY
 from .entity import LockEntityBase
 from .lock_coordinator import NukiLockCoordinator
 from .coordinator import NukiLocationCoordinator
@@ -28,6 +29,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: NukiConfigEntry, async_a
     async_add_entities(
         ProfileSwitch(main, p[CONF_PROP_ID], p[CONF_PROP_NAME], prof.id, prof.label)
         for p in main.properties for prof in main.profiles_of(p)
+    )
+    async_add_entities(
+        cls(main, p[CONF_PROP_ID], p[CONF_PROP_NAME])
+        for p in main.properties if main.residence_type(p) == RESIDENCE_PRIMARY
+        for cls in (AutoLockSwitch, VacationSwitch)
     )
     if main.manage_existing:
         _setup_existing_switches(entry, async_add_entities)
@@ -162,6 +168,68 @@ class ProfileSwitch(PropertyEntity, SwitchEntity):
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self.coordinator.async_set_profile_enabled(self._property_id, self._profile_id, False)
+
+
+class AutoLockSwitch(PropertyEntity, SwitchEntity):
+    """Verrouillage automatique quand tout le monde est parti (désactivé par défaut ; ne déverrouille jamais)."""
+
+    _attr_translation_key = "auto_lock"
+
+    def __init__(self, coordinator: NukiLocationCoordinator, property_id: str, name: str) -> None:
+        super().__init__(coordinator, property_id, name)
+        self._attr_unique_id = f"{property_id}_auto_lock"
+
+    @property
+    def is_on(self) -> bool:
+        return autolock_ha.is_enabled(self.coordinator, self._property_id)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        prop = self.coordinator.prop_by_id(self._property_id)
+        if prop is None:
+            return None
+        st = autolock_ha.status(self.coordinator, prop)
+        return {"status": st["state"], "away_minutes": st["away_minutes"], "delay_minutes": st["delay"],
+                "skip_visitors": st["skip_visitors"], "last_auto_lock": st["last"]}
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await autolock_ha.async_set_enabled(self.coordinator, self._property_id, True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await autolock_ha.async_set_enabled(self.coordinator, self._property_id, False)
+
+
+class VacationSwitch(PropertyEntity, SwitchEntity):
+    """Mode vacances : activé = accès suspendus (jamais supprimés) ; désactivé = état d'avant rétabli.
+
+    Allumer ici démarre un mode manuel (sans date de fin). Les dates prévues et la confirmation se règlent dans la carte
+    ou par l'action ``set_vacation_mode``.
+    """
+
+    _attr_translation_key = "vacation_mode"
+
+    def __init__(self, coordinator: NukiLocationCoordinator, property_id: str, name: str) -> None:
+        super().__init__(coordinator, property_id, name)
+        self._attr_unique_id = f"{property_id}_vacation_mode"
+
+    @property
+    def is_on(self) -> bool:
+        return vacation_ha.is_active(self.coordinator, self._property_id)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        prop = self.coordinator.prop_by_id(self._property_id)
+        if prop is None:
+            return None
+        st = vacation_ha.status(self.coordinator, prop)
+        return {"status": st["state"], "start": st["start"], "end": st["end"], "suspended": st["suspended"],
+                "to_process": st["todo"], "waiting_guard": st["waiting_guard"], "skipped_option": st["skipped_option"]}
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await vacation_ha.async_set(self.coordinator, self._property_id, True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await vacation_ha.async_set(self.coordinator, self._property_id, False)
 
 
 _API_ERROR = "api_error"  # clé d'exception (section « exceptions »)

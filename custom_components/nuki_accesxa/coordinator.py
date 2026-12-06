@@ -47,10 +47,12 @@ from .const import (
     KEYPAD_CODE_SOFT_LIMIT, KEYPAD_CODE_WARN, PENDING_TTL_SECONDS, STORAGE_VERSION,
     ACCOUNT_USERS_REFRESH_MINUTES, CONF_MANAGE_EXISTING, CONF_INVALID_THRESHOLD, CONF_INVALID_WINDOW,
     DEFAULT_INVALID_THRESHOLD, DEFAULT_INVALID_WINDOW, EXISTING_CHANGES_MAX, EXISTING_CHANGES_WINDOW,
-    CONF_PROFILE_DEVICES, CONF_TURNOVER, CONF_SHOW_IMPORTED, IMPORTED_HISTORY_MAX, CONF_ALLOW_REVEAL,
+    CONF_PROFILE_DEVICES, CONF_TURNOVER, CONF_SHOW_IMPORTED, IMPORTED_HISTORY_MAX, CONF_ALLOW_REVEAL, API_PAUSE,
 )
+from . import autolock_ha, children_ha, tempcodes_ha, vacation_ha
+from .notify_ha import async_start_actions
 from .household_ha import (
-    async_check_missed, async_extend_profile, async_start_family_watch, household as household_view, note_pass,
+    async_check_missed, async_extend_profile, async_start_family_watch, attached_here, household as household_view, note_pass,
 )
 from .ical import Reservation
 from .location import location_info
@@ -67,7 +69,6 @@ from .rotation import (
 )
 
 _LOGGER = logging.getLogger(__name__)
-API_PAUSE = 0.5  # s entre deux écritures (limite ≈ 4 req/s)
 
 
 _UNLOCK_ACTIONS = frozenset({"unlock", "unlatch", "lock_n_go", "lock_n_go_unlatch", "opener_open"})
@@ -117,6 +118,8 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
         self._existing_changes: list[datetime] = []
         self._auth_links: dict[str, list[dict[str, Any]]] = {}  # serrure -> [{accountUserId}] (liaisons seulement)
         self._unsub_tick = None
+        self.locks: Any = None  # NukiLockCoordinator (renseigné par __init__ après sa création)
+        self.autolock_rt: dict[str, Any] = {}  # verrouillage auto : état mémoire par maison
         self._only_deletes = False
         self._windows: dict[str, tuple[datetime, datetime] | None] = {}
         self._turnover: dict[str, list[tuple[datetime, datetime]]] = {}  # logement -> créneaux de ménage
@@ -205,8 +208,12 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
     def residence_type(prop: dict[str, Any]) -> str:
         return prop.get(CONF_RESIDENCE_TYPE, RESIDENCE_RENTAL)
 
-    def profiles_of(self, prop: dict[str, Any]) -> list[Profile]:
+    def profiles_of(self, prop: dict[str, Any], *, effective: bool = True) -> list[Profile]:
+        """Profils du logement. ``effective`` superpose le mode vacances (profils suspendus) à la configuration."""
         profiles = load_profiles(prop.get(CONF_PROFILES))
+        held = vacation_ha.suspended_profiles(self, prop[CONF_PROP_ID]) if effective else set()
+        if held:
+            profiles = [replace(p, enabled=False) if p.id in held else p for p in profiles]
         ts = parse_turnover(prop.get(CONF_TURNOVER))
         if ts.enabled and ts.profile_id:
             profiles = [replace(p, turnover=True) if p.id == ts.profile_id else p for p in profiles]
@@ -270,6 +277,8 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
         )
         self.entry.async_on_unload(self._unsub_tick)
         async_start_family_watch(self)
+        children_ha.async_start_children_watch(self)
+        async_start_actions(self)
 
     async def _save(self) -> None:
         await self._store.async_save(self._stored)
@@ -452,6 +461,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
             if plan.creates or plan.updates or plan.deletes:
                 await asyncio.sleep(API_PAUSE)
                 auths_by_lock[lock] = await self.api.async_get_auths(lock)  # état après écritures
+        await tempcodes_ha.async_sweep_orphans(self, prop, auths_by_lock)
         await self._sync_profiles(now, prop, state, auths_by_lock, used)
         self._index_auths(state, settings, auths_by_lock, now)
 
@@ -659,6 +669,8 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
         pending = self._stored.get("pending", {})
         last = self._stored.get("profile_last", {})
         out: list[dict[str, Any]] = []
+        raw_enabled = {p.id: p.enabled for p in self.profiles_of(prop, effective=False)}
+        held = vacation_ha.suspended_profiles(self, pid)
         for p in self.profiles_of(prop):
             window = self._windows.get(p.id) if p.calendar_driven else None
             members: list[dict[str, Any]] = []
@@ -678,7 +690,8 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
             agg = "pending" if "pending" in statuses else (statuses[0] if statuses else "scheduled")
             passes = [m["last_pass"] for m in members if m["last_pass"]]
             out.append({
-                "id": p.id, "kind": p.kind, "label": p.label, "enabled": p.enabled, "status": agg,
+                "id": p.id, "kind": p.kind, "label": p.label, "enabled": raw_enabled.get(p.id, p.enabled), "status": agg,
+                "vacation": p.id in held,
                 "weekdays": list(p.weekdays), "time_from": profile_to_dict(p)["time_from"], "time_until": profile_to_dict(p)["time_until"],
                 "date_from": p.date_from.isoformat() if p.date_from else None, "date_to": p.date_to.isoformat() if p.date_to else None,
                 "calendar_entity": p.calendar_entity, "notify": p.notify, "notify_member": p.notify_member,
@@ -692,6 +705,9 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
         """Enregistre un passage d'un code de profil (dernier passage, historique, événement, notifications)."""
         if not (ev.profile_key and ev.category in ("lock", "opener") and ev.success and ev.trigger == "keypad" and ev.action in _UNLOCK_ACTIONS):
             return
+        if ev.profile_key in tempcodes_ha.records(self):  # code temporaire : premier passage (jamais un profil)
+            await tempcodes_ha.async_note_use(self, ev.profile_key, ev.date)
+            return
         for prop in self.properties_of_lock(lock_id):
             slot = next((s for s in self.slots_of(prop) if s.key == ev.profile_key), None)
             if slot is None:
@@ -703,6 +719,8 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
             if last.get(skey) and last[skey] >= when:
                 return
             last[skey] = when
+            if self.residence_type(prop) == RESIDENCE_PRIMARY:
+                await children_ha.async_pass(self, prop, slot.person, ev.date, "fingerprint" if ev.source == "fingerprint" else "keypad_code")
             hist = self._stored.setdefault("profile_history", [])
             outside = note_pass(self, prop, slot.profile, ev.date, self.person_name(slot.person) or slot.profile.label) \
                 if self.residence_type(prop) == RESIDENCE_PRIMARY and not silent else False
@@ -856,9 +874,20 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
             method = "fingerprint" if ev.source == "fingerprint" else {13: "keypad_code", 0: "app", 5: "badge"}.get(meta.get("type"), "unknown")
             before = len(self._stored.get("imported_history", []))
             self._record_imported(lock_id, ev.auth_id, ev.date.isoformat(), ev.action, method)
+            await self._child_pass_of_adopted(lock_id, ev.auth_id, ev.date, method)
             changed = changed or len(self._stored.get("imported_history", [])) != before
         if changed:
             await self._save()
+
+    async def _child_pass_of_adopted(self, lock_id: str, auth_id: str, when: datetime, method: str) -> None:
+        """Passage d'un accès adopté (appli, empreinte, télécommande, badge) rattaché à une personne : retour d'un enfant ?"""
+        rec = self.adoptions.get(str(auth_id)) or {}
+        person = rec.get("person")
+        if not person:
+            return
+        for prop in self.properties_of_lock(lock_id):
+            if self.residence_type(prop) == RESIDENCE_PRIMARY and attached_here(self, prop, rec.get("property_id"), lock_id):
+                await children_ha.async_pass(self, prop, person, when, method)
 
     def _imported_journal(self, property_id: str | None, profile_id: str | None) -> list[dict[str, Any]]:
         out: list[dict[str, Any]] = []
@@ -1011,6 +1040,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
             if ev.actor_type != "fob" or not ev.success or not ev.auth_id or ev.auth_id in seen:
                 continue
             seen.add(ev.auth_id)
+            await self._child_pass_of_adopted(lock_id, ev.auth_id, ev.date, "fob")
             meta = index.get(ev.auth_id) or {}
             uses.append({
                 "id": ev.auth_id, "type": 2, "name": meta.get("name"),
@@ -1171,6 +1201,14 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
             return
         now = dt_util.utcnow()
         await async_check_missed(self, now)
+        for step in (children_ha.async_check_children, autolock_ha.async_check_autolock, tempcodes_ha.async_sweep,
+                     vacation_ha.async_vacation_tick):
+            try:
+                await step(self, now)
+            except HomeAssistantError:
+                _LOGGER.warning("Home feature step %s failed", step.__name__)
+            except NukiApiError:
+                _LOGGER.warning("Home feature step %s: Nuki error", step.__name__)
         first = not self._stored.get("init")
         changed = first
         for state in self.data.values():
