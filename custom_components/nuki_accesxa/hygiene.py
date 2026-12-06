@@ -12,6 +12,7 @@ from typing import Any, Iterable
 _PROPERTY_UID = re.compile(
     r"^(?!lock_)(?P<pid>.+?)_(?:occupied|calendar|occupancy|next_arrival|actual_arrival|current_stay"
     r"|family_presence|someone_home|last_opened_by|last_opened_at|access_plan|auto_lock|vacation_mode|night_mode|weekly_report|entries_week|temp_codes"
+    r"|door_left_open|door_last_opening|door_ack|door_snooze|cleaning_code_active|next_cleaning|welcome_message"
     r"|member_[a-z0-9_]+|child_[a-z0-9_]+"
     r"|\d+_keypad_codes|profile_(?P<prof>[0-9a-f]{8})_(?:status|enabled))$"
 )
@@ -51,7 +52,9 @@ def stale_unique_ids(
 
 
 # Entités propres au type de logement : ``<id_logement>_<suffixe>`` (location) ou ``<id_logement>_<suffixe>`` (principale).
-RENTAL_ONLY: tuple[str, ...] = ("occupied", "calendar", "occupancy", "next_arrival", "actual_arrival", "current_stay")
+RENTAL_ONLY: tuple[str, ...] = (
+    "occupied", "calendar", "occupancy", "next_arrival", "actual_arrival", "current_stay", "cleaning_code_active", "next_cleaning",
+    "welcome_message")
 PRIMARY_ONLY: tuple[str, ...] = (
     "family_presence", "someone_home", "last_opened_by", "last_opened_at", "access_plan", "auto_lock", "vacation_mode", "night_mode", "weekly_report", "entries_week",
     "temp_codes")

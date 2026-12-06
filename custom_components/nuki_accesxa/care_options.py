@@ -22,7 +22,15 @@ from .const import (
     CONF_CHILD_NOTIFY_LATE, CONF_NOTIFY_TARGETS, CONF_RETURN_GRACE, CONF_RETURN_SCHEDULE, CONF_RETURN_SKIP,
     CONF_RETURN_WORKDAY, CONF_TEMP_NOTIFY_USE, CONF_VACATION_FAMILY, CONF_VACATION_KEEP, CONF_VACATION_NOTIFY,
     DEFAULT_AUTOLOCK_DELAY, DEFAULT_RETURN_GRACE,
+    CONF_CLEANER_AFTER, CONF_CLEANER_BEFORE, CONF_CLEANER_DEFAULT_HOURS, CONF_CLEANER_ENABLED, CONF_CLEANER_MAX_HOURS,
+    CONF_CLEANER_NOTIFY, CONF_DOOR_DELAY, CONF_DOOR_NOTIFY, CONF_DOOR_REMIND, CONF_DOOR_REMIND_MAX, CONF_DOOR_SNOOZE,
+    CONF_DOOR_STRONG, CONF_DOOR_STRONG_DELAY, CONF_WELCOME_GUESS_NAME, CONF_WELCOME_INSTRUCTIONS, CONF_WELCOME_TEMPLATE,
+    CONF_WELCOME_WIFI, DEFAULT_CLEANER_AFTER, DEFAULT_CLEANER_BEFORE, DEFAULT_CLEANER_DEFAULT_HOURS, DEFAULT_CLEANER_MAX_HOURS,
+    DEFAULT_DOOR_REMIND, DEFAULT_DOOR_REMIND_MAX, DEFAULT_DOOR_SNOOZE, DEFAULT_DOOR_STRONG_DELAY, WELCOME_TEMPLATE_MAX,
+    WELCOME_TEXT_MAX,
 )
+from .welcome import FIELDS, clean_text, render
+from .welcome_texts import DEFAULT_TEMPLATES
 from .homecare import DAYS, parse_schedule, schedule_to_dict
 
 # Clés enregistrées par formulaire : toute clé absente de la saisie est retirée (champ vidé = réglage supprimé).
@@ -37,8 +45,13 @@ PHOTO_KEYS = (CONF_PHOTO_ENABLED, CONF_PHOTO_CAMERA, CONF_PHOTO_DELAY, CONF_PHOT
 NIGHT_KEYS = (CONF_NIGHT_START, CONF_NIGHT_END, CONF_NIGHT_FAMILY, CONF_NIGHT_SILENT, CONF_NIGHT_OPEN_MIN, CONF_NIGHT_NOTIFY)
 REPORT_KEYS = (CONF_REPORT_ENABLED, CONF_REPORT_DAY, CONF_REPORT_TIME, CONF_REPORT_PERSISTENT)
 BATTERY_KEYS = (CONF_BATTERY_REMIND_DAYS, CONF_BATTERY_WINDOW)
+DOOR_KEYS = (CONF_DOOR_DELAY, CONF_DOOR_REMIND, CONF_DOOR_REMIND_MAX, CONF_DOOR_SNOOZE, CONF_DOOR_STRONG, CONF_DOOR_STRONG_DELAY,
+             CONF_DOOR_NOTIFY)
+CLEANER_KEYS = (CONF_CLEANER_ENABLED, CONF_CLEANER_AFTER, CONF_CLEANER_BEFORE, CONF_CLEANER_DEFAULT_HOURS, CONF_CLEANER_MAX_HOURS,
+                CONF_CLEANER_NOTIFY)
+WELCOME_KEYS = (CONF_WELCOME_TEMPLATE, CONF_WELCOME_INSTRUCTIONS, CONF_WELCOME_WIFI, CONF_WELCOME_GUESS_NAME)
 CARE_KEYS = (CHILDREN_KEYS + AUTOLOCK_KEYS + TEMP_KEYS + VACATION_KEYS + NOTIFY_KEYS + PHOTO_KEYS + NIGHT_KEYS + REPORT_KEYS
-             + BATTERY_KEYS)
+             + BATTERY_KEYS + DOOR_KEYS + CLEANER_KEYS + WELCOME_KEYS)
 DAY_FIELDS = {d: f"return_{d}" for d in DAYS}
 SKIP_DOMAINS = ["calendar", "binary_sensor", "input_boolean", "schedule", "switch"]
 
@@ -230,6 +243,91 @@ def clean_targets(values: Any) -> list[str]:
         if text.startswith("notify.") and len(text) > 7 and all(c.isalnum() or c == "_" for c in text[7:]):
             out.append(text)
     return list(dict.fromkeys(out))
+
+
+
+# ------------------------------------------------------------------ porte restée ouverte (location et maison principale)
+def door_schema(d: dict[str, Any], global_delay: int) -> vol.Schema:
+    return vol.Schema({
+        vol.Required(CONF_DOOR_DELAY, default=d.get(CONF_DOOR_DELAY, global_delay)): vol.All(vol.Coerce(int), vol.Range(min=1, max=240)),
+        vol.Required(CONF_DOOR_REMIND, default=d.get(CONF_DOOR_REMIND, DEFAULT_DOOR_REMIND)): vol.All(
+            vol.Coerce(int), vol.Range(min=0, max=240)),
+        vol.Required(CONF_DOOR_REMIND_MAX, default=d.get(CONF_DOOR_REMIND_MAX, DEFAULT_DOOR_REMIND_MAX)): vol.All(
+            vol.Coerce(int), vol.Range(min=0, max=20)),
+        vol.Required(CONF_DOOR_SNOOZE, default=d.get(CONF_DOOR_SNOOZE, DEFAULT_DOOR_SNOOZE)): vol.All(
+            vol.Coerce(int), vol.Range(min=5, max=720)),
+        vol.Required(CONF_DOOR_STRONG, default=d.get(CONF_DOOR_STRONG, True)): bool,
+        vol.Required(CONF_DOOR_STRONG_DELAY, default=d.get(CONF_DOOR_STRONG_DELAY, DEFAULT_DOOR_STRONG_DELAY)): vol.All(
+            vol.Coerce(int), vol.Range(min=1, max=60)),
+        vol.Required(CONF_DOOR_NOTIFY, default=d.get(CONF_DOOR_NOTIFY, True)): bool,
+    })
+
+
+def door_to_prop(user_input: dict[str, Any]) -> dict[str, Any]:
+    return {
+        CONF_DOOR_DELAY: int(user_input[CONF_DOOR_DELAY]), CONF_DOOR_REMIND: int(user_input[CONF_DOOR_REMIND]),
+        CONF_DOOR_REMIND_MAX: int(user_input[CONF_DOOR_REMIND_MAX]), CONF_DOOR_SNOOZE: int(user_input[CONF_DOOR_SNOOZE]),
+        CONF_DOOR_STRONG: bool(user_input[CONF_DOOR_STRONG]), CONF_DOOR_STRONG_DELAY: int(user_input[CONF_DOOR_STRONG_DELAY]),
+        CONF_DOOR_NOTIFY: bool(user_input[CONF_DOOR_NOTIFY]),
+    }
+
+
+# ------------------------------------------------------------------ code ménage automatique (locations)
+def cleaner_schema(d: dict[str, Any]) -> vol.Schema:
+    return vol.Schema({
+        vol.Required(CONF_CLEANER_ENABLED, default=d.get(CONF_CLEANER_ENABLED, False)): bool,
+        vol.Required(CONF_CLEANER_AFTER, default=d.get(CONF_CLEANER_AFTER, DEFAULT_CLEANER_AFTER)): vol.All(
+            vol.Coerce(int), vol.Range(min=0, max=720)),
+        vol.Required(CONF_CLEANER_BEFORE, default=d.get(CONF_CLEANER_BEFORE, DEFAULT_CLEANER_BEFORE)): vol.All(
+            vol.Coerce(int), vol.Range(min=0, max=720)),
+        vol.Required(CONF_CLEANER_DEFAULT_HOURS, default=d.get(CONF_CLEANER_DEFAULT_HOURS, DEFAULT_CLEANER_DEFAULT_HOURS)): vol.All(
+            vol.Coerce(int), vol.Range(min=1, max=24)),
+        vol.Required(CONF_CLEANER_MAX_HOURS, default=d.get(CONF_CLEANER_MAX_HOURS, DEFAULT_CLEANER_MAX_HOURS)): vol.All(
+            vol.Coerce(int), vol.Range(min=1, max=48)),
+        vol.Required(CONF_CLEANER_NOTIFY, default=d.get(CONF_CLEANER_NOTIFY, True)): bool,
+    })
+
+
+def cleaner_to_prop(user_input: dict[str, Any]) -> dict[str, Any]:
+    return {
+        CONF_CLEANER_ENABLED: bool(user_input[CONF_CLEANER_ENABLED]), CONF_CLEANER_AFTER: int(user_input[CONF_CLEANER_AFTER]),
+        CONF_CLEANER_BEFORE: int(user_input[CONF_CLEANER_BEFORE]),
+        CONF_CLEANER_DEFAULT_HOURS: int(user_input[CONF_CLEANER_DEFAULT_HOURS]),
+        CONF_CLEANER_MAX_HOURS: int(user_input[CONF_CLEANER_MAX_HOURS]), CONF_CLEANER_NOTIFY: bool(user_input[CONF_CLEANER_NOTIFY]),
+    }
+
+
+# ------------------------------------------------------------------ message d'accueil prêt (locations)
+def welcome_schema(d: dict[str, Any]) -> vol.Schema:
+    template = d.get(CONF_WELCOME_TEMPLATE) or DEFAULT_TEMPLATES["fr"]
+    return vol.Schema({
+        vol.Required(CONF_WELCOME_TEMPLATE, description={"suggested_value": template}): vol.All(
+            selector.TextSelector(selector.TextSelectorConfig(multiline=True)), vol.Length(max=WELCOME_TEMPLATE_MAX)),
+        vol.Optional(CONF_WELCOME_INSTRUCTIONS, description={"suggested_value": d.get(CONF_WELCOME_INSTRUCTIONS) or ""}): vol.All(
+            selector.TextSelector(selector.TextSelectorConfig(multiline=True)), vol.Length(max=WELCOME_TEXT_MAX)),
+        vol.Optional(CONF_WELCOME_WIFI, description={"suggested_value": d.get(CONF_WELCOME_WIFI) or ""}): vol.All(
+            selector.TextSelector(selector.TextSelectorConfig(multiline=True)), vol.Length(max=WELCOME_TEXT_MAX)),
+        vol.Required(CONF_WELCOME_GUESS_NAME, default=d.get(CONF_WELCOME_GUESS_NAME, True)): bool,
+    })
+
+
+def welcome_unknown_fields(template: str) -> list[str]:
+    """Marqueurs ``{…}`` du modèle qui ne sont pas reconnus (faute de frappe) : la saisie est refusée."""
+    return render(template, {k: "" for k in FIELDS})[1]
+
+
+def welcome_to_prop(user_input: dict[str, Any]) -> dict[str, Any]:
+    out: dict[str, Any] = {CONF_WELCOME_GUESS_NAME: bool(user_input.get(CONF_WELCOME_GUESS_NAME, True))}
+    for key, limit in ((CONF_WELCOME_TEMPLATE, WELCOME_TEMPLATE_MAX), (CONF_WELCOME_INSTRUCTIONS, WELCOME_TEXT_MAX),
+                       (CONF_WELCOME_WIFI, WELCOME_TEXT_MAX)):
+        text = clean_text(user_input.get(key), limit)
+        if text:
+            out[key] = text
+    return out
+
+
+def welcome_fields_text() -> str:
+    return ", ".join("{" + k + "}" for k in FIELDS)
 
 
 def apply(prop: dict[str, Any], keys: tuple[str, ...], values: dict[str, Any]) -> dict[str, Any]:

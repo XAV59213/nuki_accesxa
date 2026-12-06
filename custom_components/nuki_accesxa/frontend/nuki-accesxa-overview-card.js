@@ -1,7 +1,7 @@
 /* Nuki Accès XA — carte « Vue d'ensemble » : tous les logements d'un coup d'œil + page Statut.
  * JS pur, thèmes clair/sombre via les variables CSS de Home Assistant (couleur d'accent configurable).
  * Aucun code Keypad, aucun nom de voyageur : dates, occupation, serrures, compteurs de codes, état de la synchronisation. */
-const NOC_VERSION = "0.12.1";
+const NOC_VERSION = "0.13.0";
 const NOC_I18N = {
   fr: {
     title: "Nuki Accès XA", loading: "Chargement…", error: "Erreur", no_property: "Aucun logement configuré.",
@@ -25,6 +25,8 @@ const NOC_I18N = {
       issue: { calendar_unreachable: "Calendrier injoignable", no_keypad: "Keypad non appairé", mass_delete_blocked: "Suppression de masse bloquée", code_limit: "Limite de codes atteinte", code_limit_near: "Limite de codes proche", invalid_code: "Tentatives de code refusées", unmanaged_auth_created: "Nouvelle autorisation extérieure", door_left_open: "Porte restée ouverte", door_locked_open: "Porte ouverte, serrure verrouillée", webhook_not_authorized: "Webhook non autorisé" },
       sync_now: "Synchroniser maintenant", syncing: "Synchronisation…", admin_only: "Réservé aux administrateurs",
     },
+    dr: { open_for: "Porte ouverte depuis {n} min", left: "Porte restée ouverte", closed: "Porte fermée", ack: "Pris en compte", snooze: "Reporter {n} min", acked: "pris en compte", snoozed: "reporté", strong: "Alerte renforcée", reminders: "{n} rappel(s)", last: "Dernière ouverture", never: "jamais", reasons: { night: "mode nuit", away: "tout le monde est parti", vacation: "mode vacances", vacant: "location vide" } },
+    cl: { title: "Code ménage", next: "Prochain ménage", none: "Aucun ménage prévu", from: "du", to: "au", guard: "Écritures Nuki : {u}/{l} par heure", st: { waiting: "en attente du départ", pending: "à créer", scheduled: "planifié", active: "actif", ended: "terminé", blocked: "bloqué (limite)", skipped: "ignoré", too_short: "créneau trop court", overlap: "séjour qui se chevauche" } },
     ed: { title: "Titre", view: "Vue", homes: "Logements", status: "Statut", days: "Fenêtre de la frise", d7: "7 jours", d14: "14 jours", show_tabs: "Afficher les onglets", show_locks: "Afficher les serrures", accent: "Couleur d'accent", language: "Langue", auto: "Automatique" },
   },
   en: {
@@ -49,6 +51,8 @@ const NOC_I18N = {
       issue: { calendar_unreachable: "Calendar unreachable", no_keypad: "Keypad not paired", mass_delete_blocked: "Mass deletion blocked", code_limit: "Code limit reached", code_limit_near: "Code limit close", invalid_code: "Refused code attempts", unmanaged_auth_created: "New outside authorization", door_left_open: "Door left open", door_locked_open: "Door open while locked", webhook_not_authorized: "Webhook not authorized" },
       sync_now: "Synchronise now", syncing: "Synchronising…", admin_only: "Administrators only",
     },
+    dr: { open_for: "Door open for {n} min", left: "Door left open", closed: "Door closed", ack: "Got it", snooze: "Snooze {n} min", acked: "acknowledged", snoozed: "snoozed", strong: "Stronger alert", reminders: "{n} reminder(s)", last: "Last opening", never: "never", reasons: { night: "night mode", away: "everyone is away", vacation: "vacation mode", vacant: "vacant rental" } },
+    cl: { title: "Cleaning code", next: "Next cleaning", none: "No cleaning planned", from: "from", to: "to", guard: "Nuki writes: {u}/{l} per hour", st: { waiting: "waiting for departure", pending: "to create", scheduled: "scheduled", active: "active", ended: "ended", blocked: "blocked (limit)", skipped: "skipped", too_short: "slot too short", overlap: "overlapping stay" } },
     ed: { title: "Title", view: "View", homes: "Properties", status: "Status", days: "Timeline window", d7: "7 days", d14: "14 days", show_tabs: "Show tabs", show_locks: "Show locks", accent: "Accent colour", language: "Language", auto: "Automatic" },
   },
 };
@@ -137,7 +141,7 @@ class NukiAccesXaOverviewCard extends HTMLElement {
   _timeline(p, stays, slots, t) {
     const n = this._days(), today = nocDay(new Date());
     const mine = stays.filter((s) => s.property_id === p.id);
-    const clean = new Set(slots.filter((x) => x.property_id === p.id && (x.turnover || x.kind === "cleaning")).map((x) => x.date));
+    const clean = new Set(slots.filter((x) => x.property_id === p.id && (x.turnover || x.cleaner || x.kind === "cleaning")).map((x) => x.date));
     const loc = nocLocale(this._hass, this._config);
     let cells = "";
     for (let i = 0; i < n; i++) {
@@ -162,6 +166,32 @@ class NukiAccesXaOverviewCard extends HTMLElement {
     const codes = used == null ? "" : `<span class="codes ${lvl}" title="${nocEsc(t.codes)}"><span class="cb"><i style="width:${Math.min(100, Math.round(used / lim * 100))}%"></i></span><b>${used}</b>/${lim}</span>`;
     return `<div class="lk"><span class="lkn"><ha-icon icon="${NOC_LS_ICON[ls] || "mdi:lock-question"}"></ha-icon>${nocEsc(t.ls[ls] || ls)}</span>${s.online === false ? `<span class="chip bad">${t.offline}</span>` : ""}${door}${bat}${s.keypad_battery_critical ? `<span class="chip bad">Keypad ${t.critical}</span>` : ""}${codes}</div>`;
   }
+  _doorHtml(p, t) {
+    const d = p.door, D = t.dr; if (!d || !d.watched) return "";
+    const chips = [];
+    if (!d.open) {
+      chips.push(`<span class="chip"><ha-icon icon="mdi:door-closed"></ha-icon>${nocEsc(D.closed)}</span>`);
+      if (d.last_opening) chips.push(`<span class="chip"><ha-icon icon="mdi:history"></ha-icon>${nocEsc(D.last)} · ${nocEsc(this._fmtDateTime(d.last_opening))}</span>`);
+      return `<div class="pr dr">${chips.join("")}</div>`;
+    }
+    const cls = d.left_open ? (d.strong ? "bad" : "warn") : "";
+    chips.push(`<span class="chip ${cls}"><ha-icon icon="mdi:door-open"></ha-icon>${nocEsc(d.left_open ? D.left : nocFill(D.open_for, { n: d.open_minutes }))}${d.left_open ? " · " + nocEsc(nocFill(D.open_for, { n: d.open_minutes })) : ""}</span>`);
+    if (d.left_open && d.strong) chips.push(`<span class="chip bad"><ha-icon icon="mdi:alert"></ha-icon>${nocEsc(D.strong)}</span>`);
+    for (const r of d.reasons || []) chips.push(`<span class="chip warn">${nocEsc(D.reasons[r] || r)}</span>`);
+    if (d.reminders) chips.push(`<span class="chip">${nocEsc(nocFill(D.reminders, { n: d.reminders }))}</span>`);
+    if (d.acknowledged) chips.push(`<span class="chip free">${nocEsc(D.acked)}</span>`);
+    else if (d.snoozed) chips.push(`<span class="chip free">${nocEsc(D.snoozed)}</span>`);
+    const admin = this._ov?.is_admin;
+    const btns = d.left_open ? `<span class="dact"><button class="sbtn" data-door="ack" data-pid="${nocEsc(p.id)}"><ha-icon icon="mdi:bell-check"></ha-icon>${nocEsc(D.ack)}</button><button class="sbtn" data-door="snooze" data-pid="${nocEsc(p.id)}" data-min="${Number(d.snooze_minutes) || 30}"><ha-icon icon="mdi:bell-sleep"></ha-icon>${nocEsc(nocFill(D.snooze, { n: Number(d.snooze_minutes) || 30 }))}</button></span>` : "";
+    return `<div class="pr dr">${chips.join("")}${admin ? btns : ""}</div>`;
+  }
+  _cleanerHtml(p, t) {
+    const c = p.cleaner, C = t.cl; if (!c || !c.enabled) return "";
+    const n = c.next, st = n ? (C.st[n.state] || n.state) : "";
+    const when = n && n.from && n.until ? `${C.from} ${this._fmtDateTime(n.from)} ${C.to} ${this._fmtDateTime(n.until)}` : "";
+    const g = c.guard || {}, hot = g.limit && g.used >= g.limit;
+    return `<div class="pr cl"><span class="chip ${c.active ? "free" : ""}"><ha-icon icon="mdi:broom"></ha-icon>${nocEsc(C.title)} · ${n ? nocEsc(st) : nocEsc(C.none)}</span>${when ? `<span class="muted">${nocEsc(when)}</span>` : ""}${hot ? `<span class="chip warn">${nocEsc(nocFill(C.guard, { u: g.used, l: g.limit }))}</span>` : ""}</div>`;
+  }
   _homeHtml(p, ov, t) {
     const rental = p.residence_type !== "primary";
     const cur = p.current, next = p.next;
@@ -174,7 +204,7 @@ class NukiAccesXaOverviewCard extends HTMLElement {
     if (rental) {
       facts.push(`<div><span class="lb">${t.arrival}</span><b>${next ? nocEsc(this._fmtDate(next.start)) : t.none}</b>${next ? `<span class="muted">${nocEsc(this._until(next.start, t))} · ${next.nights} ${t.nights}</span>` : ""}</div>`);
       facts.push(`<div><span class="lb">${t.departure}</span><b>${cur ? nocEsc(this._fmtDate(cur.end)) : next ? nocEsc(this._fmtDate(next.end)) : t.none}</b>${cur ? `<span class="muted">${nocEsc(this._until(cur.end, t))}${cur.actual_arrival ? " · " + t.real_arrival : ""}</span>` : ""}</div>`);
-      const cl = this._slots.filter((x) => x.property_id === p.id && (x.turnover || x.kind === "cleaning")).sort((a, b) => (a.date + a.from).localeCompare(b.date + b.from));
+      const cl = this._slots.filter((x) => x.property_id === p.id && (x.turnover || x.cleaner || x.kind === "cleaning")).sort((a, b) => (a.date + a.from).localeCompare(b.date + b.from));
       facts.push(`<div><span class="lb">${t.cleaning}</span><b>${cl.length ? `${cl.length} ${t.slot}` : t.none}</b><span class="muted">${cl.length ? nocEsc(`${this._fmtDate(cl[0].date + "T12:00:00")} ${cl[0].from}`) : t.no_cleaning}</span></div>`);
     }
     let family = "";
@@ -211,7 +241,7 @@ class NukiAccesXaOverviewCard extends HTMLElement {
     const profs = act.length ? `<div class="pr"><span class="lb">${t.profiles_active}</span>${act.map((x) => `<span class="chip">${nocEsc(x.label)}</span>`).join("")}</div>` : "";
     const locks = this._config.show_locks ? (p.locks || []).map((id) => this._lockHtml(id, ov, t)).join("") : "";
     return `<section class="home ${rental ? "rt" : "pm"}"><div class="hh"><h3><ha-icon icon="${rental ? "mdi:key-variant" : "mdi:home-heart"}"></ha-icon>${nocEsc(p.name)}</h3><span class="hbadges">${badge}${head}</span></div>
-      ${facts.length ? `<div class="facts">${facts.join("")}</div>` : ""}${rental ? this._timeline(p, this._stays, this._slots, t) : ""}${family}${care}${rental ? profs : ""}${locks}</section>`;
+      ${facts.length ? `<div class="facts">${facts.join("")}</div>` : ""}${rental ? this._timeline(p, this._stays, this._slots, t) : ""}${family}${care}${this._doorHtml(p, t)}${rental ? this._cleanerHtml(p, t) : ""}${rental ? profs : ""}${locks}</section>`;
   }
   _barHtml(v, max, level) { return `<span class="cb big ${level || ""}"><i style="width:${Math.min(100, Math.round(v / Math.max(1, max) * 100))}%"></i></span>`; }
   _statusHtml(t) {
@@ -294,6 +324,9 @@ class NukiAccesXaOverviewCard extends HTMLElement {
       .meter{display:flex;align-items:center;gap:10px}.meter>span:last-child{white-space:nowrap;font-size:.85rem;min-width:110px;text-align:right}
       .act{margin-top:12px;display:flex;justify-content:flex-end}
       .btn{font:inherit;display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border:0;border-radius:10px;background:var(--a);color:var(--text-primary-color,#fff);cursor:pointer}
+      .sbtn{font:inherit;display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border:1px solid var(--divider-color);border-radius:12px;background:transparent;color:var(--primary-text-color);cursor:pointer;font-size:.78rem}
+      .sbtn ha-icon{--mdc-icon-size:14px}
+      .dact{display:inline-flex;gap:6px;flex-wrap:wrap}
       .btn[disabled]{opacity:.5;cursor:not-allowed}
       .err{color:var(--error-color,#db4437);font-size:.85rem;padding:6px 0}
     </style>`;
@@ -312,6 +345,12 @@ class NukiAccesXaOverviewCard extends HTMLElement {
     const title = this._config.title ?? t.title;
     this.shadowRoot.innerHTML = `${style}<ha-card><div class="hd"><h2>${nocEsc(title)}</h2>${tabs}</div>${body}${this._error && this._ov ? `<div class="err">${nocEsc(this._error)}</div>` : ""}</ha-card>`;
     this.shadowRoot.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => { this._tab = b.dataset.tab; this._render(); }));
+    this.shadowRoot.querySelectorAll("[data-door]").forEach((b) => b.addEventListener("click", async () => {
+      try {
+        await this._hass.callService("nuki_accesxa", "acknowledge_door_open", b.dataset.door === "snooze" ? { property_id: b.dataset.pid, snooze_minutes: Number(b.dataset.min) || 30 } : { property_id: b.dataset.pid });
+      } catch (e) { this._error = e?.message || String(e); }
+      await this._load();
+    }));
     const sync = this.shadowRoot.querySelector("[data-sync]");
     if (sync) sync.addEventListener("click", () => this._syncNow());
   }

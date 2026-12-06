@@ -9,7 +9,7 @@ from homeassistant.core import HomeAssistant
 
 from .const import (
     CONF_CALENDAR_ENTITIES, CONF_CHILD_MEMBERS, CONF_ICAL_URLS, CONF_LOCKS, CONF_NOTIFY_TARGETS, CONF_RETURN_SKIP,
-    CONF_RETURN_WORKDAY, CONF_TOKEN, CONF_VACATION_KEEP,
+    CONF_RETURN_WORKDAY, CONF_TOKEN, CONF_VACATION_KEEP, CONF_WELCOME_INSTRUCTIONS, CONF_WELCOME_TEMPLATE, CONF_WELCOME_WIFI,
 )
 from .data import NukiConfigEntry
 
@@ -24,6 +24,8 @@ TO_REDACT = {
     CONF_NOTIFY_TARGETS, CONF_CHILD_MEMBERS, CONF_VACATION_KEEP, CONF_RETURN_SKIP, CONF_RETURN_WORKDAY, "return_schedule",
     # photos, nuit, bilan : caméra choisie et personnes silencieuses (entités personnelles)
     "photo_camera", "night_silent_persons",
+    # message d'accueil : texte libre (adresse, instructions, Wi-Fi) saisi par l'utilisateur
+    CONF_WELCOME_TEMPLATE, CONF_WELCOME_INSTRUCTIONS, CONF_WELCOME_WIFI,
 }
 
 
@@ -60,6 +62,11 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: NukiCon
             "battery_points": {k[-4:]: len(v.get("points") or []) for k, v in (main._stored.get("battery") or {}).items()},
             "reports_sent": len(main._stored.get("report") or {}),
         },
+        "doorwatch": {"homes": len(main._stored.get("doorwatch") or {}),
+                      "alerted": sum(1 for v in (main._stored.get("doorwatch") or {}).values() if (v.get("rec") or {}).get("alerted_at"))},
+        "cleaner": {"homes": len(main._stored.get("cleaner") or {}),
+                    "skipped": sum(len((v or {}).get("skipped") or []) for v in (main._stored.get("cleaner") or {}).values()),
+                    "hourly_changes": len(main._cleaner_changes)},
         "imported": {"adoptions": len(main.adoptions), "history": len(main._stored.get("imported_history") or [])},
         "invalid_attempt_counts": {k: len(v) for k, v in (main._stored.get("invalid_attempts") or {}).items()},
         "update_interval": {"main": str(main.update_interval), "locks": str(locks.update_interval)},

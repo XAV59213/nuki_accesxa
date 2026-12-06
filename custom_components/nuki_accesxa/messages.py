@@ -76,6 +76,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "auto_door_open": "{name} : plus personne à la maison mais la porte est restée ouverte, je ne verrouille pas.",
         "auto_visitor": "{name} : plus personne de la famille, mais une personne de passage est sans doute encore là (estimation) : pas de verrouillage.",
         "auto_failed": "{name} : le verrouillage automatique a échoué (erreur Nuki).",
+        "temp_not_synced": "Code temporaire « {label} » de {name} : absent de Nuki (non créé ou supprimé). Il n'ouvre pas la porte : recréez-le ou supprimez-le depuis la carte.",
         "temp_created": "Code temporaire créé pour {name} ({label}), valable jusqu'à {until}. Affichez-le dans la carte.",
         "temp_used": "Code temporaire « {label} » utilisé à {time} ({name}).",
         "temp_used_single": "Code temporaire « {label} » utilisé à {time} ({name}) : usage unique, il est supprimé.",
@@ -148,6 +149,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "auto_door_open": "{name}: nobody is home but the door was left open, not locking.",
         "auto_visitor": "{name}: no family left, but a visitor is probably still inside (estimate): not locking.",
         "auto_failed": "{name}: automatic locking failed (Nuki error).",
+        "temp_not_synced": "Temporary code \"{label}\" of {name} is missing on Nuki (not created or removed). It does not open the door: retry or delete it from the card.",
         "temp_created": "Temporary code created for {name} ({label}), valid until {until}. Show it in the card.",
         "temp_used": "Temporary code \"{label}\" used at {time} ({name}).",
         "temp_used_single": "Temporary code \"{label}\" used at {time} ({name}): single use, it is being deleted.",
@@ -219,7 +221,42 @@ _WATCH_EN: dict[str, str] = {
     "keypad_battery_critical": "🪫 Keypad of lock …{lock}: battery critical, replace the batteries.",
 }
 
+_DOOR_FR: dict[str, str] = {
+    "door_open_alert": "🚪 {name} : la porte est restée ouverte depuis {minutes} min.",
+    "door_open_reminder": "🚪 {name} : la porte est toujours ouverte ({minutes} min).",
+    "door_open_strong": "🚨 {name} : la porte est restée ouverte depuis {minutes} min ({reasons}).",
+    "door_open_strong_reminder": "🚨 {name} : la porte est toujours ouverte ({minutes} min, {reasons}).",
+    "door_reason_night": "mode nuit", "door_reason_away": "tout le monde est parti", "door_reason_vacation": "mode vacances",
+    "door_reason_vacant": "logement vide",
+    "act_door_ack": "Pris en compte", "act_door_snooze": "Reporter {minutes} min",
+}
+_DOOR_EN: dict[str, str] = {
+    "door_open_alert": "🚪 {name}: the door has been left open for {minutes} min.",
+    "door_open_reminder": "🚪 {name}: the door is still open ({minutes} min).",
+    "door_open_strong": "🚨 {name}: the door has been left open for {minutes} min ({reasons}).",
+    "door_open_strong_reminder": "🚨 {name}: the door is still open ({minutes} min, {reasons}).",
+    "door_reason_night": "night mode", "door_reason_away": "everyone is away", "door_reason_vacation": "vacation mode",
+    "door_reason_vacant": "vacant property",
+    "act_door_ack": "Got it", "act_door_snooze": "Snooze {minutes} min",
+}
+_CLEAN_FR: dict[str, str] = {
+    "cleaner_created": "🧹 {name} : code ménage créé, valable le {date} de {start} à {end}.",
+    "cleaner_deleted": "🧹 {name} : code ménage supprimé (créneau terminé).",
+    "cleaner_blocked": "🧹 {name} : code ménage non créé (limite de codes ou garde-fou horaire), nouvel essai au prochain cycle.",
+    "cleaner_skipped": "🧹 {name} : pas de code ménage pour le séjour du {date}.",
+}
+_CLEAN_EN: dict[str, str] = {
+    "cleaner_created": "🧹 {name}: cleaning code created, valid on {date} from {start} to {end}.",
+    "cleaner_deleted": "🧹 {name}: cleaning code deleted (slot over).",
+    "cleaner_blocked": "🧹 {name}: cleaning code not created (code limit or hourly guard), will retry on the next cycle.",
+    "cleaner_skipped": "🧹 {name}: no cleaning code for the stay of {date}.",
+}
+
 MESSAGES["fr"].update(_WATCH_FR)
+MESSAGES["fr"].update(_DOOR_FR)
+MESSAGES["fr"].update(_CLEAN_FR)
+MESSAGES["en"].update(_DOOR_EN)
+MESSAGES["en"].update(_CLEAN_EN)
 MESSAGES["en"].update(_WATCH_EN)
 
 

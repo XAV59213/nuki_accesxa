@@ -478,6 +478,16 @@ delete_temporary_code:
       required: true
       selector:
         text:
+retry_temporary_code:
+  fields:
+    property_id:
+      required: true
+      selector:
+        text:
+    key:
+      required: true
+      selector:
+        text:
 set_vacation_mode:
   fields:
     property_id:
@@ -528,3 +538,70 @@ delete_entry_photos:
       required: false
       selector:
         text:
+acknowledge_door_open:
+  fields:
+    property_id:
+      required: true
+      selector:
+        text:
+    snooze_minutes:
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 720
+          unit_of_measurement: min
+          mode: box
+regenerate_cleaner_code:
+  fields:
+    property_id:
+      required: true
+      selector:
+        text:
+    reservation_key:
+      required: true
+      selector:
+        text:
+skip_cleaner_code:
+  fields:
+    property_id:
+      required: true
+      selector:
+        text:
+    reservation_key:
+      required: true
+      selector:
+        text:
+    skip:
+      default: true
+      selector:
+        boolean:
+render_welcome_message:
+  fields:
+    property_id:
+      required: true
+      selector:
+        text:
+    reservation_key:
+      required: false
+      selector:
+        text:
+    include_code:
+      default: false
+      selector:
+        boolean:
+    guest_name:
+      required: false
+      selector:
+        text:
+    language:
+      required: false
+      selector:
+        select:
+          options:
+            - fr
+            - en
+    notify:
+      default: true
+      selector:
+        boolean:

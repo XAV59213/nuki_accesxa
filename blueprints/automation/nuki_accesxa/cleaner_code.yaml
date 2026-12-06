@@ -1,0 +1,103 @@
+blueprint:
+  name: Nuki Accès XA – [🧳 Location / Rental] Code ménage par séjour / Cleaning code per stay
+  description: >-
+    🇫🇷 Vous prévient quand le code ménage d'un séjour est créé, mis à jour, supprimé, ignoré ou régénéré (événement
+    nuki_accesxa_cleaner_code). L'événement ne contient **jamais** le code ni le nom d'un voyageur : seulement les dates de
+    validité. Activez d'abord *Options → Code ménage par séjour* pour la location. Le message est transmis à l'action de votre choix
+    (variable `message`) ; rien n'est envoyé à une tierce personne sans que vous l'ayez configuré.
+
+    🇬🇧 Notifies you when a stay's cleaning code is created, updated, deleted, skipped or regenerated (nuki_accesxa_cleaner_code
+    event). The event **never** contains the code or a guest name: only the validity dates. Enable *Options → Cleaning code per stay*
+    for the rental first. The message is handed to the action of your choice (`message` variable); nothing is sent to a third party
+    unless you set it up.
+  domain: automation
+  author: XAV59213
+  homeassistant:
+    min_version: 2026.8.0
+  source_url: https://github.com/XAV59213/nuki_accesxa/blob/main/blueprints/automation/nuki_accesxa/cleaner_code.yaml
+  input:
+    property_id:
+      name: Identifiant du logement (facultatif) / Property identifier (optional)
+      description: >-
+        Laissez vide pour toutes les locations. Visible dans l'attribut `property_id` des capteurs du logement.
+
+        Leave empty for all rentals. Shown in the `property_id` attribute of the property sensors.
+      default: ""
+      selector:
+        text: {}
+    event_types:
+      name: Évènements à signaler / Events to report
+      default:
+        - created
+        - deleted
+      selector:
+        select:
+          multiple: true
+          options:
+            - label: Code créé / Code created
+              value: created
+            - label: Dates mises à jour / Dates updated
+              value: updated
+            - label: Code supprimé / Code deleted
+              value: deleted
+            - label: Séjour ignoré ou rétabli / Stay skipped or restored
+              value: skipped
+            - label: Code régénéré / Code regenerated
+              value: regenerated
+    notify_action:
+      name: Notification à envoyer / Notification to send
+      description: >-
+        Actions exécutées (la variable `message` contient le texte, sans code).
+
+        Actions to run (the `message` variable holds the text, without the code).
+      selector:
+        action: {}
+    language:
+      name: Langue du message / Message language
+      default: fr
+      selector:
+        select:
+          options:
+            - label: Français
+              value: fr
+            - label: English
+              value: en
+
+mode: queued
+max_exceeded: silent
+
+triggers:
+  - trigger: event
+    event_type: nuki_accesxa_cleaner_code
+
+variables:
+  wanted_property: !input property_id
+  event_types: !input event_types
+
+conditions:
+  - alias: Logement concerné / Matching property
+    condition: template
+    value_template: >-
+      {{ wanted_property | trim == '' or trigger.event.data.property_id == wanted_property | trim }}
+  - alias: Type d'évènement choisi / Selected event type
+    condition: template
+    value_template: >-
+      {{ trigger.event.data.type in event_types }}
+
+actions:
+  - variables:
+      language: !input language
+      message: >-
+        {% set d = trigger.event.data %}
+        {% set fr = {'created': 'créé', 'updated': 'mis à jour', 'deleted': 'supprimé', 'skipped': 'ignoré',
+                     'restored': 'rétabli', 'regenerated': 'régénéré'} %}
+        {% set en = {'created': 'created', 'updated': 'updated', 'deleted': 'deleted', 'skipped': 'skipped',
+                     'restored': 'restored', 'regenerated': 'regenerated'} %}
+        {% if language == 'en' %}
+        Cleaning code {{ en.get(d.type, d.type) }} for {{ d.property_name }}{% if d.valid_from %}, valid from {{ as_timestamp(d.valid_from) | timestamp_custom('%d/%m %H:%M') }} to {{ as_timestamp(d.valid_until) | timestamp_custom('%d/%m %H:%M') }}{% endif %}.
+        {% else %}
+        Code ménage {{ fr.get(d.type, d.type) }} pour {{ d.property_name }}{% if d.valid_from %}, valable du {{ as_timestamp(d.valid_from) | timestamp_custom('%d/%m %H:%M') }} au {{ as_timestamp(d.valid_until) | timestamp_custom('%d/%m %H:%M') }}{% endif %}.
+        {% endif %}
+  - alias: Notifier / Notify
+    choose: []
+    default: !input notify_action

@@ -40,6 +40,9 @@ class FakeNuki:
         self.log: list[dict[str, Any]] = []  # journal Nuki renvoyé par GET /log
         self.actions: list[int] = []  # codes d'action envoyés au verrou (1 = unlock, 2 = lock…)
         self.calls: list[tuple[str, str]] = []  # (méthode, chemin) de chaque appel
+        self.puts: list[dict[str, Any]] = []  # corps des PUT /smartlock/auth
+        self.drop_puts = False  # le serveur répond 204 mais ne crée rien (panne observée en réel)
+        self.put_error: int | None = None  # statut HTTP renvoyé par le PUT /smartlock/auth
 
     async def request(self, method: str, path: str, *args: Any, **kwargs: Any) -> Any:
         self.calls.append((method, path))
@@ -47,6 +50,12 @@ class FakeNuki:
             self.writes.append((method, path))
             if method == "PUT" and path == "/smartlock/auth":  # le faux serveur applique tout de suite l'écriture
                 payload = kwargs.get("payload") or {}
+                self.puts.append(dict(payload))
+                if self.put_error:
+                    from custom_components.nuki_accesxa.api import NukiApiError
+                    raise NukiApiError(self.put_error, "boom")
+                if self.drop_puts:
+                    return None
                 self.auths.append({
                     "id": f"{len(self.auths) + 1:024x}", "authId": 100 + len(self.auths), "type": 13, "enabled": True,
                     "name": payload.get("name"), "code": payload.get("code"), "lockCount": 0,
@@ -159,3 +168,14 @@ async def async_wait_initial_sync(hass, entry) -> None:
         await runtime.main.async_refresh()
         await runtime.locks.async_refresh()
     await hass.async_block_till_done()
+
+
+def device_by_identifier(hass, identifier: tuple[str, str], entry) -> Any:
+    """Retrouve un appareil : API récente (HA ≥ 2026.10) ou ancienne selon la version."""
+    from homeassistant.helpers import device_registry as dr
+
+    reg = dr.async_get(hass)
+    new = getattr(reg, "async_get_device_by_identifier", None)
+    if new is not None:
+        return new(identifier, entry.entry_id)
+    return reg.async_get_device(identifiers={identifier})

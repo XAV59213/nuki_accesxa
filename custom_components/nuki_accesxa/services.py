@@ -36,9 +36,10 @@ from .const import (
     SERVICE_SYNC, SERVICE_UPDATE_AUTH, SERVICE_ACCESS_INFO, SERVICE_CREATE_PROFILE, SERVICE_UPDATE_PROFILE,
     SERVICE_DELETE_PROFILE, SERVICE_EXTEND_PROFILE, SERVICE_SET_PROFILE_ENABLED, SERVICE_LIST_PROFILES, SERVICE_PROFILE_HISTORY,
     SERVICE_LINK_FOB, SERVICE_OPENER_ACTION, SERVICE_REVEAL_CODE, CONF_ENABLE_OPENER, SERVICE_ADOPT_AUTH,
-    SERVICE_TEMP_CREATE, SERVICE_TEMP_DELETE, SERVICE_VACATION, SERVICE_MARK_CHILD, SERVICE_SEND_REPORT, SERVICE_DELETE_PHOTOS, TEMP_DURATIONS,
+    SERVICE_TEMP_CREATE, SERVICE_TEMP_DELETE, SERVICE_TEMP_RETRY, SERVICE_VACATION, SERVICE_MARK_CHILD, SERVICE_SEND_REPORT, SERVICE_DELETE_PHOTOS, TEMP_DURATIONS,
+    SERVICE_ACK_DOOR, SERVICE_CLEANER_REGEN, SERVICE_CLEANER_SKIP, SERVICE_WELCOME,
 )
-from . import children_ha, photos_ha, report_ha, tempcodes_ha, vacation_ha
+from . import children_ha, doorwatch_ha, housekeeping_ha, photos_ha, report_ha, tempcodes_ha, vacation_ha, welcome_ha
 from .data import NukiConfigEntry
 from .imported import auth_id_of
 from .lockcfg import ADVANCED_FIELDS, CONFIG_FIELDS, ConfigValidationError, validate
@@ -170,6 +171,23 @@ SCHEMA_VACATION = vol.Schema({
 })
 SCHEMA_MARK_CHILD = vol.Schema({vol.Required("property_id"): cv.string, vol.Required("person"): cv.entity_id})
 SCHEMA_PROPERTY_OPT = vol.Schema({vol.Optional("property_id"): cv.string})
+SCHEMA_ACK_DOOR = vol.Schema({
+    vol.Required("property_id"): cv.string,
+    vol.Optional("snooze_minutes"): vol.All(vol.Coerce(int), vol.Range(min=0, max=720)),
+})
+SCHEMA_CLEANER_REGEN = vol.Schema({vol.Required("property_id"): cv.string, vol.Required("reservation_key"): cv.string})
+SCHEMA_CLEANER_SKIP = vol.Schema({
+    vol.Required("property_id"): cv.string, vol.Required("reservation_key"): cv.string,
+    vol.Optional("skip", default=True): cv.boolean,
+})
+SCHEMA_WELCOME = vol.Schema({
+    vol.Required("property_id"): cv.string,
+    vol.Optional("reservation_key"): cv.string,
+    vol.Optional("include_code", default=False): cv.boolean,
+    vol.Optional("guest_name"): vol.All(cv.string, vol.Length(max=40)),
+    vol.Optional("language"): vol.In(["fr", "en"]),
+    vol.Optional("notify", default=True): cv.boolean,
+})
 
 
 def _error(key: str, **placeholders: str) -> HomeAssistantError:
@@ -464,6 +482,19 @@ def async_setup_services(hass: HomeAssistant) -> None:
         entry = _entry_for_property(hass, call.data["property_id"])
         await _guard(hass, entry, tempcodes_ha.async_delete(entry.runtime_data.main, call.data["key"]))
 
+    async def temp_retry(call: ServiceCall) -> dict[str, Any]:
+        """Recrée un code temporaire absent de Nuki ; le code n'est renvoyé qu'à un administrateur connecté."""
+        entry = _entry_for_property(hass, call.data["property_id"])
+        main = entry.runtime_data.main
+        source = "service" if call.context.user_id else "automation"
+        created = await _guard(hass, entry, tempcodes_ha.async_retry(main, call.data["key"], source=source))
+        reveal = main.reveal_allowed and await _is_admin_call(call)
+        return {
+            "key": created["key"], "valid_from": created["valid_from"], "valid_until": created["valid_until"],
+            "single_use": created["single_use"], "label": created["label"],
+            "code": created["code"] if reveal else None, "revealed": bool(reveal),
+        }
+
     async def vacation(call: ServiceCall) -> dict[str, Any]:
         entry = _entry_for_property(hass, call.data["property_id"])
         return await _guard(hass, entry, vacation_ha.async_set(
@@ -495,6 +526,31 @@ def async_setup_services(hass: HomeAssistant) -> None:
         for main in mains:
             removed += await photos_ha.async_purge_all(main, call.data.get("property_id"))
         return {"deleted": removed}
+
+    async def ack_door(call: ServiceCall) -> dict[str, Any]:
+        entry = _entry_for_property(hass, call.data["property_id"])
+        snooze = call.data.get("snooze_minutes")
+        return await _guard(hass, entry, doorwatch_ha.async_acknowledge(
+            entry.runtime_data.main, call.data["property_id"], snooze_minutes=snooze or None))
+
+    async def cleaner_regenerate(call: ServiceCall) -> dict[str, Any]:
+        entry = _entry_for_property(hass, call.data["property_id"])
+        return await _guard(hass, entry, housekeeping_ha.async_regenerate(
+            entry.runtime_data.main, call.data["property_id"], call.data["reservation_key"]))
+
+    async def cleaner_skip(call: ServiceCall) -> dict[str, Any]:
+        entry = _entry_for_property(hass, call.data["property_id"])
+        return await _guard(hass, entry, housekeeping_ha.async_skip(
+            entry.runtime_data.main, call.data["property_id"], call.data["reservation_key"], call.data["skip"]))
+
+    async def welcome(call: ServiceCall) -> dict[str, Any]:
+        """Message d'accueil prêt à copier (réponse de service). Le code n'est inclus que pour un administrateur connecté qui le demande."""
+        entry = _entry_for_property(hass, call.data["property_id"])
+        admin = await _is_admin_call(call)
+        return await _guard(hass, entry, welcome_ha.async_render(
+            entry.runtime_data.main, call.data["property_id"], call.data.get("reservation_key"),
+            include_code=call.data["include_code"], guest_name=call.data.get("guest_name"),
+            language=call.data.get("language"), notify=call.data["notify"], caller_admin=admin))
 
     async def list_profiles(call: ServiceCall) -> dict[str, Any]:
         out: dict[str, Any] = {}
@@ -560,7 +616,12 @@ def async_setup_services(hass: HomeAssistant) -> None:
     reg(SERVICE_OPENER_ACTION, opener_action, SCHEMA_OPENER)
     reg(SERVICE_TEMP_CREATE, temp_create, SCHEMA_TEMP_CREATE, SupportsResponse.OPTIONAL)
     reg(SERVICE_TEMP_DELETE, temp_delete, SCHEMA_TEMP_DELETE)
+    reg(SERVICE_TEMP_RETRY, temp_retry, SCHEMA_TEMP_DELETE, SupportsResponse.OPTIONAL)
     reg(SERVICE_VACATION, vacation, SCHEMA_VACATION, SupportsResponse.OPTIONAL)
     reg(SERVICE_MARK_CHILD, mark_child, SCHEMA_MARK_CHILD)
     reg(SERVICE_SEND_REPORT, send_report, SCHEMA_PROPERTY_OPT, SupportsResponse.OPTIONAL)
     reg(SERVICE_DELETE_PHOTOS, delete_photos, SCHEMA_PROPERTY_OPT, SupportsResponse.OPTIONAL)
+    reg(SERVICE_ACK_DOOR, ack_door, SCHEMA_ACK_DOOR, SupportsResponse.OPTIONAL)
+    reg(SERVICE_CLEANER_REGEN, cleaner_regenerate, SCHEMA_CLEANER_REGEN, SupportsResponse.OPTIONAL)
+    reg(SERVICE_CLEANER_SKIP, cleaner_skip, SCHEMA_CLEANER_SKIP, SupportsResponse.OPTIONAL)
+    reg(SERVICE_WELCOME, welcome, SCHEMA_WELCOME, SupportsResponse.OPTIONAL)

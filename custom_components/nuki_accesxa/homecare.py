@@ -153,15 +153,21 @@ def temp_window(now: datetime, minutes: int, single_use: bool) -> tuple[datetime
     return start, start + timedelta(minutes=length)
 
 
-def temp_status(now: datetime, rec: dict[str, Any]) -> str:
-    """``pending`` (pas encore actif) | ``active`` | ``used`` (usage unique consommé) | ``expired``."""
+def temp_status(now: datetime, rec: dict[str, Any], synced: bool | None = True) -> str:
+    """``pending`` | ``active`` | ``used`` (usage unique consommé) | ``expired`` | ``error`` (absent de Nuki).
+
+    ``synced`` : le code existe-t-il réellement chez Nuki ? ``True`` oui, ``False`` non (``error``), ``None`` pas encore
+    vérifié (``pending``). Un code n'est « actif » que s'il est vérifié : jamais d'après les seules dates locales.
+    """
     until = _dt(rec.get("valid_until"))
     start = _dt(rec.get("valid_from"))
     if rec.get("single_use") and rec.get("used_at"):
         return "used"
     if until is not None and now >= until:
         return "expired"
-    if start is not None and now < start:
+    if synced is False:
+        return "error"
+    if synced is None or (start is not None and now < start):
         return "pending"
     return "active"
 
@@ -176,10 +182,10 @@ def temp_purge_reason(now: datetime, rec: dict[str, Any]) -> str | None:
     return None
 
 
-def temp_view(now: datetime, key: str, rec: dict[str, Any]) -> dict[str, Any]:
+def temp_view(now: datetime, key: str, rec: dict[str, Any], synced: bool | None = True) -> dict[str, Any]:
     """Vue exposable d'un code temporaire : libellé local, fenêtre, état. Jamais le code."""
     return {
-        "key": key, "label": rec.get("label") or "", "status": temp_status(now, rec),
+        "key": key, "label": rec.get("label") or "", "status": temp_status(now, rec, synced), "synced": synced,
         "valid_from": rec.get("valid_from"), "valid_until": rec.get("valid_until"),
         "single_use": bool(rec.get("single_use")), "used_at": rec.get("used_at"),
     }

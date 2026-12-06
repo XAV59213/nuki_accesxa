@@ -2,7 +2,7 @@
 
 ![Nuki Accès XA — bannière](docs/images/banner.jpg)
 
-[![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz) [![Quality Scale auto-évaluation](https://img.shields.io/badge/Quality%20Scale%20(auto%C3%A9valuation)-44%20done%20%2F%204%20todo%20%2F%206%20exempt-blue)](custom_components/nuki_accesxa/quality_scale.yaml) [![Release](https://img.shields.io/github/v/release/XAV59213/nuki_accesxa?label=release)](https://github.com/XAV59213/nuki_accesxa/releases/latest) [![Downloads](https://img.shields.io/github/downloads/XAV59213/nuki_accesxa/total)](https://github.com/XAV59213/nuki_accesxa/releases) [![Hassfest](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/hassfest.yaml?branch=main&label=Hassfest&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/hassfest.yaml) [![HACS validation](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/validate.yaml?branch=main&label=HACS%20validation&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/validate.yaml) [![Tests](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/tests.yaml?branch=main&label=Tests&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/tests.yaml) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![Version](https://img.shields.io/badge/VERSION-0.12.1-blue)](CHANGELOG.md) [![Home Assistant](https://img.shields.io/badge/HOME%20ASSISTANT-%3E%3D2026.8.0-41BDF5.svg)](https://www.home-assistant.io) [![Découvre ma vitrine](docs/badges/vitrine-badge-40.svg)](https://xav59213.github.io/forumdomotique/) [![GitHub Stars](https://img.shields.io/github/stars/XAV59213/nuki_accesxa?style=social)](https://github.com/XAV59213/nuki_accesxa/stargazers)
+[![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz) [![Quality Scale auto-évaluation](https://img.shields.io/badge/Quality%20Scale%20(auto%C3%A9valuation)-44%20done%20%2F%204%20todo%20%2F%206%20exempt-blue)](custom_components/nuki_accesxa/quality_scale.yaml) [![Release](https://img.shields.io/github/v/release/XAV59213/nuki_accesxa?label=release)](https://github.com/XAV59213/nuki_accesxa/releases/latest) [![Downloads](https://img.shields.io/github/downloads/XAV59213/nuki_accesxa/total)](https://github.com/XAV59213/nuki_accesxa/releases) [![Hassfest](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/hassfest.yaml?branch=main&label=Hassfest&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/hassfest.yaml) [![HACS validation](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/validate.yaml?branch=main&label=HACS%20validation&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/validate.yaml) [![Tests](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/tests.yaml?branch=main&label=Tests&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/tests.yaml) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![Version](https://img.shields.io/badge/VERSION-0.13.0-blue)](CHANGELOG.md) [![Home Assistant](https://img.shields.io/badge/HOME%20ASSISTANT-%3E%3D2026.8.0-41BDF5.svg)](https://www.home-assistant.io) [![Découvre ma vitrine](docs/badges/vitrine-badge-40.svg)](https://xav59213.github.io/forumdomotique/) [![GitHub Stars](https://img.shields.io/github/stars/XAV59213/nuki_accesxa?style=social)](https://github.com/XAV59213/nuki_accesxa/stargazers)
 
 [![Buy Me A Coffee](https://img.buymeacoffee.com/button-api/?text=xav59213&emoji=&slug=xav59213&button_colour=5F7FFF&font_colour=ffffff&font_family=Cookie&outline_colour=000000&coffee_colour=FFDD00)](https://www.buymeacoffee.com/xav59213)
 
@@ -30,7 +30,7 @@
 Intégration **Home Assistant** pour gérer les **codes Keypad Nuki** d'une **résidence principale** et de **logements en
 location**, avec une **Nuki Smart Lock Pro (5ᵉ génération)** et un **Keypad 2 NFC**, via l'API Nuki Web.
 
-**Version actuelle :** 0.12.1 · Home Assistant **2026.8.0+** · licence MIT
+**Version actuelle :** 0.13.0 · Home Assistant **2026.8.0+** · licence MIT
 
 > Projet indépendant, non affilié à Nuki Home Solutions. « Nuki » est une marque de son propriétaire.
 > Utilisée sur une Smart Lock Pro réelle. Les tests automatiques du dépôt restent en simulation : voir [État de la vérification](#état-de-la-vérification).
@@ -247,6 +247,13 @@ d'affichage des codes est activée) : la carte l'affiche **une seule fois** dans
 ci-dessous), et une notification prévient au premier usage. Le blueprint *Sonnerie* peut proposer le bouton **Créer un code 2 h** (notification actionnable) : le code
 n'est jamais dans la notification, il se lit dans la carte. Le plafond souple de **190 codes Keypad** par serrure est respecté. Entité : `sensor` *Codes temporaires* (nombre).
 
+**Jamais « Actif » sans code réel chez Nuki (0.13.0).** Un code n'est affiché *Actif* que si son autorisation existe vraiment sur la serrure : la création est
+**annulée avec une erreur claire** si aucune serrure n'est configurée ou si l'autorisation n'apparaît pas dans le délai (avertissement dans le journal, sans le code) ; l'état
+est recoupé à chaque cycle avec les autorisations de Nuki (*En attente* pendant la synchronisation, *Erreur : non créé sur Nuki* sinon). Un code fantôme déclenche une
+**réparation**, une notification (sans code) et l'événement `missing` ; la carte propose **Réessayer** (action `retry_temporary_code`) ou **Supprimer**.
+
+![Code temporaire en erreur : non créé sur Nuki — données fictives](docs/images/code-temporaire-erreur-light.png)
+
 ![Code temporaire affiché une seule fois — code fictif](docs/images/code-temporaire-light.png)
 
 ### Mode vacances
@@ -392,6 +399,56 @@ Mêmes garde-fous que les autres profils : code à 6 chiffres conservé, créati
 suppression après le créneau. Les créneaux apparaissent **en vert** dans la carte calendrier (🧹), les passages dans la
 carte historique (« Ménage entre séjours »). L'événement `nuki_accesxa_code_created` porte `turnover: true` : le blueprint
 **Message d'accueil**, réglé sur *Ménage entre séjours*, prévient l'agent d'entretien (code, adresse, créneau).
+
+## Porte restée ouverte
+
+Pour **chaque logement** (location *et* maison principale), *Options → Porte restée ouverte* règle la surveillance de la porte. Elle réutilise l'état
+de porte déjà lu sur la serrure (détecteur *Nuki Door Sensor* ou détecteur intégré du Smart Lock Pro) : aucun appel Nuki de plus.
+
+| Réglage | Effet |
+|---|---|
+| Délai avant l'alerte | par défaut le réglage général *Porte ouverte* ; le capteur **Porte restée ouverte** s'allume après ce délai |
+| Rappels (intervalle, maximum) | un rappel toutes les N minutes, jusqu'au maximum choisi ; 0 = aucun rappel |
+| Report | durée de **Reporter** (30 min par défaut) |
+| Alerte renforcée | délai plus court (jamais plus long que le délai normal), rappels deux fois plus fréquents, notification **critique** |
+| Notifications | via les cibles de notification du logement (ou le service général) ; le texte ne contient ni code ni nom |
+
+L'alerte est **renforcée** quand le **mode nuit** est actif, quand **tout le monde est parti** (maison principale), en **mode vacances**, ou quand une **location est
+vide** (aucun séjour ni ménage en cours). **Acquitter** (« Pris en compte ») arrête les rappels jusqu'à la fermeture de la porte ; **Reporter** les suspend.
+L'intégration **ne verrouille jamais** la porte toute seule. Entités : `binary_sensor` *Porte restée ouverte*, `sensor` *Dernière ouverture de la porte*, `button` *Acquitter*
+et *Reporter* ; événement `nuki_accesxa_door_left_open` (`type` : `alert`, `escalation`, `reminder`) ; action `acknowledge_door_open`. La section **Porte** de la carte
+principale et de la carte d'ensemble affiche l'état, la durée, les raisons et les boutons. Blueprint : *Porte restée ouverte*.
+
+![Porte restée ouverte — alerte renforcée (données fictives)](docs/images/porte-ouverte-light.png)
+
+## Code ménage automatique
+
+Pour une **location**, *Options → Code ménage par séjour* (désactivé par défaut) crée, **après chaque départ**, un code Keypad **`NA-MSJ-…`** pour la personne
+qui fait le ménage. Il est valable du **départ + décalage** (30 min par défaut) à la **prochaine arrivée − marge** (60 min par défaut), sans dépasser la durée maximale
+(12 h par défaut, 1 à 48 h) ; sans séjour suivant, il dure la **durée par défaut** (4 h), puis il est **supprimé**.
+
+- Garde-fous : limite souple de **190 codes** par serrure, **5 écritures Nuki par heure** au plus (le reste attend le cycle suivant), jamais de suppression en masse,
+  les codes ménage d'un autre logement qui partage la serrure ne sont jamais touchés. Exclusif avec le profil *Ménage entre séjours* (un seul des deux par logement).
+- Synchronisation en **arrière-plan** (comme les autres codes) : le démarrage n'attend jamais cette étape.
+- Visible dans le **Planning des accès**, le calendrier et la carte d'ensemble (créneau, état *actif / à venir / ignoré*). Entités : `binary_sensor` *Code ménage actif*,
+  `sensor` *Prochain ménage*. Actions : `skip_cleaner_code` (ignorer ou rétablir un créneau), `regenerate_cleaner_code` (nouveau code). Événement
+  `nuki_accesxa_cleaner_code` (`created`, `deleted`, `skipped`, `restored`, `regenerated`), **sans le code**. Blueprint : *Code ménage*.
+
+![Code ménage dans le calendrier — données fictives](docs/images/menage-code-light.png)
+
+## Message d'accueil prêt
+
+Pour une **location**, *Options → Message d'accueil* définit un **modèle** (français par défaut) avec les marqueurs `{prenom}`, `{logement}`, `{arrivee_date}`,
+`{arrivee_heure}`, `{depart_date}`, `{depart_heure}`, `{nuits}`, `{adresse}`, `{instructions}`, `{wifi}` et `{code}` (alias anglais acceptés). Le remplacement est
+**sûr** (aucun Jinja). Le bouton **Préparer le message d'accueil** et l'action `render_welcome_message` produisent le texte pour un séjour (le prochain par défaut) :
+réponse de service pour une automatisation, notification persistante pour l'administrateur.
+
+- Le **code** n'est inclus que si un **administrateur** le demande explicitement (`include_code`) **et** que l'option d'affichage des codes est active.
+  La notification persistante, visible de tous les utilisateurs de Home Assistant, ne contient **jamais** le code (`[code non inclus]`).
+- Le message rendu n'est **ni stocké, ni journalisé, ni mis en attribut** ; le Wi-Fi et les instructions sont masqués dans les diagnostics.
+- **Rien n'est envoyé au voyageur** automatiquement : c'est vous qui copiez ou transmettez le message.
+
+![Message d'accueil prêt — données fictives](docs/images/message-accueil-light.png)
 
 ## Nuki Opener
 
@@ -571,6 +628,8 @@ attribue à l'autorisation concernée (`actor_name`, vide pour un non-administra
 | `lock` Serrure | serrure | **facultative** (option *entité lock*, éteinte par défaut), nécessite `smartlock.action` ; jamais pour un Opener |
 | `binary_sensor` Ring to Open, Mode continu | Opener | état de l'Opener |
 | `switch` Ring to Open, Mode continu ; `button` Ouvrir (gâche électrique) | Opener | **uniquement si** l'option *Actions Opener* est activée |
+| `binary_sensor` Porte restée ouverte ; `sensor` Dernière ouverture de la porte ; `button` Acquitter / Reporter | logement (**les deux types**) | surveillance de la porte (voir *Porte restée ouverte*) |
+| `binary_sensor` Code ménage actif ; `sensor` Prochain ménage ; `button` Préparer le message d'accueil | logement en **location** | code ménage automatique et message d'accueil (options désactivées par défaut) |
 | `sensor` Webhooks Nuki | compte | diagnostic : `disabled`, `not_authorized`, `no_url`, `registered`, `active`, `manual`, `error` ; dernier message, compteurs |
 | `switch` Mode nuit | **maison principale** | active la sécurité de nuit (désactivé par défaut) ; attributs : plage, seuil de porte ouverte, dernier résultat |
 | `sensor` Bilan de la semaine ; `sensor` Entrées (7 jours) | **maison principale** | date du dernier bilan (attribut `report` : compteurs et libellés de profils) ; nombre d'entrées identifiées |
@@ -599,6 +658,7 @@ attribue à l'autorisation concernée (`actor_name`, vide pour un non-administra
 | `nuki_accesxa_vacation` | mode vacances (maison principale) | `type` : `started` ou `ended` |
 | `nuki_accesxa_household_alert` | visite manquée ou passage hors créneau (maison principale) | `type`, logement, profil, créneau ; ni code, ni nom Nuki |
 | `nuki_accesxa_night` | sécurité de nuit (maison principale) | `type` : `entry`, `start_locked`, `start_door_open`, `start_lock_failed`, `door_open_critical` ; libellé de profil, heure, `photo` (booléen) ; ni code, ni nom |
+| `nuki_accesxa_cleaner_code` | code ménage automatique (location) | `type` : `created`, `deleted`, `skipped`, `restored`, `regenerated` ; clé du séjour, jamais le code |
 | `nuki_accesxa_weekly_report` | bilan de la semaine envoyé | logement, `report` (compteurs et libellés de profils) |
 | `nuki_accesxa_battery_forecast` | rappel de batterie à l'avance | serrure (4 derniers chiffres), `pct`, `days`, `date` |
 
@@ -618,6 +678,10 @@ attribue à l'autorisation concernée (`actor_name`, vide pour un non-administra
 | `set_profile_enabled` | activer ou suspendre un profil |
 | `list_profiles` / `get_profile_history` | lecture locale |
 | `create_temporary_code` / `delete_temporary_code` | code temporaire `NA-TMP-…` (durée, libellé, usage unique) ; le code n'est renvoyé qu'à un administrateur (maison principale) |
+| `retry_temporary_code` | recréer un code temporaire absent de Nuki (même libellé, durée restante, nouveau code) ; administrateur |
+| `acknowledge_door_open` | acquitter ou reporter les rappels de porte restée ouverte |
+| `skip_cleaner_code` / `regenerate_cleaner_code` | ignorer ou rétablir un créneau de ménage / en régénérer le code (location) |
+| `render_welcome_message` | produire le message d'accueil d'un séjour (réponse de service ; code seulement pour un administrateur qui le demande) |
 | `set_vacation_mode` | activer / terminer le mode vacances, avec dates, liste à garder et `dry_run` (maison principale, administrateur) |
 | `mark_child_home` | déclarer à la main le retour d'un enfant (maison principale, administrateur) |
 | `extend_profile_access` | prolonger de N jours la date de fin d'un profil (maison principale, administrateur) |
@@ -635,7 +699,7 @@ Les services qui lisent ou écrivent un code sont **réservés aux administrateu
 
 ## Blueprints
 
-Quatorze blueprints d'automatisation sont fournis dans [`blueprints/automation/nuki_accesxa/`](blueprints/automation/nuki_accesxa)
+Quinze blueprints d'automatisation sont fournis dans [`blueprints/automation/nuki_accesxa/`](blueprints/automation/nuki_accesxa)
 (HACS n'installe pas les blueprints : importez-les par leur adresse). Chaque nom porte une étiquette : **🏠 Maison principale**, **🧳 Location** ou **🔑 Tous types**. Noms, descriptions et entrées sont bilingues, et chacun
 propose une entrée *Langue du message* (français par défaut).
 

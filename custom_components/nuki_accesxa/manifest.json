@@ -6,6 +6,9 @@
     "cloud",
     "image"
   ],
+  "categories": [
+    "security_safety.locks_access"
+  ],
   "codeowners": [
     "@XAV59213"
   ],
@@ -25,5 +28,5 @@
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/XAV59213/nuki_accesxa/issues",
   "requirements": [],
-  "version": "0.12.1"
+  "version": "0.13.0"
 }

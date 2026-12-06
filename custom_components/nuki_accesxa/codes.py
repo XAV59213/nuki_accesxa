@@ -66,6 +66,7 @@ KIND_CODES: dict[str, str] = {
     "guest": "VOY", "cleaning": "MEN", "doctor": "MED", "nurse": "INF",
     "guardian": "GAR", "friends": "AMI", "family": "FAM", "custom": "PER",
     "temp": "TMP",  # code temporaire (service create_temporary_code) : jamais un profil
+    "stay_cleaning": "MSJ",  # code ménage d'un séjour (créé après le départ, supprimé à la fin du créneau) : jamais un profil
 }
 _CODE_TO_KIND = {v: k for k, v in KIND_CODES.items()}
 _KEY_RE = re.compile(r"[0-9a-f]{8}")

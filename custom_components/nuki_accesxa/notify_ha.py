@@ -41,7 +41,7 @@ def actions(lang: str, *items: tuple[str, str, str, str]) -> list[dict[str, str]
     """Boutons : ``(opération, maison, argument, clé du texte)`` → ``{"action", "title"}`` (champs de l'appli mobile)."""
     out = []
     for op, pid, arg, key in items:
-        title = tr(lang, key, duration=_duration_label(lang, arg)) if key == "act_temp" else tr(lang, key)
+        title = tr(lang, key, duration=_duration_label(lang, arg), minutes=arg)
         out.append({"action": action_id(op, pid, arg), "title": title})
     return out
 
@@ -106,11 +106,17 @@ def async_start_actions(main: NukiLocationCoordinator) -> None:
             return
         op, pid, arg = parts[0], parts[1], parts[2]
         prop = main.prop_by_id(pid)
-        if prop is None or main.residence_type(prop) != RESIDENCE_PRIMARY:
+        if prop is None:
             return
-        from . import autolock_ha, children_ha, tempcodes_ha  # import local : évite un cycle au chargement
+        from . import autolock_ha, children_ha, doorwatch_ha, tempcodes_ha  # import local : évite un cycle au chargement
 
         try:
+            if op in ("door_ack", "door_snooze"):  # porte restée ouverte : location comme maison principale
+                snooze = int(arg) if op == "door_snooze" and arg.isdigit() else None
+                await doorwatch_ha.async_acknowledge(main, pid, snooze_minutes=snooze)
+                return
+            if main.residence_type(prop) != RESIDENCE_PRIMARY:
+                return
             if op in ("ack", "home") and arg:
                 person = children_ha.person_by_slug(prop, arg)
                 if person:

@@ -30,7 +30,7 @@ from .const import (
     CONF_ADDRESS, CONF_LOCATION, CONF_PROFILES, CONF_RESIDENCE_TYPE, RESIDENCE_PRIMARY, RESIDENCE_RENTAL,
     CONF_ENABLE_OPENER, CONF_PROFILE_DEVICES, CONF_TURNOVER, CONF_WEBHOOK_ENABLED, CONF_WEBHOOK_SECRET,
     CONF_NOTIFY_TARGETS, CONF_VACATION_KEEP, CONF_NIGHT_END, CONF_NIGHT_START, CONF_PHOTO_CAMERA, CONF_PHOTO_ENABLED,
-    CONF_PHOTO_SOURCE,
+    CONF_PHOTO_SOURCE, CONF_CLEANER_ENABLED, CONF_WELCOME_TEMPLATE,
 )
 from . import care_options, photos_ha
 from .cleaning import parse_settings as parse_turnover, settings_to_dict as turnover_to_dict
@@ -373,7 +373,8 @@ class NukiAccesOptionsFlow(OptionsFlowWithReload):
             step_id="init",
             menu_options=[
                 "add_property", "edit_property", "change_type", "attach_calendar", "remove_property",
-                "add_profile", "edit_profile", "remove_profile", "turnover", "home_features", "settings",
+                "add_profile", "edit_profile", "remove_profile", "turnover", "cleaner_code", "welcome_message", "door_alert",
+                "home_features", "settings",
             ],
         )
 
@@ -502,6 +503,70 @@ class NukiAccesOptionsFlow(OptionsFlowWithReload):
                     if name not in ("send_message", "persistent_notification")]
         return self.async_show_form(step_id="care_notify", data_schema=care_options.notify_schema(current, services),
                                     description_placeholders={"property": current[CONF_PROP_NAME]})
+
+    # ------------------------------------------------------------------ porte restée ouverte, code ménage, message d'accueil
+    async def _pick_home(self, step_id: str, user_input: dict[str, Any] | None, nxt: Any, *, rental_only: bool) -> Any:
+        """Choix de la maison (toutes, ou les locations seulement) avant le formulaire de la fonction."""
+        options = [selector.SelectOptionDict(value=p[CONF_PROP_ID], label=p[CONF_PROP_NAME]) for p in self._props()
+                   if not rental_only or p.get(CONF_RESIDENCE_TYPE, RESIDENCE_RENTAL) == RESIDENCE_RENTAL]
+        if not options:
+            return self.async_abort(reason="no_rental" if rental_only else "no_property")
+        if user_input is not None:
+            self._edit_id = user_input["property"]
+            return await nxt()
+        return self.async_show_form(
+            step_id=step_id,
+            data_schema=vol.Schema({vol.Required("property", default=options[0]["value"]): selector.SelectSelector(
+                selector.SelectSelectorConfig(options=options))}))
+
+    async def async_step_door_alert(self, user_input: dict[str, Any] | None = None) -> Any:
+        return await self._pick_home("door_alert", user_input, self.async_step_door_alert_form, rental_only=False)
+
+    async def async_step_door_alert_form(self, user_input: dict[str, Any] | None = None) -> Any:
+        """Porte restée ouverte (par maison) : délai, rappels, report, alerte renforcée, notification."""
+        current = self._edit_prop()
+        if user_input is not None:
+            return self._save_care(care_options.DOOR_KEYS, care_options.door_to_prop(user_input))
+        global_delay = int(self.config_entry.options.get(CONF_DOOR_OPEN_MINUTES, DEFAULT_DOOR_OPEN_MINUTES))
+        return self.async_show_form(step_id="door_alert_form", data_schema=care_options.door_schema(current, global_delay),
+                                    description_placeholders={"property": current[CONF_PROP_NAME]})
+
+    async def async_step_cleaner_code(self, user_input: dict[str, Any] | None = None) -> Any:
+        return await self._pick_home("cleaner_code", user_input, self.async_step_cleaner_code_form, rental_only=True)
+
+    async def async_step_cleaner_code_form(self, user_input: dict[str, Any] | None = None) -> Any:
+        """Code ménage par séjour : décalages, durée par défaut, plafond, notification."""
+        current = self._edit_prop()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            values = care_options.cleaner_to_prop(user_input)
+            if values[CONF_CLEANER_ENABLED] and parse_turnover(current.get(CONF_TURNOVER)).enabled:
+                errors["base"] = "cleaner_turnover_conflict"
+            elif values["cleaner_default_hours"] > values["cleaner_max_hours"]:
+                errors["cleaner_default_hours"] = "cleaner_hours_invalid"
+            else:
+                return self._save_care(care_options.CLEANER_KEYS, values)
+            current = {**current, **values}
+        return self.async_show_form(step_id="cleaner_code_form", data_schema=care_options.cleaner_schema(current), errors=errors,
+                                    description_placeholders={"property": current[CONF_PROP_NAME]})
+
+    async def async_step_welcome_message(self, user_input: dict[str, Any] | None = None) -> Any:
+        return await self._pick_home("welcome_message", user_input, self.async_step_welcome_message_form, rental_only=True)
+
+    async def async_step_welcome_message_form(self, user_input: dict[str, Any] | None = None) -> Any:
+        """Message d'accueil prêt : modèle (français par défaut), instructions, Wi-Fi ; le code n'est jamais enregistré ici."""
+        current = self._edit_prop()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            values = care_options.welcome_to_prop(user_input)
+            if care_options.welcome_unknown_fields(values.get(CONF_WELCOME_TEMPLATE, "")):
+                errors[CONF_WELCOME_TEMPLATE] = "welcome_unknown_placeholder"
+            else:
+                return self._save_care(care_options.WELCOME_KEYS, values)
+            current = {**current, **values}
+        return self.async_show_form(
+            step_id="welcome_message_form", data_schema=care_options.welcome_schema(current), errors=errors,
+            description_placeholders={"property": current[CONF_PROP_NAME], "fields": care_options.welcome_fields_text()})
 
     async def _ensure_locks(self) -> None:
         if not self._locks:
@@ -808,7 +873,9 @@ class NukiAccesOptionsFlow(OptionsFlowWithReload):
         if user_input is not None:
             data = dict(user_input)
             devices = [str(x) for x in data.pop(CONF_PROFILE_DEVICES, [])]
-            if data.get("enabled") and not data.get("profile_id"):
+            if data.get("enabled") and current.get(CONF_CLEANER_ENABLED):
+                errors["base"] = "turnover_cleaner_conflict"
+            elif data.get("enabled") and not data.get("profile_id"):
                 errors["profile_id"] = "turnover_profile_required"
             else:
                 if data.get("latest_end"):

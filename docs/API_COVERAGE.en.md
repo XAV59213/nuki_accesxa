@@ -32,7 +32,7 @@ local fake server (`tests/test_api*.py`).
 |---|---|---|
 | `GET /smartlock/{id}/auth` | ✅ | sync cycle (guest codes and profiles), `list_authorizations`, *Authorizations* tab, per-category sensors, detection of a **new authorization outside the integration** (`nuki_accesxa_unmanaged_auth_created`, identifiers remembered, no alert on the first cycle). Fields read: `id`, `type`, `name`, `enabled`, `remoteAllowed`, `lockCount`, `lastActiveDate`, `creationDate`, `allowedFromDate`, `allowedUntilDate`, `allowedWeekDays`, `allowedFromTime`, `allowedUntilTime`, `accountUserId`, `fingerprints` (the `code` is never exposed) |
 | `GET /smartlock/{id}/auth/{id}` | ⛔ | the list is enough |
-| `PUT /smartlock/{id}/auth` | ✅ | creation of Keypad codes (type 13): guests, profiles, `create_keypad_code` |
+| `PUT /smartlock/{id}/auth` | ✅ | creation of Keypad codes (type 13): guests, profiles, `create_keypad_code`, temporary codes, **cleaning codes** (0.13). The body sends `remoteAllowed: false` (a Keypad code never needs remote opening). The call is **asynchronous** (204, the authorization shows up after ~16 s): the integration re-reads `GET …/auth` before declaring a code created and rolls back otherwise |
 | `POST /smartlock/{id}/auth/{id}` | ✅ | update: dates, times, days, `enabled` (suspension), `update_authorization` |
 | `DELETE /smartlock/{id}/auth/{id}` | ✅ | deletion (departure, expiry, orphans), `delete_authorization` |
 | `GET /smartlock/auth/paged` | 🔧 | `async_get_auths_paged` method |

@@ -120,7 +120,10 @@
           "remove_profile": "Remove a profile",
           "turnover": "Cleaning between stays & devices",
           "attach_calendar": "Attach a calendar / iCal URL",
-          "home_features": "Primary home features (children, auto-lock, codes, vacation, photos, night, report, battery)"
+          "home_features": "Primary home features (children, auto-lock, codes, vacation, photos, night, report, battery)",
+          "door_alert": "Door left open (delay, reminders, strong alert)",
+          "cleaner_code": "Cleaning code per stay (rentals)",
+          "welcome_message": "Welcome message (rentals)"
         }
       },
       "add_property": {
@@ -495,6 +498,69 @@
           "battery_remind_days": "Remind this many days before (days)",
           "battery_window_days": "Trend window (days, 30 to 90)"
         }
+      },
+      "door_alert": {
+        "title": "Door left open",
+        "description": "Choose the property.",
+        "data": {
+          "property": "Property"
+        }
+      },
+      "door_alert_form": {
+        "title": "Door left open — {property}",
+        "description": "Needs a door sensor on the lock. After the delay, the 'Door left open' binary sensor turns on and an alert is sent through the property's notification targets (or the general service), then reminders at the chosen interval, up to the maximum. The alert is stronger (shorter delay, critical notification) when night mode is on, when everyone is away, in vacation mode, or when a rental has no stay and no cleaning in progress. 'Got it' stops the reminders until the door is closed, 'Snooze' pauses them. The integration never locks the door by itself.",
+        "data": {
+          "door_left_open_min": "Delay before the alert (minutes)",
+          "door_remind_min": "Reminder interval (minutes, 0 = none)",
+          "door_remind_max": "Maximum number of reminders",
+          "door_snooze_min": "Snooze duration (minutes)",
+          "door_strong_alert": "Stronger alert when the risk is higher",
+          "door_strong_delay_min": "Delay in strong alert (minutes)",
+          "door_notify": "Send notifications"
+        },
+        "data_description": {
+          "door_left_open_min": "Defaults to the general 'Door open' setting.",
+          "door_strong_delay_min": "Never longer than the normal delay. Reminders are twice as frequent."
+        }
+      },
+      "cleaner_code": {
+        "title": "Cleaning code per stay",
+        "description": "Choose the rental.",
+        "data": {
+          "property": "Rental"
+        }
+      },
+      "cleaner_code_form": {
+        "title": "Cleaning code per stay — {property}",
+        "description": "After each guest leaves, a Keypad code named NA-MSJ-… is created, valid from the departure (+ offset) until the next arrival (− margin), or for the default length when there is no next booking, then deleted. The 190-code soft limit and an hourly limit of 5 Nuki writes are respected; creation never blocks the start of Home Assistant. Skip or regenerate a stay's code with the actions. Not compatible with 'Cleaning between stays' (one code per stay versus one recurring profile code).",
+        "data": {
+          "cleaner_enabled": "Create a cleaning code after each stay",
+          "cleaner_after_min": "Offset after the departure (minutes)",
+          "cleaner_before_min": "Margin before the next arrival (minutes)",
+          "cleaner_default_hours": "Length when there is no next booking (hours)",
+          "cleaner_max_hours": "Maximum length (hours)",
+          "cleaner_notify": "Send notifications"
+        }
+      },
+      "welcome_message": {
+        "title": "Welcome message",
+        "description": "Choose the rental.",
+        "data": {
+          "property": "Rental"
+        }
+      },
+      "welcome_message_form": {
+        "title": "Welcome message — {property}",
+        "description": "A ready-to-copy message for a stay. Available fields: {fields}. The code only appears when an administrator asks for it with the 'Render the welcome message' action; it is never stored here. Nothing is ever sent to the guest. The Wi-Fi text is kept in the Home Assistant configuration (never in states or logs): write it only if you accept that.",
+        "data": {
+          "welcome_template": "Message template",
+          "welcome_instructions": "Access instructions",
+          "welcome_wifi": "Wi-Fi",
+          "welcome_guess_name": "Take the first name from the calendar event title"
+        },
+        "data_description": {
+          "welcome_guess_name": "Airbnb and Booking titles ('Reserved') carry no name: the first name then falls back to 'guest'. You can also give a name when calling the action."
+        }
       }
     },
     "error": {
@@ -510,7 +576,11 @@
       "already_attached": "This source is already attached to the property.",
       "photo_camera_required": "Pick a camera to take photos.",
       "frigate_not_detected": "This camera does not come from the Frigate integration: use the 'Camera' source.",
-      "night_window_empty": "The start and the end of the night must differ."
+      "night_window_empty": "The start and the end of the night must differ.",
+      "cleaner_turnover_conflict": "'Cleaning between stays' is on for this rental: turn it off first (one code per stay or one recurring profile code, not both).",
+      "turnover_cleaner_conflict": "The cleaning code per stay is on for this rental: turn it off first.",
+      "cleaner_hours_invalid": "The default length cannot exceed the maximum length.",
+      "welcome_unknown_placeholder": "Unknown field in the template (use only the listed fields, e.g. {prenom})."
     },
     "abort": {
       "no_property": "Add a property first.",
@@ -559,6 +629,12 @@
       },
       "child_home_today": {
         "name": "{person} home today"
+      },
+      "door_left_open": {
+        "name": "Door left open"
+      },
+      "cleaning_code_active": {
+        "name": "Cleaning code active"
       }
     },
     "sensor": {
@@ -741,6 +817,12 @@
       },
       "battery_replace_date": {
         "name": "Battery replacement (estimated)"
+      },
+      "last_door_opening": {
+        "name": "Last door opening"
+      },
+      "next_cleaning": {
+        "name": "Next cleaning"
       }
     },
     "switch": {
@@ -769,6 +851,15 @@
     "button": {
       "opener_electric_strike": {
         "name": "Open (electric strike)"
+      },
+      "acknowledge_door_open": {
+        "name": "Acknowledge open door"
+      },
+      "snooze_door_open": {
+        "name": "Snooze open-door reminders"
+      },
+      "prepare_welcome_message": {
+        "name": "Prepare the welcome message"
       }
     }
   },
@@ -1374,6 +1465,96 @@
           "description": "Primary home identifier. Empty = all homes."
         }
       }
+    },
+    "acknowledge_door_open": {
+      "name": "Acknowledge or snooze the open door",
+      "description": "Stops the reminders until the door is closed, or pauses them for a number of minutes. Never locks the door.",
+      "fields": {
+        "property_id": {
+          "name": "Property",
+          "description": "Property identifier."
+        },
+        "snooze_minutes": {
+          "name": "Snooze (minutes)",
+          "description": "Empty or 0 = acknowledge until the door is closed."
+        }
+      }
+    },
+    "regenerate_cleaner_code": {
+      "name": "Regenerate a stay's cleaning code",
+      "description": "Deletes the stay's cleaning code; a new one is created on the next cycle (uses 2 of the 5 hourly Nuki writes).",
+      "fields": {
+        "property_id": {
+          "name": "Property",
+          "description": "Rental identifier."
+        },
+        "reservation_key": {
+          "name": "Stay",
+          "description": "Stay key (8 characters)."
+        }
+      }
+    },
+    "skip_cleaner_code": {
+      "name": "Skip a stay's cleaning code",
+      "description": "No cleaning code for this stay (an existing one is deleted). Call again with 'Skip' off to restore it.",
+      "fields": {
+        "property_id": {
+          "name": "Property",
+          "description": "Rental identifier."
+        },
+        "reservation_key": {
+          "name": "Stay",
+          "description": "Stay key (8 characters)."
+        },
+        "skip": {
+          "name": "Skip",
+          "description": "Off = restore the cleaning code."
+        }
+      }
+    },
+    "render_welcome_message": {
+      "name": "Render the welcome message",
+      "description": "Returns the welcome message of a stay (current or next by default) as a service response and, for an administrator, as a persistent notification without the code. The code is included only if an administrator asks for it. Nothing is sent to the guest.",
+      "fields": {
+        "property_id": {
+          "name": "Rental",
+          "description": "Rental identifier."
+        },
+        "reservation_key": {
+          "name": "Stay",
+          "description": "Stay key. Empty = current or next stay."
+        },
+        "include_code": {
+          "name": "Include the code",
+          "description": "Administrator user only, like 'Reveal a code'. The code is never kept."
+        },
+        "guest_name": {
+          "name": "First name",
+          "description": "Overrides the first name taken from the calendar."
+        },
+        "language": {
+          "name": "Language",
+          "description": "Default: the Home Assistant language."
+        },
+        "notify": {
+          "name": "Persistent notification",
+          "description": "Created only for an administrator call, never with the code."
+        }
+      }
+    },
+    "retry_temporary_code": {
+      "name": "Retry a temporary code",
+      "description": "Recreates a temporary code that is missing on Nuki (same label, remaining duration, new code). Administrators only.",
+      "fields": {
+        "property_id": {
+          "name": "Property",
+          "description": "Primary home identifier."
+        },
+        "key": {
+          "name": "Code key",
+          "description": "8-character key of the temporary code (as shown in the card)."
+        }
+      }
     }
   },
   "issues": {
@@ -1446,6 +1627,10 @@
     "battery_keypad_critical": {
       "title": "Keypad battery critical (lock …{lock})",
       "description": "The Keypad of the lock …{lock} reports a critical battery. Replace its batteries soon; Nuki gives no percentage for the Keypad."
+    },
+    "temp_code_not_synced": {
+      "title": "Temporary code missing on Nuki — {property}",
+      "description": "A temporary code shown in Home Assistant does not exist on the Nuki lock (creation failed or the code was removed in the Nuki app). It does not open the door. Open the card to retry or delete it."
     }
   },
   "exceptions": {
@@ -1568,6 +1753,42 @@
     },
     "no_primary_home": {
       "message": "Add a primary home first."
+    },
+    "door_not_open": {
+      "message": "The door is not open."
+    },
+    "cleaner_not_rental": {
+      "message": "The cleaning code only exists for rentals."
+    },
+    "cleaner_disabled": {
+      "message": "The cleaning code is not enabled for this rental (Options → Cleaning code per stay)."
+    },
+    "cleaner_unknown_stay": {
+      "message": "Unknown stay."
+    },
+    "cleaner_no_window": {
+      "message": "No cleaning slot for this stay (too short or overlapping)."
+    },
+    "cleaner_no_code": {
+      "message": "This stay has no cleaning code on the lock yet."
+    },
+    "welcome_not_rental": {
+      "message": "The welcome message only exists for rentals."
+    },
+    "welcome_unknown_stay": {
+      "message": "Unknown stay."
+    },
+    "welcome_no_stay": {
+      "message": "No current or upcoming stay."
+    },
+    "temp_no_lock": {
+      "message": "No lock is configured for this home: no temporary code can be created. Add a lock in the integration options."
+    },
+    "temp_not_synced": {
+      "message": "The code was not created on the Nuki lock …{lock} (it did not appear within the delay) and has been cancelled. Check that the lock is online, then try again."
+    },
+    "temp_retry_expired": {
+      "message": "This temporary code expires in less than 5 minutes: create a new one instead."
     }
   },
   "selector": {

@@ -2,7 +2,7 @@
 
 ![Nuki Accès XA — banner](docs/images/banner.jpg)
 
-[![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz) [![Quality Scale self-assessment](https://img.shields.io/badge/Quality%20Scale%20(self--assessment)-44%20done%20%2F%204%20todo%20%2F%206%20exempt-blue)](custom_components/nuki_accesxa/quality_scale.yaml) [![Release](https://img.shields.io/github/v/release/XAV59213/nuki_accesxa?label=release)](https://github.com/XAV59213/nuki_accesxa/releases/latest) [![Downloads](https://img.shields.io/github/downloads/XAV59213/nuki_accesxa/total)](https://github.com/XAV59213/nuki_accesxa/releases) [![Hassfest](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/hassfest.yaml?branch=main&label=Hassfest&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/hassfest.yaml) [![HACS validation](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/validate.yaml?branch=main&label=HACS%20validation&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/validate.yaml) [![Tests](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/tests.yaml?branch=main&label=Tests&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/tests.yaml) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![Version](https://img.shields.io/badge/VERSION-0.12.1-blue)](CHANGELOG.md) [![Home Assistant](https://img.shields.io/badge/HOME%20ASSISTANT-%3E%3D2026.8.0-41BDF5.svg)](https://www.home-assistant.io) [![Discover my showcase](docs/badges/vitrine-badge-40.svg)](https://xav59213.github.io/forumdomotique/) [![GitHub Stars](https://img.shields.io/github/stars/XAV59213/nuki_accesxa?style=social)](https://github.com/XAV59213/nuki_accesxa/stargazers)
+[![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz) [![Quality Scale self-assessment](https://img.shields.io/badge/Quality%20Scale%20(self--assessment)-44%20done%20%2F%204%20todo%20%2F%206%20exempt-blue)](custom_components/nuki_accesxa/quality_scale.yaml) [![Release](https://img.shields.io/github/v/release/XAV59213/nuki_accesxa?label=release)](https://github.com/XAV59213/nuki_accesxa/releases/latest) [![Downloads](https://img.shields.io/github/downloads/XAV59213/nuki_accesxa/total)](https://github.com/XAV59213/nuki_accesxa/releases) [![Hassfest](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/hassfest.yaml?branch=main&label=Hassfest&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/hassfest.yaml) [![HACS validation](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/validate.yaml?branch=main&label=HACS%20validation&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/validate.yaml) [![Tests](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/tests.yaml?branch=main&label=Tests&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/tests.yaml) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![Version](https://img.shields.io/badge/VERSION-0.13.0-blue)](CHANGELOG.md) [![Home Assistant](https://img.shields.io/badge/HOME%20ASSISTANT-%3E%3D2026.8.0-41BDF5.svg)](https://www.home-assistant.io) [![Discover my showcase](docs/badges/vitrine-badge-40.svg)](https://xav59213.github.io/forumdomotique/) [![GitHub Stars](https://img.shields.io/github/stars/XAV59213/nuki_accesxa?style=social)](https://github.com/XAV59213/nuki_accesxa/stargazers)
 
 [![Buy Me A Coffee](https://img.buymeacoffee.com/button-api/?text=xav59213&emoji=&slug=xav59213&button_colour=5F7FFF&font_colour=ffffff&font_family=Cookie&outline_colour=000000&coffee_colour=FFDD00)](https://www.buymeacoffee.com/xav59213)
 
@@ -30,7 +30,7 @@
 **Home Assistant** integration to manage the **Nuki Keypad codes** of a **main residence** and of **rental properties**,
 with a **Nuki Smart Lock Pro (5th generation)** and a **Keypad 2 NFC**, through the Nuki Web API.
 
-**Current version:** 0.12.1 · Home Assistant **2026.8.0+** · MIT licence
+**Current version:** 0.13.0 · Home Assistant **2026.8.0+** · MIT licence
 
 > Independent project, not affiliated with Nuki Home Solutions. "Nuki" is a trademark of its owner.
 > Used on a real Smart Lock Pro. The repository's automated tests still run in simulation: see [Verification status](#verification-status).
@@ -238,6 +238,13 @@ sent to Nuki. The **code is only returned to an administrator user** (service re
 notification tells you about the first use. The *Doorbell ring* blueprint can offer a **Create a 2 h code** button (actionable notification): the code is never in the notification, you read it in the card. The
 soft cap of **190 Keypad codes** per lock is respected. Entity: a *Temporary codes* `sensor` (count).
 
+**Never « Active » without a real code on Nuki (0.13.0).** A code only shows *Active* if its authorization really exists on the lock: creation is **cancelled with a clear
+error** if no lock is configured or if the authorization does not appear in time (warning in the log, without the code); the state is cross-checked every cycle against Nuki's
+authorizations (*Pending* while syncing, *Error: not created on Nuki* otherwise). A ghost code raises a **repair**, a notification (no code) and the `missing` event; the card offers
+**Retry** (`retry_temporary_code` action) or **Delete**.
+
+![Temporary code in error: not created on Nuki — demo data](docs/images/code-temporaire-erreur-light.png)
+
 ![Temporary code shown once — fictitious code](docs/images/code-temporaire-light.png)
 
 ### Vacation mode
@@ -378,6 +385,55 @@ Same safeguards as the other profiles: 6-digit code kept, created a few days ahe
 slot. Slots appear **in green** in the calendar card (🧹), passages in the history card ("Cleaning between stays"). The
 `nuki_accesxa_code_created` event carries `turnover: true`: the **Welcome message** blueprint, set to *Cleaning between
 stays*, notifies the cleaner (code, address, slot).
+
+## Door left open
+
+For **each property** (rental *and* primary home), *Options → Door left open* tunes door monitoring. It reuses the door state already read from the lock
+(*Nuki Door Sensor* or the Smart Lock Pro's built-in sensor): no extra Nuki call.
+
+| Setting | Effect |
+|---|---|
+| Delay before the alert | defaults to the general *Door open* setting; the **Door left open** binary sensor turns on after it |
+| Reminders (interval, maximum) | one reminder every N minutes up to the chosen maximum; 0 = no reminders |
+| Snooze | length of **Snooze** (30 min by default) |
+| Strong alert | shorter delay (never longer than the normal one), reminders twice as often, **critical** notification |
+| Notifications | through the property's notification targets (or the general service); the text contains no code and no name |
+
+The alert is **stronger** when **night mode** is on, when **everyone is away** (primary home), in **vacation mode**, or when a **rental is vacant** (no stay and
+no cleaning in progress). **Acknowledge** stops the reminders until the door is closed; **Snooze** pauses them. The integration **never locks** the door by itself.
+Entities: `binary_sensor` *Door left open*, `sensor` *Last door opening*, `button` *Acknowledge* and *Snooze*; event `nuki_accesxa_door_left_open` (`type`: `alert`,
+`escalation`, `reminder`); action `acknowledge_door_open`. The **Door** section of the main and overview cards shows the state, duration, reasons and buttons. Blueprint: *Door left open*.
+
+![Door left open — strong alert (demo data)](docs/images/porte-ouverte-light.png)
+
+## Automatic cleaning code
+
+For a **rental**, *Options → Cleaning code per stay* (off by default) creates, **after each departure**, a Keypad code named **`NA-MSJ-…`** for the cleaner. It is valid
+from **departure + offset** (30 min by default) to **next arrival − margin** (60 min by default), capped at the maximum length (12 h by default, 1–48 h); with no next
+stay it lasts the **default length** (4 h), then it is **deleted**.
+
+- Safeguards: **190-code** soft limit per lock, at most **5 Nuki writes per hour** (the rest waits for the next cycle), no mass deletion, and cleaning codes of another
+  property sharing the lock are never touched. Mutually exclusive with the *Cleaning between stays* profile (one per property).
+- Synchronised in the **background** (like the other codes): startup never waits for it.
+- Shown in the **access planning**, the calendar and the overview card (slot, *active / upcoming / skipped*). Entities: `binary_sensor` *Cleaning code active*,
+  `sensor` *Next cleaning*. Actions: `skip_cleaner_code` (skip or restore a slot), `regenerate_cleaner_code` (new code). Event `nuki_accesxa_cleaner_code`
+  (`created`, `deleted`, `skipped`, `restored`, `regenerated`), **never the code**. Blueprint: *Cleaning code*.
+
+![Cleaning code in the calendar — demo data](docs/images/menage-code-light.png)
+
+## Ready-made welcome message
+
+For a **rental**, *Options → Welcome message* defines a **template** (French by default) with the placeholders `{prenom}`/`{first_name}`, `{logement}`/`{property}`,
+`{arrivee_date}`, `{arrivee_heure}`, `{depart_date}`, `{depart_heure}`, `{nuits}`, `{adresse}`, `{instructions}`, `{wifi}` and `{code}`. Replacement is **safe** (no Jinja).
+The **Prepare the welcome message** button and the `render_welcome_message` action render the text for a stay (the next one by default): a service response for
+automations, a persistent notification for the administrator.
+
+- The **code** is included only if an **administrator** explicitly asks (`include_code`) **and** the code-display option is on. The persistent notification, visible to every
+  Home Assistant user, **never** contains the code (`[code not included]`).
+- The rendered message is **never stored, logged or put in an attribute**; Wi-Fi and instructions are masked in diagnostics.
+- **Nothing is sent to the guest** automatically: you copy or forward the message yourself.
+
+![Ready-made welcome message — demo data](docs/images/message-accueil-light.png)
 
 ## Nuki Opener
 
@@ -555,6 +611,8 @@ authorization concerned (`actor_name`, empty for a non-administrator).
 | `lock` Lock | lock | **optional** (option *lock entity*, off by default), requires `smartlock.action`; never for an Opener |
 | `binary_sensor` Ring to Open, Continuous mode | Opener | Opener state |
 | `switch` Ring to Open, Continuous mode; `button` Open (electric strike) | Opener | **only if** the option *Opener actions* is on |
+| `binary_sensor` Door left open; `sensor` Last door opening; `button` Acknowledge / Snooze | property (**both types**) | door monitoring (see *Door left open*) |
+| `binary_sensor` Cleaning code active; `sensor` Next cleaning; `button` Prepare the welcome message | **rental** property | automatic cleaning code and welcome message (options off by default) |
 | `sensor` Nuki webhooks | account | diagnostic: `disabled`, `not_authorized`, `no_url`, `registered`, `active`, `manual`, `error`; last message, counters |
 | `switch` Night mode | **primary home** | enables night security (off by default); attributes: window, open-door threshold, last result |
 | `sensor` Weekly report ; `sensor` Entries (7 days) | **primary home** | date of the last report (`report` attribute: counters and profile labels); number of identified entries |
@@ -583,6 +641,7 @@ authorization concerned (`actor_name`, empty for a non-administrator).
 | `nuki_accesxa_vacation` | vacation mode (primary home) | `type`: `started` or `ended` |
 | `nuki_accesxa_household_alert` | missed visit or out-of-slot passage (primary home) | `type`, property, profile, slot; no code, no Nuki name |
 | `nuki_accesxa_night` | night security (primary home) | `type`: `entry`, `start_locked`, `start_door_open`, `start_lock_failed`, `door_open_critical`; profile label, time, `photo` (boolean); no code, no name |
+| `nuki_accesxa_cleaner_code` | automatic cleaning code (rental) | `type`: `created`, `deleted`, `skipped`, `restored`, `regenerated`; stay key, never the code |
 | `nuki_accesxa_weekly_report` | weekly report sent | property, `report` (counters and profile labels) |
 | `nuki_accesxa_battery_forecast` | early battery reminder | lock (last 4 digits), `pct`, `days`, `date` |
 
@@ -602,6 +661,10 @@ contain the code.
 | `set_profile_enabled` | enable or suspend a profile |
 | `list_profiles` / `get_profile_history` | local read |
 | `create_temporary_code` / `delete_temporary_code` | `NA-TMP-…` temporary code (duration, label, single use); the code is only returned to an administrator (primary home) |
+| `retry_temporary_code` | recreate a temporary code that is missing on Nuki (same label, remaining duration, new code); administrator |
+| `acknowledge_door_open` | acknowledge or snooze the door-left-open reminders |
+| `skip_cleaner_code` / `regenerate_cleaner_code` | skip or restore a cleaning slot / regenerate its code (rental) |
+| `render_welcome_message` | render a stay's welcome message (service response; code only for an administrator who asks) |
 | `set_vacation_mode` | start / end vacation mode, with dates, keep list and `dry_run` (primary home, administrator) |
 | `mark_child_home` | declare a child's return by hand (primary home, administrator) |
 | `extend_profile_access` | extend a profile's end date by N days (primary home, administrator) |
@@ -619,7 +682,7 @@ Services that read or write a code are **reserved for administrators**.
 
 ## Blueprints
 
-Fourteen automation blueprints are provided in [`blueprints/automation/nuki_accesxa/`](blueprints/automation/nuki_accesxa)
+Fifteen automation blueprints are provided in [`blueprints/automation/nuki_accesxa/`](blueprints/automation/nuki_accesxa)
 (HACS does not install blueprints: import them by their address). Each name carries a tag: **🏠 Primary home**, **🧳 Rental** or **🔑 All types**. Names, descriptions and inputs are bilingual, and each
 one has a *Message language* input (French by default).
 

@@ -28,7 +28,7 @@ from .imported import (
     protected_ids,
 )
 from .door import (
-    DOOR_HISTORY_MAX, FOB_HISTORY_MAX, fob_uses, infer_opened_at, is_locked_open, left_open_due,
+    DOOR_HISTORY_MAX, FOB_HISTORY_MAX, fob_uses, infer_opened_at, is_locked_open,
 )
 from .const import (
     CONF_CREATE_DAYS,
@@ -39,8 +39,7 @@ from .const import (
     DEFAULT_MARGIN_AFTER, DEFAULT_MARGIN_BEFORE,
     CONF_SHOW_AUTH_NAMES, DEFAULT_PREFIX, DEFAULT_SCAN_INTERVAL, DOMAIN, EVENT_ARRIVAL, EVENT_DEPARTURE,
     EVENT_GUEST_ARRIVED, EVENT_PROFILE_ACCESS, EVENT_CODE_CREATED, EVENT_INVALID_CODE, EVENT_UNMANAGED_AUTH,
-    EVENT_FOB_USED, EVENT_DOOR_LEFT_OPEN, EVENT_DOOR_LOCKED_OPEN,
-    CONF_DOOR_OPEN_MINUTES, DEFAULT_DOOR_OPEN_MINUTES,
+    EVENT_FOB_USED, EVENT_DOOR_LOCKED_OPEN,
     CONF_PROFILES, CONF_ADDRESS, CONF_LOCATION,
     CONF_RESIDENCE_TYPE, RESIDENCE_RENTAL, RESIDENCE_PRIMARY, PROFILE_HISTORY_MAX,
     AUTH_PROPAGATION_INTERVAL, AUTH_PROPAGATION_TIMEOUT, KEYPAD_CODE_LIMIT,
@@ -49,7 +48,7 @@ from .const import (
     DEFAULT_INVALID_THRESHOLD, DEFAULT_INVALID_WINDOW, EXISTING_CHANGES_MAX, EXISTING_CHANGES_WINDOW,
     CONF_PROFILE_DEVICES, CONF_TURNOVER, CONF_SHOW_IMPORTED, IMPORTED_HISTORY_MAX, CONF_ALLOW_REVEAL, API_PAUSE,
 )
-from . import autolock_ha, children_ha, night_ha, photos_ha, report_ha, tempcodes_ha, vacation_ha
+from . import autolock_ha, children_ha, doorwatch_ha, housekeeping_ha, night_ha, photos_ha, report_ha, tempcodes_ha, vacation_ha
 from .notify_ha import async_start_actions
 from .household_ha import (
     async_check_missed, async_extend_profile, async_start_family_watch, attached_here, household as household_view, note_pass,
@@ -88,6 +87,8 @@ class PropertyState:
     code_status: dict[str, str] = field(default_factory=dict)  # clé de réservation -> état du code
     real_arrivals: dict[str, str] = field(default_factory=dict)  # clé -> date ISO (journal Nuki)
     profiles: list[dict[str, Any]] = field(default_factory=list)  # vue des profils (sans code)
+    cleaner_blocked: list[str] = field(default_factory=list)  # séjours dont le code ménage n'a pas pu être créé (limite de codes)
+    cleaner_deferred: int = 0  # écritures ménage reportées par le garde-fou horaire
 
 
 _parse_time = parse_time
@@ -124,6 +125,10 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
         self.bootstrap = True  # premier refresh : lectures seulement, sans écritures ni iCal
         self._windows: dict[str, tuple[datetime, datetime] | None] = {}
         self._turnover: dict[str, list[tuple[datetime, datetime]]] = {}  # logement -> créneaux de ménage
+        self._cleaner_changes: list[datetime] = []  # écritures Nuki du code ménage (garde-fou horaire)
+        self._temp_seen: dict[str, tuple[datetime, set[str]]] = {}  # serrure -> (instant, noms NA-TMP- vus chez Nuki)
+        self._cleaner_retry: dict[str, datetime] = {}  # dernier cycle anticipé demandé par maison
+        self._res_by_prop: dict[str, list[Reservation]] = {}  # réservations du cycle en cours (serrures partagées)
         self.webhook = None  # realtime.WebhookState (option webhooks)
         self._issues: set[str] = set()  # problèmes (Repairs) actifs
         self._raised: set[str] = set()  # relevés pendant le cycle courant
@@ -225,6 +230,13 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
         locks = [str(x) for x in prop.get(CONF_LOCKS, [])]
         chosen = [str(x) for x in (prop.get(CONF_PROFILE_DEVICES) or []) if str(x) in locks]
         return chosen or locks
+
+    def reservations_of(self, property_id: str) -> list[Reservation]:
+        """Réservations d'un logement : celles du cycle en cours, sinon celles du dernier cycle réussi."""
+        if property_id in self._res_by_prop:
+            return list(self._res_by_prop[property_id])
+        state = (self.data or {}).get(property_id)
+        return list(state.reservations) if state else []
 
     def turnover_slots(self, property_id: str) -> list[tuple[datetime, datetime]]:
         return list(self._turnover.get(property_id, []))
@@ -333,6 +345,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
                 *[self._fetch_reservations(prop) for prop in self.properties], return_exceptions=True)
         else:
             fetched = [[] for _ in self.properties]
+        self._res_by_prop = {prop[CONF_PROP_ID]: list(r) for prop, r in zip(self.properties, fetched, strict=True) if isinstance(r, list)}
         for prop, result in zip(self.properties, fetched, strict=True):
             state = PropertyState(prop[CONF_PROP_ID], prop[CONF_PROP_NAME])
             data[state.property_id] = state
@@ -462,6 +475,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
         used = set()
         for auths in auths_by_lock.values():
             used |= used_keypad_codes(auths)
+        await tempcodes_ha.async_check_sync(self, prop, auths_by_lock)  # codes temporaires fantômes (lecture seule)
         for lock, auths in auths_by_lock.items():
             if not apply:
                 state.keypad_counts[lock] = len(keypad_auths(auths))
@@ -502,6 +516,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
         if apply:
             await tempcodes_ha.async_sweep_orphans(self, prop, auths_by_lock)
             await self._sync_profiles(now, prop, state, auths_by_lock, used)
+            await housekeeping_ha.async_sync(self, now, prop, state, auths_by_lock, used)
         else:
             devices = set(self.profile_devices(prop))
             state.profiles = self._profile_view(now, prop, {k: v for k, v in auths_by_lock.items() if k in devices})
@@ -993,7 +1008,6 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
         if not snapshot.get("door_sensor_paired"):
             return
         now = dt_util.utcnow()
-        minutes = max(1, int(self.entry.options.get(CONF_DOOR_OPEN_MINUTES, DEFAULT_DOOR_OPEN_MINUTES)))
         store = self._stored.setdefault("door", {})
         rec = dict(store.get(lock_id) or {})
         opened_at = infer_opened_at(snapshot.get("door_state"), now, recent, rec.get("opened_at"))
@@ -1007,19 +1021,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
             return
         rec["opened_at"] = opened_at.isoformat() if opened_at else now.isoformat()
         props = [p[CONF_PROP_ID] for p in self.properties_of_lock(lock_id)]
-        if left_open_due(opened_at, now, timedelta(minutes=minutes), bool(rec.get("left_open_alerted"))):
-            rec["left_open_alerted"] = True
-            open_minutes = max(minutes, int((now - opened_at).total_seconds() // 60)) if opened_at else minutes
-            payload = {
-                "smartlock_id": lock_id, "properties": props,
-                "opened_at": rec["opened_at"], "open_minutes": open_minutes, "threshold_minutes": minutes,
-            }
-            self.hass.bus.async_fire(EVENT_DOOR_LEFT_OPEN, payload)
-            self._raise_issue(
-                f"dooropen_{lock_id}", "door_left_open",
-                {"lock": lock_id[-4:], "minutes": str(open_minutes)},
-            )
-            self._notify(tr(self.lang, "door_left_open", minutes=open_minutes, lock=lock_id[-4:]))
+        # L'alerte « porte restée ouverte » (délai par maison, rappels, renforcée) est gérée par doorwatch_ha (tick d'une minute).
         if is_locked_open(snapshot.get("lock_state"), snapshot.get("door_state")):
             if not rec.get("locked_open_alerted"):
                 rec["locked_open_alerted"] = True
@@ -1245,7 +1247,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
         await async_check_missed(self, now)
         for step in (children_ha.async_check_children, autolock_ha.async_check_autolock, tempcodes_ha.async_sweep,
                      vacation_ha.async_vacation_tick, night_ha.async_night_tick, report_ha.async_report_tick,
-                     photos_ha.async_sweep):
+                     photos_ha.async_sweep, doorwatch_ha.async_door_tick, housekeeping_ha.async_cleaner_tick):
             try:
                 await step(self, now)
             except HomeAssistantError:

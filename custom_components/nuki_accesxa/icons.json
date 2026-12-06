@@ -89,6 +89,21 @@
     },
     "delete_entry_photos": {
       "service": "mdi:image-remove"
+    },
+    "acknowledge_door_open": {
+      "service": "mdi:door-open"
+    },
+    "regenerate_cleaner_code": {
+      "service": "mdi:broom"
+    },
+    "skip_cleaner_code": {
+      "service": "mdi:cancel"
+    },
+    "render_welcome_message": {
+      "service": "mdi:message-text-outline"
+    },
+    "retry_temporary_code": {
+      "service": "mdi:key-refresh"
     }
   },
   "entity": {
@@ -231,6 +246,12 @@
       },
       "battery_replace_date": {
         "default": "mdi:battery-sync-outline"
+      },
+      "last_door_opening": {
+        "default": "mdi:door-open"
+      },
+      "next_cleaning": {
+        "default": "mdi:broom"
       }
     },
     "binary_sensor": {
@@ -280,6 +301,15 @@
           "on": "mdi:home-account",
           "off": "mdi:school-outline"
         }
+      },
+      "door_left_open": {
+        "default": "mdi:door-open",
+        "state": {
+          "off": "mdi:door-closed"
+        }
+      },
+      "cleaning_code_active": {
+        "default": "mdi:broom"
       }
     },
     "switch": {
@@ -320,6 +350,15 @@
     "button": {
       "opener_electric_strike": {
         "default": "mdi:door-open"
+      },
+      "acknowledge_door_open": {
+        "default": "mdi:bell-check"
+      },
+      "snooze_door_open": {
+        "default": "mdi:bell-sleep"
+      },
+      "prepare_welcome_message": {
+        "default": "mdi:message-text-outline"
       }
     },
     "calendar": {

@@ -198,6 +198,7 @@ class NukiApi:
             "code": code,
             "smartlockIds": [int(smartlock_id)],
             "allowedWeekDays": allowed_weekdays,
+            "remoteAllowed": False,  # champ du modèle SmartlocksAuthCreate ; sans effet pour un code Keypad
         }
         if allowed_from:
             payload["allowedFromDate"] = allowed_from

@@ -17,7 +17,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
-from . import battery_ha, report_ha, tempcodes_ha
+from . import battery_ha, doorwatch_ha, housekeeping_ha, report_ha, tempcodes_ha
 from .children_ha import child_entities, child_view, slug_of
 from .const import CONF_LOCKS, CONF_PROP_ID, CONF_PROP_NAME, DOMAIN, KEYPAD_CODE_LIMIT, NAME, RESIDENCE_PRIMARY, RESIDENCE_RENTAL
 from .data import NukiConfigEntry
@@ -52,6 +52,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: NukiConfigEntry, async_a
                 OccupancySensor(main, pid, name), NextArrivalSensor(main, pid, name),
                 ActualArrivalSensor(main, pid, name), CurrentStaySensor(main, pid, name),
             ]
+            entities.append(NextCleaningSensor(main, pid, name))
+        entities.append(LastDoorOpeningSensor(main, pid, name))
         entities += [KeypadCountSensor(main, pid, name, str(lock)) for lock in p.get(CONF_LOCKS, [])]
     for lock_id in main.lock_ids():
         entities += [LockSensor(locks, lock_id, d) for d in LOCK_SENSORS]
@@ -806,6 +808,57 @@ class ProfileStatusSensor(PropertyEntity, SensorEntity):
             "date_to": v["date_to"], "last_pass": v["last_pass"], "profile_id": v["id"],
             "members": [{"entity": m["entity"], "name": m["name"], "status": m["status"], "last_pass": m["last_pass"]} for m in v["members"]],
         }
+
+
+class LastDoorOpeningSensor(PropertyEntity, SensorEntity):
+    """Dernière ouverture de la porte de la maison (détecteur de porte) : horodatage seulement, aucune personne."""
+
+    _attr_translation_key = "last_door_opening"
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    def __init__(self, coordinator: Any, property_id: str, name: str) -> None:
+        super().__init__(coordinator, property_id, name)
+        self._attr_unique_id = f"{property_id}_door_last_opening"
+
+    @property
+    def available(self) -> bool:
+        prop = self.coordinator.prop_by_id(self._property_id)
+        return super().available and bool(prop and doorwatch_ha.watched_locks(self.coordinator, prop))
+
+    @property
+    def native_value(self) -> datetime | None:
+        prop = self.coordinator.prop_by_id(self._property_id)
+        return doorwatch_ha.last_opening(self.coordinator, prop) if prop else None
+
+
+class NextCleaningSensor(PropertyEntity, SensorEntity):
+    """Début du prochain (ou du courant) créneau du code ménage ; état et fin en attributs, jamais le code."""
+
+    _attr_translation_key = "next_cleaning"
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    def __init__(self, coordinator: Any, property_id: str, name: str) -> None:
+        super().__init__(coordinator, property_id, name)
+        self._attr_unique_id = f"{property_id}_next_cleaning"
+
+    def _next(self) -> dict[str, Any] | None:
+        prop = self.coordinator.prop_by_id(self._property_id)
+        return (housekeeping_ha.status(self.coordinator, prop) or {}).get("next") if prop else None
+
+    @property
+    def available(self) -> bool:
+        prop = self.coordinator.prop_by_id(self._property_id)
+        return super().available and bool(prop and housekeeping_ha.settings_of(prop).enabled)
+
+    @property
+    def native_value(self) -> datetime | None:
+        nxt = self._next()
+        return dt_util.parse_datetime(nxt["from"]) if nxt and nxt.get("from") else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        nxt = self._next()
+        return {"state": nxt["state"], "until": nxt["until"], "stay_key": nxt["stay_key"], "has_next_booking": nxt["has_next"]} if nxt else None
 
 
 class DoorOpenedAtSensor(LockEntityBase, SensorEntity):

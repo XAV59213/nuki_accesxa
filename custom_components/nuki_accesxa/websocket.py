@@ -14,10 +14,13 @@ from homeassistant.util import dt as dt_util
 
 from .authz import auth_status
 from .codes import reservation_key
-from . import autolock_ha, battery_ha, children_ha, entries_ha, night_ha, photos_ha, report_ha, tempcodes_ha, vacation_ha
+from . import (
+    autolock_ha, battery_ha, children_ha, doorwatch_ha, entries_ha, housekeeping_ha, night_ha, photos_ha, report_ha, tempcodes_ha,
+    vacation_ha, welcome_ha,
+)
 from .const import (
     CONF_LOCKS, CONF_PROP_ID, CONF_PROP_NAME, CONF_RETURN_SCHEDULE, CONF_VACATION_KEEP, DOMAIN, KEYPAD_CODE_LIMIT,
-    PROFILE_HISTORY_MAX, RESIDENCE_PRIMARY, TEMP_DURATIONS,
+    PROFILE_HISTORY_MAX, RESIDENCE_PRIMARY, RESIDENCE_RENTAL, TEMP_DURATIONS,
 )
 from .data import NukiConfigEntry
 from .cleaning import slots_between as turnover_slots
@@ -36,11 +39,22 @@ def _reveal_allowed(hass: HomeAssistant) -> bool:
     return bool(entries) and all(e.runtime_data.main.reveal_allowed for e in entries)
 
 
-def _stay(entry: NukiConfigEntry, property_id: str, res: Any) -> dict[str, Any]:
+def _cleaner_map(main: Any, property_id: str) -> dict[str, dict[str, Any]]:
+    """État du code ménage par séjour d'une location (aucun code, aucun nom) ; vide si la fonction est désactivée."""
+    prop = next((p for p in main.properties if p[CONF_PROP_ID] == property_id), None)
+    if prop is None or main.residence_type(prop) != RESIDENCE_RENTAL:
+        return {}
+    return {v["stay_key"]: {"state": v["state"], "from": v["from"], "until": v["until"], "skipped": v["skipped"]}
+            for v in housekeeping_ha.stay_views(main, prop)}
+
+
+def _stay(entry: NukiConfigEntry, property_id: str, res: Any, cleaner: dict[str, dict[str, Any]] | None = None) -> dict[str, Any]:
     main = entry.runtime_data.main
     key = reservation_key(property_id, res.uid)
     state = (main.data or {}).get(property_id)
+    cmap = _cleaner_map(main, property_id) if cleaner is None else cleaner
     return {
+        "cleaner": cmap.get(key),
         "key": key,
         "property_id": property_id,
         "start": res.start.isoformat(),
@@ -143,6 +157,7 @@ def ws_overview(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
     """Logements, serrures (état, batterie), séjour en cours/prochain, activité récente."""
     props: list[dict[str, Any]] = []
     locks: dict[str, Any] = {}
+    registry = er.async_get(hass)
     webhook: dict[str, Any] | None = None
     for entry in _entries(hass):
         main, lock_coord = entry.runtime_data.main, entry.runtime_data.locks
@@ -154,6 +169,15 @@ def ws_overview(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
                 "current": _stay_ref(entry, pid, info["current"], info["current_key"]),
                 "next": _stay_ref(entry, pid, info["next"], info["next_key"]),
                 "residence_type": main.residence_type(p),
+                "door": doorwatch_ha.status(main, p),
+                "cleaner": housekeeping_ha.status(main, p) if main.residence_type(p) != RESIDENCE_PRIMARY else None,
+                "welcome": welcome_ha.status(main, p) if main.residence_type(p) != RESIDENCE_PRIMARY else None,
+                "entities": {
+                    "door_left_open": registry.async_get_entity_id("binary_sensor", DOMAIN, f"{pid}_door_left_open"),
+                    "door_ack": registry.async_get_entity_id("button", DOMAIN, f"{pid}_door_ack"),
+                    "door_snooze": registry.async_get_entity_id("button", DOMAIN, f"{pid}_door_snooze"),
+                    "welcome": registry.async_get_entity_id("button", DOMAIN, f"{pid}_welcome_message"),
+                },
                 "household": main.household(pid) if main.residence_type(p) == RESIDENCE_PRIMARY else None,
                 "location": main.location_of(p),
                 "care": _care(hass, main, p, connection) if main.residence_type(p) == RESIDENCE_PRIMARY else None,
@@ -207,7 +231,8 @@ def ws_stays(hass: HomeAssistant, connection: websocket_api.ActiveConnection, ms
         for pid, state in (main.data or {}).items():
             if msg.get("property_id") and msg["property_id"] != pid:
                 continue
-            out += [{**_stay(entry, pid, r), "property_name": state.name}
+            cmap = _cleaner_map(main, pid)
+            out += [{**_stay(entry, pid, r, cmap), "property_name": state.name}
                     for r in state.reservations if r.end > start and r.start < end]
     out.sort(key=lambda s: (s["start"], s["key"]))
     connection.send_result(msg["id"], {"stays": out})
@@ -253,6 +278,18 @@ def ws_profile_slots(hass: HomeAssistant, connection: websocket_api.ActiveConnec
             if msg.get("property_id") and msg["property_id"] != prop[CONF_PROP_ID]:
                 continue
             tz = dt_util.get_default_time_zone()
+            if main.residence_type(prop) == RESIDENCE_RENTAL:  # code ménage par séjour (aucun code ni nom)
+                for v in housekeeping_ha.stay_views(main, prop):
+                    if not v["from"] or not v["until"] or v["state"] in ("skipped", "too_short", "overlap"):
+                        continue
+                    begin, finish = dt_util.parse_datetime(v["from"]), dt_util.parse_datetime(v["until"])
+                    if begin is None or finish is None or finish <= start or begin >= end:
+                        continue
+                    for occ in turnover_slots([(begin, finish)], start, end, tz):
+                        occ.pop("turnover", None)
+                        out.append({**occ, "property_id": prop[CONF_PROP_ID], "property_name": prop[CONF_PROP_NAME],
+                                    "profile_id": f"cleaner:{v['stay_key']}", "kind": "stay_cleaning", "label": "", "cleaner": True,
+                                    "state": v["state"], "stay_key": v["stay_key"]})
             for p in main.profiles_of(prop):
                 if not p.enabled:
                     continue

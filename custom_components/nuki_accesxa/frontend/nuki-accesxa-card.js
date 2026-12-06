@@ -1,7 +1,7 @@
 /* Nuki Accès XA — carte principale (serrure, séjour, accès, activité).
  * JS pur (aucune dépendance), thèmes clair/sombre via les variables CSS de Home Assistant.
  * Aucune donnée personnelle : pas de nom de voyageur ; le code n'est lu qu'à la demande, par un administrateur. */
-const NAC_VERSION = "0.12.1";
+const NAC_VERSION = "0.13.0";
 const NAC_I18N = {
   fr: {
     title: "Nuki Accès XA", online: "En ligne", offline: "Hors ligne", battery: "Batterie", keypad: "Keypad",
@@ -29,7 +29,16 @@ const NAC_I18N = {
       note: "« Sur place » est une estimation d'après le dernier passage au Keypad ou à l'empreinte : Nuki ne signale pas la sortie.",
       details: "Détails des profils et des accès existants", existing: "Accès existant", d: "j",
     },
-    kind: { cleaning: "Ménage", doctor: "Médecin", nurse: "Infirmière", guardian: "Gardien", friends: "Amis", family: "Famille", custom: "Personnalisé", temp: "Code temporaire" },
+    wm: {
+      clean: "Code ménage", clean_none: "Aucun", clean_skip: "Ignorer", clean_unskip: "Rétablir", clean_regen: "Régénérer", clean_guard: "Écritures Nuki : {u}/{l} par heure",
+      cst: { waiting: "en attente du départ", pending: "à créer", scheduled: "planifié", active: "actif", ended: "terminé", blocked: "bloqué (limite)", skipped: "ignoré", too_short: "créneau trop court", overlap: "séjour qui se chevauche" },
+      cwin: "du {a} au {b}", welcome: "Message d'accueil", welcome_t: "Message d'accueil prêt", welcome_d: "Rien n'est envoyé au voyageur : copiez le message pour l'envoyer vous-même.",
+      with_code: "Inclure le code d'accès (administrateur)", code_note: "Le code apparaît uniquement ici, jamais dans la notification ni les journaux.", make: "Préparer", copy: "Copier", copied: "Copié",
+      unknown: "Marqueur(s) inconnu(s) : {n}", no_reveal: "L'affichage des codes est désactivé dans les options.", notify: "Aussi en notification persistante (sans le code)",
+      door_open: "Porte ouverte depuis {n} min", door_left: "Porte restée ouverte", door_ack: "Pris en compte", door_snooze: "Reporter {n} min", door_acked: "pris en compte", door_snoozed: "reporté", door_strong: "Alerte renforcée",
+      reasons: { night: "mode nuit", away: "tout le monde est parti", vacation: "mode vacances", vacant: "location vide" }, door_never: "jamais", door_last: "Dernière ouverture", reminders: "{n} rappel(s)",
+    },
+    kind: { stay_cleaning: "Code ménage", cleaning: "Ménage", doctor: "Médecin", nurse: "Infirmière", guardian: "Gardien", friends: "Amis", family: "Famille", custom: "Personnalisé", temp: "Code temporaire" },
     wd: { mon: "Lun", tue: "Mar", wed: "Mer", thu: "Jeu", fri: "Ven", sat: "Sam", sun: "Dim" },
     st: { planned: "Planifié", active: "Actif", deleted: "Supprimé", pending: "En attente", none: "Aucun" },
     ls: { uncalibrated: "Non calibrée", locked: "Verrouillée", unlocking: "Déverrouillage…", unlocked: "Déverrouillée", locking: "Verrouillage…", unlatched: "Porte ouverte", unlocked_lock_n_go: "Déverrouillée (lock'n'go)", unlatching: "Ouverture…", online: "En ligne", ring_to_open_active: "Ring to Open actif", open: "Ouvert", opening: "Ouverture…", untrained: "Non appris", boot_run: "Démarrage", error_wrong_code: "Code erroné", error_wrong_fingerprint: "Empreinte erronée", motor_blocked: "Moteur bloqué", undefined: "Indéfini", unknown: "Inconnu" },
@@ -76,7 +85,7 @@ const NAC_I18N = {
       labels: { courier: "Livreur", craftsman: "Artisan", visit: "Visite" }, single: "Usage unique", single_note: "Nuki n'a pas de code à usage unique : fenêtre courte (2 h au plus), code supprimé dès le premier passage constaté.",
       make: "Créer le code", made: "Code créé", valid_until: "Valable jusqu'à {t}", once_hint: "Notez-le ou partagez-le maintenant : il disparaît quand vous fermez.", share: "Partager", close: "Fermer",
       share_text: "Code d'accès : {c} (valable jusqu'à {t})", no_reveal: "Code non affiché : l'affichage des codes est désactivé dans les options.",
-      ts: { active: "Actif", pending: "À venir", used: "Utilisé", expired: "Expiré" }, del_t: "Supprimer ce code ?", del_d: "Le code « {n} » sera supprimé de la serrure tout de suite.", del: "Supprimer",
+      ts: { active: "Actif", pending: "En attente", used: "Utilisé", expired: "Expiré", error: "Erreur : non créé sur Nuki" }, ts_err_d: "Ce code n'existe pas sur la serrure : il n'ouvre pas la porte.", retry: "Réessayer", del_t: "Supprimer ce code ?", del_d: "Le code « {n} » sera supprimé de la serrure tout de suite.", del: "Supprimer",
       vac: "Mode vacances", vac_badge: "Vacances", vac_off: "Désactivé", vac_active: "Actif", vac_scheduled: "Planifié", vac_ending: "Fin en cours",
       vs: { off: "Désactivé", active: "Actif", scheduled: "Planifié", ending: "Fin en cours" }, vac_set: "Régler", vac_stop: "Terminer", vac_start: "Début", vac_end: "Fin", vac_dates_hint: "Laissez vide pour un contrôle manuel.",
       vac_family: "Suspendre aussi les codes de la famille", vac_keep: "Accès à garder", vac_keep_none: "Aucun accès à choisir.", vac_next: "Continuer", vac_preview_t: "Confirmer le mode vacances", vac_confirm: "Activer",
@@ -125,7 +134,16 @@ const NAC_I18N = {
       note: "\"On site\" is an estimate from the last Keypad or fingerprint passage: Nuki does not report leaving.",
       details: "Profile and existing access details", existing: "Existing access", d: "d",
     },
-    kind: { cleaning: "Cleaning", doctor: "Doctor", nurse: "Nurse", guardian: "Caretaker", friends: "Friends", family: "Family", custom: "Custom", temp: "Temporary code" },
+    wm: {
+      clean: "Cleaning code", clean_none: "None", clean_skip: "Skip", clean_unskip: "Restore", clean_regen: "Regenerate", clean_guard: "Nuki writes: {u}/{l} per hour",
+      cst: { waiting: "waiting for departure", pending: "to create", scheduled: "scheduled", active: "active", ended: "ended", blocked: "blocked (limit)", skipped: "skipped", too_short: "slot too short", overlap: "overlapping stay" },
+      cwin: "from {a} to {b}", welcome: "Welcome message", welcome_t: "Ready-made welcome message", welcome_d: "Nothing is sent to the guest: copy the message and send it yourself.",
+      with_code: "Include the access code (administrator)", code_note: "The code only appears here, never in the notification or the logs.", make: "Prepare", copy: "Copy", copied: "Copied",
+      unknown: "Unknown field(s): {n}", no_reveal: "Code display is disabled in the options.", notify: "Also as a persistent notification (without the code)",
+      door_open: "Door open for {n} min", door_left: "Door left open", door_ack: "Got it", door_snooze: "Snooze {n} min", door_acked: "acknowledged", door_snoozed: "snoozed", door_strong: "Stronger alert",
+      reasons: { night: "night mode", away: "everyone is away", vacation: "vacation mode", vacant: "vacant rental" }, door_never: "never", door_last: "Last opening", reminders: "{n} reminder(s)",
+    },
+    kind: { stay_cleaning: "Cleaning code", cleaning: "Cleaning", doctor: "Doctor", nurse: "Nurse", guardian: "Caretaker", friends: "Friends", family: "Family", custom: "Custom", temp: "Temporary code" },
     wd: { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" },
     st: { planned: "Planned", active: "Active", deleted: "Deleted", pending: "Pending", none: "None" },
     ls: { uncalibrated: "Not calibrated", locked: "Locked", unlocking: "Unlocking…", unlocked: "Unlocked", locking: "Locking…", unlatched: "Door open", unlocked_lock_n_go: "Unlocked (lock'n'go)", unlatching: "Unlatching…", online: "Online", ring_to_open_active: "Ring to Open active", open: "Open", opening: "Opening…", untrained: "Untrained", boot_run: "Booting", error_wrong_code: "Wrong code", error_wrong_fingerprint: "Wrong fingerprint", motor_blocked: "Motor blocked", undefined: "Undefined", unknown: "Unknown" },
@@ -172,7 +190,7 @@ const NAC_I18N = {
       labels: { courier: "Courier", craftsman: "Craftsman", visit: "Visit" }, single: "Single use", single_note: "Nuki has no single-use code: short window (2 h at most), code deleted as soon as the first pass is detected.",
       make: "Create the code", made: "Code created", valid_until: "Valid until {t}", once_hint: "Note it or share it now: it disappears when you close this.", share: "Share", close: "Close",
       share_text: "Access code: {c} (valid until {t})", no_reveal: "Code not shown: code display is disabled in the options.",
-      ts: { active: "Active", pending: "Upcoming", used: "Used", expired: "Expired" }, del_t: "Delete this code?", del_d: "The code \"{n}\" will be removed from the lock right away.", del: "Delete",
+      ts: { active: "Active", pending: "Pending", used: "Used", expired: "Expired", error: "Error: not created on Nuki" }, ts_err_d: "This code does not exist on the lock: it does not open the door.", retry: "Retry", del_t: "Delete this code?", del_d: "The code \"{n}\" will be removed from the lock right away.", del: "Delete",
       vac: "Vacation mode", vac_badge: "Vacation", vac_off: "Off", vac_active: "On", vac_scheduled: "Scheduled", vac_ending: "Ending",
       vs: { off: "Off", active: "On", scheduled: "Scheduled", ending: "Ending" }, vac_set: "Set up", vac_stop: "End", vac_start: "Start", vac_end: "End", vac_dates_hint: "Leave empty for manual control.",
       vac_family: "Also suspend the family's codes", vac_keep: "Access to keep", vac_keep_none: "No access to choose from.", vac_next: "Continue", vac_preview_t: "Confirm vacation mode", vac_confirm: "Turn on",
@@ -465,11 +483,12 @@ class NukiAccesXaCard extends HTMLElement {
       <span class="chips"><span class="chip ${al.enabled ? "ok" : ""}">${al.enabled ? C.autolock_on : C.autolock_off}</span>${admin && sw ? `<button class="sec" data-act="care_autolock" data-entity="${nacEsc(sw)}" data-on="${al.enabled ? 0 : 1}" ${this._busy ? "disabled" : ""}>${al.enabled ? C.autolock_off : C.autolock_on}</button>` : ""}</span></div>
       <div class="muted">${nacEsc(C.autolock_delay.replace("{n}", al.delay ?? ""))} · ${C.autolock_note}</div>`;
     // 3) Code temporaire
-    const codes = (care.temp_codes || []).filter((c) => c.status === "active" || c.status === "pending");
+    const codes = (care.temp_codes || []).filter((c) => c.status === "active" || c.status === "pending" || c.status === "error");
     h += `<div class="sec-t">${C.temp}</div>`;
-    h += codes.length ? `<div class="tplan">${codes.map((c) => `<div class="prof"><div class="ph"><span class="pt"><ha-icon icon="mdi:key-clock"></ha-icon><b>${nacEsc(c.label || C.temp)}</b></span><span class="chip ${c.status === "active" ? "ok" : ""}">${nacEsc(C.ts[c.status] || c.status)}</span></div>
+    h += codes.length ? `<div class="tplan">${codes.map((c) => `<div class="prof"><div class="ph"><span class="pt"><ha-icon icon="mdi:key-clock"></ha-icon><b>${nacEsc(c.label || C.temp)}</b></span><span class="chip ${c.status === "active" ? "ok" : c.status === "error" ? "bad" : ""}">${nacEsc(C.ts[c.status] || c.status)}</span></div>
         <div class="muted">${nacEsc(C.valid_until.replace("{t}", this._fmt(c.valid_until)))}${c.single_use ? " · " + nacEsc(C.single) : ""}</div>
-        <div class="pbtn">${this._canReveal(admin, this._data?.reveal_allowed) ? this._eyeHtml(t, "stay", c.key, prop.id) : ""}${admin ? `<button class="sec ico" data-act="care_del_ask" data-key="${nacEsc(c.key)}" title="${nacEsc(C.del)}" aria-label="${nacEsc(C.del)}"><ha-icon icon="mdi:delete-outline"></ha-icon></button>` : ""}</div></div>`).join("")}</div>`
+        ${c.status === "error" ? `<div class="muted bad">${nacEsc(C.ts_err_d)}</div>` : ""}
+        <div class="pbtn">${c.status === "error" && admin ? `<button class="sec" data-act="care_temp_retry" data-key="${nacEsc(c.key)}" ${this._busy ? "disabled" : ""}><ha-icon icon="mdi:key-refresh"></ha-icon> ${nacEsc(C.retry)}</button>` : ""}${c.status !== "error" && this._canReveal(admin, this._data?.reveal_allowed) ? this._eyeHtml(t, "stay", c.key, prop.id) : ""}${admin ? `<button class="sec ico" data-act="care_del_ask" data-key="${nacEsc(c.key)}" title="${nacEsc(C.del)}" aria-label="${nacEsc(C.del)}"><ha-icon icon="mdi:delete-outline"></ha-icon></button>` : ""}</div></div>`).join("")}</div>`
       : `<div class="muted">${C.temp_none}</div>`;
     if (admin) h += `<div class="btns"><button data-act="care_temp" ${this._busy ? "disabled" : ""}><ha-icon icon="mdi:key-plus"></ha-icon> ${C.temp_create}</button></div><div class="muted">${C.temp_note}</div>`;
     // 4) Mode vacances
@@ -593,7 +612,26 @@ class NukiAccesXaCard extends HTMLElement {
     const d = this._care;
     const t = NAC_I18N[nacLang(this._hass, this._config)];
     const later = () => [1500, 6000, 18000].forEach((ms) => setTimeout(() => this._load(), ms));
-    if (a === "care_close") this._careClose();
+    if (a === "door_ack" || a === "door_snooze") {
+      if (this._busy) return;
+      this._busy = true; this._render();
+      try { await this._careCall("acknowledge_door_open", { property_id: prop.id, ...(a === "door_snooze" ? { snooze_minutes: Number(b.dataset.min) || 30 } : {}) }); } catch (e) { this._error = e?.message || String(e); }
+      this._busy = false; this._load(); later();
+    } else if (a === "clean_skip" || a === "clean_regen") {
+      if (this._busy) return;
+      this._busy = true; this._render();
+      try {
+        if (a === "clean_skip") await this._careCall("skip_cleaner_code", { property_id: prop.id, reservation_key: b.dataset.key, skip: b.dataset.skip === "1" });
+        else await this._careCall("regenerate_cleaner_code", { property_id: prop.id, reservation_key: b.dataset.key });
+      } catch (e) { this._error = e?.message || String(e); }
+      this._busy = false; this._load(); later();
+    } else if (a === "care_welcome") this._care = { dlg: "welcome", key: b.dataset.key, include_code: false, notify: false }, this._render();
+    else if (a === "care_wgo") {
+      if (await this._careRun(() => this._careCall("render_welcome_message", { property_id: prop.id, reservation_key: d.key, include_code: !!d.include_code, notify: !!d.notify }, true).then((r) => { d.result = r; }))) { if (d.result && d.result.code_included) { clearTimeout(this._careTimer); this._careTimer = setTimeout(() => this._careClose(), 60000); } this._render(); }
+    } else if (a === "care_wcopy") {
+      try { await navigator.clipboard.writeText(d.result?.message || ""); d.copied = true; } catch (e) { d.copied = false; }
+      this._render(); setTimeout(() => { if (this._care === d) { d.copied = false; this._render(); } }, 2000);
+    } else if (a === "care_close") this._careClose();
     else if (a === "care_home") {
       if (this._busy) return;
       this._busy = true; this._render();
@@ -611,7 +649,18 @@ class NukiAccesXaCard extends HTMLElement {
       this._busy = false; this._load();
     } else if (a === "care_temp") { this._care = { dlg: "temp", duration: "2h", label: "", single: false }; this._render(); }
     else if (a === "care_label") { d.label = b.dataset.label; this._render(); }
-    else if (a === "care_temp_go") {
+    else if (a === "care_temp_retry") {
+      if (this._busy) return;
+      this._busy = true; this._render();
+      let r = null;
+      try { r = await this._careCall("retry_temporary_code", { property_id: prop.id, key: b.dataset.key }, true); } catch (e) { this._error = e?.message || String(e); }
+      this._busy = false;
+      if (r) {
+        this._care = { dlg: "temp_done", result: { code: r.code ? String(r.code) : null, valid_until: r.valid_until, label: r.label, single_use: r.single_use } };
+        clearTimeout(this._careTimer); this._careTimer = setTimeout(() => this._careClose(), 120000);
+      }
+      this._render(); this._load(); later();
+    } else if (a === "care_temp_go") {
       const ok = await this._careRun(async () => {
         const r = await this._careCall("create_temporary_code", { property_id: prop.id, duration: d.duration || "2h", label: d.label || "", single_use: !!d.single }, true);
         d.result = { code: r.code ? String(r.code) : null, valid_until: r.valid_until, label: r.label, single_use: r.single_use };
@@ -785,6 +834,8 @@ class NukiAccesXaCard extends HTMLElement {
       .tbadge{color:#fff;font-weight:600}.tbadge.tp{background:#2e7d32}.tbadge.tr{background:#ef6c00}
       ha-card{border-top:4px solid var(--nac-accent)}
       .note{font-size:.8rem;color:var(--secondary-text-color);padding:6px 0}
+      .wmsg{width:100%;box-sizing:border-box;font:inherit;padding:8px;border-radius:8px;border:1px solid var(--divider-color);background:var(--secondary-background-color);color:var(--primary-text-color);resize:vertical}
+      .doorw{margin-top:8px}
       .overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:9;padding:16px}
       .dlg{background:var(--card-background-color,#fff);color:var(--primary-text-color);border-radius:16px;padding:20px;max-width:420px;width:100%;box-shadow:0 8px 32px rgba(0,0,0,.4)}
       .dlg h3{margin:0 0 8px;font-size:1.1rem}
@@ -823,6 +874,41 @@ class NukiAccesXaCard extends HTMLElement {
     const badge = _pr ? `<span class="chip tbadge ${prim ? "tp" : "tr"}" title="${nacEsc(prim ? t.hh.badge_primary : t.hh.badge_rental)}"><ha-icon icon="${prim ? "mdi:home-heart" : "mdi:bag-suitcase"}"></ha-icon>${nacEsc(prim ? t.hh.badge_primary : t.hh.badge_rental)}</span>` : "";
     return `${badge}${this._careVacationBadge(t, _pr)}${whChip}<span class="chip ${online ? "ok" : "bad"}"><ha-icon icon="mdi:${online ? "cloud-check-outline" : "cloud-off-outline"}"></ha-icon>${online ? t.online : t.offline}</span>`;
   }
+  _doorHtml(t, prop, admin) {
+    const d = prop && prop.door, W = t.wm; if (!d || !d.watched || !d.open) return "";
+    const chips = [`<span class="chip ${d.left_open ? (d.strong ? "bad" : "warn") : ""}"><ha-icon icon="mdi:door-open"></ha-icon>${nacEsc(d.left_open ? W.door_left : W.door_open.replace("{n}", d.open_minutes))}${d.left_open ? " · " + nacEsc(W.door_open.replace("{n}", d.open_minutes)) : ""}</span>`];
+    if (d.left_open && d.strong) chips.push(`<span class="chip bad">${nacEsc(W.door_strong)}</span>`);
+    for (const r of d.reasons || []) chips.push(`<span class="chip warn">${nacEsc(W.reasons[r] || r)}</span>`);
+    if (d.reminders) chips.push(`<span class="chip">${nacEsc(W.reminders.replace("{n}", d.reminders))}</span>`);
+    if (d.acknowledged) chips.push(`<span class="chip ok">${nacEsc(W.door_acked)}</span>`); else if (d.snoozed) chips.push(`<span class="chip ok">${nacEsc(W.door_snoozed)}</span>`);
+    const min = Number(d.snooze_minutes) || 30, off = this._busy ? "disabled" : "";
+    const btns = d.left_open && !d.acknowledged ? `<div class="pbtn"><button class="sec" data-act="door_ack" ${off}><ha-icon icon="mdi:bell-check"></ha-icon> ${nacEsc(W.door_ack)}</button><button class="sec" data-act="door_snooze" data-min="${min}" ${off}><ha-icon icon="mdi:bell-sleep"></ha-icon> ${nacEsc(W.door_snooze.replace("{n}", min))}</button></div>` : "";
+    return `<div class="chips doorw">${chips.join("")}</div>${btns}`;
+  }
+  _cleanerRow(t, prop, st, admin) {
+    const W = t.wm, c = prop.cleaner, v = st && st.cleaner; if (!c || !c.enabled) return "";
+    const state = v ? v.state : null;
+    const chip = state ? `<span class="chip ${state === "active" ? "ok" : state === "blocked" ? "warn" : ""}">${nacEsc(W.cst[state] || state)}</span>` : `<span class="muted">${nacEsc(W.clean_none)}</span>`;
+    const win = v && v.from && v.until ? `<div class="muted">${nacEsc(W.cwin.replace("{a}", this._fmt(v.from)).replace("{b}", this._fmt(v.until)))}</div>` : "";
+    const off = this._busy ? "disabled" : "";
+    const acts = admin && st ? `<div class="pbtn"><button class="sec" data-act="clean_skip" data-key="${nacEsc(st.key)}" data-skip="${v && v.skipped ? "0" : "1"}" ${off}><ha-icon icon="mdi:cancel"></ha-icon> ${nacEsc(v && v.skipped ? W.clean_unskip : W.clean_skip)}</button>${v && state && !["skipped", "too_short", "overlap"].includes(state) ? `<button class="sec" data-act="clean_regen" data-key="${nacEsc(st.key)}" ${off}><ha-icon icon="mdi:refresh"></ha-icon> ${nacEsc(W.clean_regen)}</button>` : ""}</div>` : "";
+    return `<div class="row"><span>${nacEsc(W.clean)}</span><span>${chip}</span></div>${win}${acts}`;
+  }
+  _welcomeDialog(t, prop) {
+    const d = this._care || {}; if (d.dlg !== "welcome") return "";
+    const W = t.wm, busy = d.busy || this._busy ? "disabled" : "";
+    const err = d.err ? `<div class="err">${nacEsc(d.err)}</div>` : "";
+    const canCode = this._data && this._data.is_admin && this._data.reveal_allowed;
+    const r = d.result;
+    const body = r
+      ? `<textarea class="wmsg" readonly rows="10">${nacEsc(r.message)}</textarea>${r.unknown_placeholders && r.unknown_placeholders.length ? `<div class="note">${nacEsc(W.unknown.replace("{n}", r.unknown_placeholders.join(", ")))}</div>` : ""}
+         <div class="dbtn"><button class="sec" data-act="care_wcopy"><ha-icon icon="${d.copied ? "mdi:check" : "mdi:content-copy"}"></ha-icon> ${nacEsc(d.copied ? W.copied : W.copy)}</button><button data-act="care_close">${nacEsc(t.care.close)}</button></div>`
+      : `<div class="muted">${nacEsc(W.welcome_d)}</div>
+         ${canCode ? `<label class="fld"><span><input type="checkbox" data-care="include_code" ${d.include_code ? "checked" : ""}> ${nacEsc(W.with_code)}</span></label><div class="muted">${nacEsc(W.code_note)}</div>` : `<div class="muted">${nacEsc(this._data && this._data.reveal_allowed === false ? W.no_reveal : "")}</div>`}
+         <label class="fld"><span><input type="checkbox" data-care="notify" ${d.notify ? "checked" : ""}> ${nacEsc(W.notify)}</span></label>${err}
+         <div class="dbtn"><button class="sec" data-act="care_close">${nacEsc(t.cancel)}</button><button data-act="care_wgo" ${busy}>${nacEsc(d.busy ? t.care.loading : W.make)}</button></div>`;
+    return `<div class="overlay"><div class="dlg" role="dialog"><h3>${nacEsc(W.welcome_t)}</h3>${body}</div></div>`;
+  }
   _body(t, prop, lockId, lock) {
     const c = this._config, s = lock.snapshot || {}, admin = this._data.is_admin;
     const ls = s.lock_state || "unknown";
@@ -837,6 +923,7 @@ class NukiAccesXaCard extends HTMLElement {
           <span class="chips">${crit ? `<span class="chip bad">${t.battery_critical}</span>` : ""}${s.battery_charging ? `<span class="chip ok">${t.charging}</span>` : ""}${s.keypad_paired && s.keypad_battery_critical ? `<span class="chip bad">${t.keypad_critical}</span>` : ""}</span></div>
       </div>`;
     }
+    h += this._doorHtml(t, prop, admin);
     if (c.show_buttons && admin && s.is_opener && lock.opener_actions_enabled) {
       h += this._confirm
         ? `<div class="confirm"><span>${t.op.confirm_strike}</span><button data-act="op_strike_yes">${t.yes}</button><button class="sec" data-act="cancel">${t.cancel}</button></div>`
@@ -868,7 +955,9 @@ class NukiAccesXaCard extends HTMLElement {
           <div class="row"><span>${t.nights}</span><span>${st.nights}</span></div>
           <div class="row"><span>${t.code_status}</span><span class="chip ${st.code_status === "active" ? "ok" : st.code_status === "pending" ? "warn" : ""}">${nacEsc(t.st[st.code_status] || st.code_status)}</span></div>
           ${this._canReveal(admin, this._data?.reveal_allowed) ? `<div class="row"><span>${t.code}</span>${this._eyeHtml(t, "stay", st.key, prop.id)}</div>` : ""}
-        </div>`;
+          ${this._cleanerRow(t, prop, st, admin)}
+          ${admin ? `<div class="pbtn"><button class="sec" data-act="care_welcome" data-key="${nacEsc(st.key)}"><ha-icon icon="mdi:message-text-outline"></ha-icon> ${nacEsc(t.wm.welcome)}</button></div>` : ""}
+        </div>${this._welcomeDialog(t, prop)}`;
       }
     }
     const household = prop && prop.residence_type === "primary" && prop.household && c.show_household !== false;

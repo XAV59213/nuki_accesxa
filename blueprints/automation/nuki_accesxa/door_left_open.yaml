@@ -1,15 +1,33 @@
 blueprint:
   name: Nuki Accès XA – [🔑 Tous types / All types] Porte restée ouverte / Door left open
   description: >-
-    Vous prévient lorsque la porte reste ouverte plus longtemps que le seuil (défini dans les options de l'intégration, 5 minutes par défaut). L'événement nuki_accesxa_door_left_open n'est émis qu'une fois par période d'ouverture. Aucun code ni nom de voyageur n'y figure.
+    Vous prévient lorsque la porte reste ouverte plus longtemps que le délai de la maison (Options → *Porte restée ouverte*). L'événement nuki_accesxa_door_left_open est émis à l'alerte, à son renforcement et à chaque rappel ; son champ `level` vaut `alert` ou `strong` (mode nuit, tout le monde parti, mode vacances, location vide) et `reasons` donne les raisons. Aucun code ni nom de voyageur n'y figure. L'intégration ne verrouille jamais la porte toute seule.
 
-    Notifies you when the door stays open longer than the threshold (set in the integration options, 5 minutes by default). The nuki_accesxa_door_left_open event is fired only once per opening. It contains no code and no guest name.
+    Notifies you when the door stays open longer than the home's delay (Options → *Door left open*). The nuki_accesxa_door_left_open event is fired on the alert, when it is escalated and on every reminder; its `level` is `alert` or `strong` (night mode, everyone away, vacation mode, vacant rental) and `reasons` lists why. It contains no code and no guest name. The integration never locks the door by itself.
   domain: automation
   author: XAV59213
   homeassistant:
     min_version: 2026.8.0
   source_url: https://github.com/XAV59213/nuki_accesxa/blob/main/blueprints/automation/nuki_accesxa/door_left_open.yaml
   input:
+    property_id:
+      name: Identifiant du logement (facultatif) / Property identifier (optional)
+      description: >-
+        Laissez vide pour tous les logements.
+
+        Leave empty for all properties.
+      default: ""
+      selector:
+        text: {}
+    only_strong:
+      name: Alertes renforcées seulement / Strong alerts only
+      description: >-
+        Ne notifier que les alertes renforcées (la notification standard de l'intégration reste active selon les options).
+
+        Only notify strong alerts (the integration's own notification still follows the options).
+      default: false
+      selector:
+        boolean: {}
     notify_action:
       name: Notification à envoyer / Notification to send
       description: >-
@@ -37,18 +55,34 @@ triggers:
   - trigger: event
     event_type: nuki_accesxa_door_left_open
 
+variables:
+  wanted_property: !input property_id
+  only_strong: !input only_strong
+
+conditions:
+  - alias: Logement concerné / Matching property
+    condition: template
+    value_template: >-
+      {{ wanted_property | trim == '' or trigger.event.data.property_id == wanted_property | trim }}
+  - alias: Niveau choisi / Selected level
+    condition: template
+    value_template: >-
+      {{ not only_strong or trigger.event.data.level == 'strong' }}
+
 actions:
   - variables:
       language: !input language
       message: >-
+        {% set d = trigger.event.data %}
+        {% set fr = {'night': 'mode nuit', 'away': 'tout le monde est parti', 'vacation': 'mode vacances', 'vacant': 'location vide'} %}
+        {% set en = {'night': 'night mode', 'away': 'everyone is away', 'vacation': 'vacation mode', 'vacant': 'vacant rental'} %}
+        {% set why = d.reasons | default([]) %}
         {% if language == 'en' %}
-        Door open for {{ trigger.event.data.open_minutes }} min
-        on lock …{{ trigger.event.data.smartlock_id | string | slice(-4) }}
-        (threshold {{ trigger.event.data.threshold_minutes }} min).
+        {{ 'ALERT – ' if d.level == 'strong' else '' }}Door open for {{ d.open_minutes }} min at {{ d.property_name }}
+        (threshold {{ d.threshold_minutes }} min){% if why %} – {{ why | map('extract', en) | join(', ') }}{% endif %}.
         {% else %}
-        Porte ouverte depuis {{ trigger.event.data.open_minutes }} min
-        sur la serrure …{{ trigger.event.data.smartlock_id | string | slice(-4) }}
-        (seuil {{ trigger.event.data.threshold_minutes }} min).
+        {{ 'ALERTE – ' if d.level == 'strong' else '' }}Porte ouverte depuis {{ d.open_minutes }} min chez {{ d.property_name }}
+        (seuil {{ d.threshold_minutes }} min){% if why %} – {{ why | map('extract', fr) | join(', ') }}{% endif %}.
         {% endif %}
   - alias: Notifier / Notify
     choose: []

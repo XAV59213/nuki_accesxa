@@ -38,15 +38,41 @@ jobs:
         run: python -m pytest -q
 
   ha-tests:
-    name: Banc Home Assistant complet (assistant, démarrage, réparations)
+    name: Banc Home Assistant (${{ matrix.label }})
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
+    continue-on-error: ${{ matrix.experimental }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Python 3.13 : dernière Home Assistant que cet interpréteur sait installer (2026.2).
+          - label: HA ancienne (Python 3.13)
+            python: "3.13"
+            pre: false
+            experimental: false
+          # Python 3.14 : dernière Home Assistant stable.
+          - label: HA stable (Python 3.14)
+            python: "3.14"
+            pre: false
+            experimental: false
+          # Python 3.14 + préversions : bêta de Home Assistant, non bloquante.
+          - label: HA bêta (Python 3.14, non bloquant)
+            python: "3.14"
+            pre: true
+            experimental: true
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.13"
+          python-version: ${{ matrix.python }}
       - name: Dépendances Home Assistant
-        run: pip install -r requirements_test_ha.txt
+        run: |
+          if [ "${{ matrix.pre }}" = "true" ]; then
+            pip install --pre -r requirements_test_ha.txt
+          else
+            pip install -r requirements_test_ha.txt
+          fi
+          pip list | grep -i -E "^(homeassistant|pytest-homeassistant-custom-component) "
       - name: pytest (vrai Home Assistant)
         run: python -m pytest tests_ha -q -p no:cacheprovider

@@ -165,7 +165,7 @@ def test_scanner_detects_hardcoded_text():
 
 
 # ------------------------------------------------------------------ Python
-SKIP_PY = {"messages.py", "summary.py", "const.py"}  # dictionnaires de textes et mots-clés du calendrier
+SKIP_PY = {"messages.py", "summary.py", "const.py", "welcome_texts.py"}  # dictionnaires de textes et mots-clés du calendrier
 
 
 @pytest.mark.parametrize("path", sorted(p for p in PKG.glob("*.py") if p.name not in SKIP_PY), ids=lambda p: p.name)

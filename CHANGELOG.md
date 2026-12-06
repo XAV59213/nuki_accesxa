@@ -4,6 +4,56 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Les notes sont rédigées en français ; chaque version porte un **résumé en anglais** (`> 🇬🇧`).
 *Notes are written in French; every version carries an English summary (`> 🇬🇧`).*
 
+## [0.13.0] — 2026-12-06 *(préparée, non publiée)*
+
+> 🇬🇧 **Prepared 2026-12-06 — not released yet.** Three features. (1) **Door left open** (primary homes and rentals): per-home delay, reminders with
+> acknowledge/snooze, a stronger alert when night mode is on, everyone is away, vacation mode is on or a rental is vacant; a binary sensor, a
+> last-opening sensor, an event and notifications through the existing targets; the integration never locks the door by itself. (2) **Automatic cleaning
+> code** (rentals, opt-in): after each departure a Keypad code named `NA-MSJ-…` is valid from departure (+ offset) to the next arrival (− margin), or
+> for a default length, then deleted; 190-code soft limit, 5 Nuki writes per hour, background sync (never blocks startup); skip/regenerate actions;
+> shown in the access planning and the overview card. (3) **Ready-made welcome message** (rentals): a per-home template (French default) rendered for a
+> stay as a service response and an admin-only persistent notification; the code is included only if an administrator asks for it and is never stored,
+> logged or put in an attribute; nothing is ever sent to the guest. **Fix (priority):** a temporary code could show « Active » without ever existing on Nuki Web
+> (silent failure when the lock list was empty or the new authorization never appeared). Creation now fails loudly and rolls back, the card cross-checks the real Nuki
+> authorizations (« Pending » / « Error: not created on Nuki »), a repair + notification flag ghost codes and a *Retry* action recreates them. Also a future-HA
+> readiness audit (manifest `categories`) and a HACS default-repository requirements audit.
+
+### Ajouté
+
+- **Porte restée ouverte** (location **et** maison principale) : délai par maison (Options → *Porte restée ouverte*), capteur binaire
+  **Porte restée ouverte**, capteur **Dernière ouverture de la porte**, événement `nuki_accesxa_door_left_open` et notifications via les cibles existantes,
+  rappels à intervalle réglable (maximum configurable) avec **Acquitter** / **Reporter** (boutons, action `nuki_accesxa.acknowledge_door_open`,
+  boutons de notification). Alerte **renforcée** (délai plus court, notification critique) en mode nuit, quand tout le monde est parti, en mode vacances
+  ou pour une location vide. L'intégration **ne verrouille jamais** automatiquement. Section dédiée dans la carte d'ensemble et la carte principale.
+- **Code ménage automatique** (location, option par logement : *Code ménage par séjour*) : après chaque départ, code Keypad `NA-MSJ-…` valable du départ
+  (+ décalage) à la prochaine arrivée (− marge) ou pendant une durée par défaut sans séjour suivant, puis supprimé. Respecte la limite souple de
+  **190 codes**, un plafond de **5 écritures Nuki par heure** et la synchronisation en arrière-plan de la 0.12.1. Capteurs **Code ménage actif** et
+  **Prochain ménage**, créneaux dans le *Planning des accès* et la carte d'ensemble, actions `regenerate_cleaner_code` et `skip_cleaner_code`,
+  événement `nuki_accesxa_cleaner_code` (sans code), blueprint dédié.
+- **Message d'accueil prêt** (location, option : *Message d'accueil*) : modèle par logement (français par défaut ; marqueurs `{prenom}`, `{arrivee_date}`,
+  `{arrivee_heure}`, `{depart_date}`, `{depart_heure}`, `{adresse}`, `{instructions}`, `{wifi}`, `{code}`…), bouton **Préparer le message d'accueil** et
+  action `nuki_accesxa.render_welcome_message` (réponse de service). Le **code** n'est inclus que si un **administrateur** le demande explicitement ;
+  la notification persistante n'en contient **jamais** ; le message rendu n'est ni stocké, ni journalisé, ni mis en attribut ; rien n'est envoyé au voyageur.
+- Blueprint **Code ménage** ; le blueprint *Porte restée ouverte* gère niveau, raisons, rappels et logement.
+
+### Corrigé
+
+- **Code temporaire « Actif » alors qu'il n'existait pas chez Nuki** (cas réel : un code « Livreur » affiché *Actif* sans autorisation sur Nuki Web).
+  Cause : le code était d'abord enregistré localement, puis envoyé ; si aucune serrure n'était configurée, ou si l'autorisation n'apparaissait jamais
+  (attente de 60 s écoulée), la création était **marquée réussie sans trace dans les journaux**, et l'état « Actif » ne reposait que sur les dates locales.
+  Maintenant : (1) création **refusée avant tout enregistrement** sans serrure (`temp_no_lock`) ; (2) si l'autorisation n'apparaît pas, **annulation complète**
+  (suppression chez Nuki et trace locale) et erreur traduite `temp_not_synced`, avec un avertissement dans le journal **sans le code** ; les erreurs de l'API
+  sont journalisées (statut HTTP seulement) ; (3) l'état est **recoupé avec les autorisations réelles** de Nuki : *En attente* pendant la fenêtre de synchronisation,
+  *Erreur : non créé sur Nuki* sinon — jamais *Actif* ; (4) les codes « fantômes » déjà présents sont marqués en erreur au démarrage et à chaque cycle, avec
+  une **réparation**, une notification (sans code), l'événement `nuki_accesxa_temp_code` de type `missing`, et un bouton **Réessayer** (action
+  `nuki_accesxa.retry_temporary_code`) ou **Supprimer** dans la carte ; (5) la requête envoie aussi `remoteAllowed: false`.
+
+### Modifié
+
+- Manifeste : `categories: ["security_safety.locks_access"]` (catalogue / Marketplace de Home Assistant, avertissement de l'action HACS sinon).
+- L'ancienne alerte « porte ouverte » par serrure est remplacée par la surveillance par maison (un seul chemin d'alerte, plus de doublon).
+- Diagnostics : le texte du message d'accueil, les instructions et le Wi-Fi sont masqués.
+
 ## [0.12.1] — 2026-12-06
 
 > 🇬🇧 **Released 2026-12-06 — two fixes for 0.12.0.** Startup no longer waits for the full Nuki sync: the first refresh only fetches

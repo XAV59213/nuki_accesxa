@@ -21,7 +21,7 @@ from .api import NukiApiError
 from .codes import generate_code, managed_name, new_temp_key, parse_managed
 from .const import (
     API_PAUSE, AUTH_PROPAGATION_INTERVAL, AUTH_PROPAGATION_TIMEOUT, CONF_PROP_ID, CONF_PROP_NAME, CONF_TEMP_NOTIFY_USE, DOMAIN,
-    EVENT_TEMP_CODE, KEYPAD_CODE_SOFT_LIMIT, RESIDENCE_PRIMARY,
+    EVENT_TEMP_CODE, KEYPAD_CODE_SOFT_LIMIT, RESIDENCE_PRIMARY, TEMP_SYNC_GRACE_S,
 )
 from .homewatch import parse_dt as _parse
 from .homecare import clean_label, parse_duration, temp_purge_reason, temp_view, temp_window
@@ -43,12 +43,81 @@ def records(main: NukiLocationCoordinator) -> dict[str, dict[str, Any]]:
     return main._stored.setdefault("temp_codes", {})
 
 
+class _NotVisible(Exception):
+    """Le code n'est pas apparu chez Nuki dans le délai : l'écriture n'a pas abouti."""
+
+    def __init__(self, lock: str) -> None:
+        super().__init__(lock)
+        self.lock = lock
+
+
+def synced_state(main: NukiLocationCoordinator, key: str, rec: dict[str, Any], now: datetime) -> bool | None:
+    """Le code existe-t-il chez Nuki, sur chaque serrure de la maison ? ``True`` / ``False`` / ``None`` (pas encore vérifiable).
+
+    Base : le dernier relevé des autorisations (``_temp_seen``). Un relevé antérieur à la création (ou à son contrôle) ne
+    prouve rien ; un ancien code sans contrôle n'est jugé manquant qu'après ``TEMP_SYNC_GRACE_S`` secondes.
+    """
+    prop = main.prop_by_id(rec.get("property_id", ""))
+    if prop is None:
+        return None
+    name = managed_name(main.prefix, key, "temp")
+    reference = _parse(rec.get("verified_at")) or _parse(rec.get("created"))
+    verdict: bool | None = True
+    for lock in main.profile_devices(prop):
+        seen = main._temp_seen.get(lock)
+        if seen is None:
+            return True if rec.get("verified_at") else None
+        taken_at, names = seen
+        if name in names:
+            continue
+        if reference is not None and taken_at < reference:
+            verdict = True if rec.get("verified_at") else None  # relevé plus ancien que le contrôle de création
+            continue
+        if not rec.get("verified_at") and reference is not None and (now - reference).total_seconds() < TEMP_SYNC_GRACE_S:
+            verdict = None
+            continue
+        return False
+    return verdict
+
+
 def temp_list(main: NukiLocationCoordinator, pid: str, now: datetime | None = None) -> list[dict[str, Any]]:
-    """Codes temporaires d'une maison (libellé local, fenêtre, état) : jamais le code."""
+    """Codes temporaires d'une maison (libellé local, fenêtre, état réel chez Nuki) : jamais le code."""
     now = now or dt_util.utcnow()
     return sorted(
-        (temp_view(now, k, r) for k, r in records(main).items() if r.get("property_id") == pid),
+        (temp_view(now, k, r, synced_state(main, k, r, now)) for k, r in records(main).items() if r.get("property_id") == pid),
         key=lambda v: str(v["valid_until"]), reverse=True)
+
+
+async def async_check_sync(main: NukiLocationCoordinator, prop: dict[str, Any], auths_by_lock: dict[str, list[dict[str, Any]]]) -> None:
+    """Relevé des codes ``NA-TMP-`` vus chez Nuki (lecture seule) ; signale ceux qui n'existent pas (erreur, réparation, notification)."""
+    now = dt_util.utcnow()
+    for lock, auths in auths_by_lock.items():
+        main._temp_seen[lock] = (now, {str(a.get("name")) for a in keypad_auths(auths) if a.get("name")})
+    pid = prop[CONF_PROP_ID]
+    changed = False
+    for key, rec in records(main).items():
+        if rec.get("property_id") != pid:
+            continue
+        until = _parse(rec.get("valid_until"))
+        if until is not None and now >= until:
+            main.clear_issue(f"tempsync_{key}")
+            continue
+        state = synced_state(main, key, rec, now)
+        if state is False and not rec.get("error"):
+            rec["error"] = now.isoformat()
+            changed = True
+            _LOGGER.warning("Temporary code of home %s is missing on Nuki (not created or removed); mark it as an error", pid)
+            main.hass.bus.async_fire(EVENT_TEMP_CODE, {
+                "type": "missing", "property_id": pid, "property_name": prop[CONF_PROP_NAME], "key": key})
+            main.raise_issue(f"tempsync_{key}", "temp_code_not_synced", {"property": prop[CONF_PROP_NAME]})
+            notify_home(main, prop, tr(main.lang, "temp_not_synced", name=prop[CONF_PROP_NAME], label=rec.get("label") or "—"))
+        elif state is True and rec.get("error"):
+            rec.pop("error", None)
+            changed = True
+            main.clear_issue(f"tempsync_{key}")
+    if changed:
+        await main.async_save()
+        main.async_update_listeners()
 
 
 async def async_create(
@@ -66,6 +135,9 @@ async def async_create(
     except ValueError:
         raise _error("temp_invalid_duration") from None
     devices = main.profile_devices(prop)
+    if not devices:  # aucune serrure : rien ne serait créé chez Nuki (le code serait « actif » sans exister)
+        _LOGGER.warning("Temporary code refused for home %s: no lock is configured", property_id)
+        raise _error("temp_no_lock")
     auths = {lock: await main.api.async_get_auths(lock) for lock in devices}
     for lock, items in auths.items():
         if len(keypad_auths(items)) >= KEYPAD_CODE_SOFT_LIMIT:
@@ -88,19 +160,31 @@ async def async_create(
         "used_at": None, "source": source,
     }
     await main.async_save()
+    lock = devices[0]
     try:
         for lock in devices:
             await main.api.async_create_keypad_code(
                 lock, name=name, code=code, allowed_from=to_nuki_date(start), allowed_until=to_nuki_date(until))
             appeared = await main.api.async_wait_for_auth(
                 lock, name=name, present=True, timeout=AUTH_PROPAGATION_TIMEOUT, interval=AUTH_PROPAGATION_INTERVAL)
-            pending = main._stored.setdefault("pending", {})
             if appeared is None:
-                pending[main._pending_key(lock, name)] = dt_util.utcnow().timestamp()
+                raise _NotVisible(lock)
+            names = main._temp_seen.get(lock, (None, set()))[1]
+            main._temp_seen[lock] = (dt_util.utcnow(), names | {name})
             await asyncio.sleep(API_PAUSE)
-    except NukiApiError:
-        await async_delete(main, key, quiet=True)  # annule ce qui a pu être créé
+    except NukiApiError as err:
+        _LOGGER.warning("Temporary code creation failed on Nuki lock …%s (HTTP %s); rolled back", str(lock)[-4:], err.status)
+        await _rollback(main, key)
         raise
+    except _NotVisible as err:
+        _LOGGER.warning("Temporary code was not visible on Nuki lock …%s after %s s; rolled back", str(err.lock)[-4:],
+                        int(AUTH_PROPAGATION_TIMEOUT))
+        await _rollback(main, key)
+        main.hass.bus.async_fire(EVENT_TEMP_CODE, {
+            "type": "failed", "property_id": property_id, "property_name": prop[CONF_PROP_NAME], "key": key})
+        raise _error("temp_not_synced", lock=str(err.lock)[-4:]) from None
+    records(main)[key]["verified_at"] = dt_util.utcnow().isoformat()  # contrôle réussi : le code existe chez Nuki
+    await main.async_save()
     note_created(main, property_id, now)
     main.hass.bus.async_fire(EVENT_TEMP_CODE, {
         "type": "created", "property_id": property_id, "property_name": prop[CONF_PROP_NAME], "key": key,
@@ -111,6 +195,35 @@ async def async_create(
     main.async_update_listeners()
     return {"key": key, "code": code, "valid_from": start.isoformat(), "valid_until": until.isoformat(),
             "single_use": bool(single_use), "label": clean_label(label)}
+
+
+async def _rollback(main: NukiLocationCoordinator, key: str) -> None:
+    """Annule une création ratée : supprime chez Nuki ce qui a pu être créé et retire toute trace locale."""
+    try:
+        await async_delete(main, key, quiet=True)
+    except (NukiApiError, HomeAssistantError):
+        _LOGGER.warning("Temporary code rollback postponed: the orphan sweep removes it at the next sync")
+    rec = records(main).pop(key, None)
+    if rec is not None:
+        main._stored["codes"].pop(f"{rec.get('property_id')}:{key}", None)
+        await main.async_save()
+    main.clear_issue(f"tempsync_{key}")
+    main.async_update_listeners()
+
+
+async def async_retry(main: NukiLocationCoordinator, key: str, *, source: str = "service") -> dict[str, Any]:
+    """Recrée un code temporaire en erreur (absent de Nuki) : même libellé, durée restante, nouveau code."""
+    rec = records(main).get(key)
+    if rec is None:
+        raise _error("temp_unknown")
+    until = _parse(rec.get("valid_until"))
+    minutes = int(((until - dt_util.utcnow()).total_seconds()) // 60) if until else 0
+    if minutes < 5:
+        raise _error("temp_retry_expired")
+    pid, label, single = rec["property_id"], rec.get("label") or "", bool(rec.get("single_use"))
+    await async_delete(main, key, quiet=True)
+    main.clear_issue(f"tempsync_{key}")
+    return await async_create(main, pid, minutes, label=label, single_use=single, source=source)
 
 
 async def _purge_on_locks(main: NukiLocationCoordinator, prop: dict[str, Any] | None, key: str) -> bool:

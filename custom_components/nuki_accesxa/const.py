@@ -145,6 +145,43 @@ BATTERY_MIN_SPAN_DAYS: Final = 3.0
 BATTERY_MAX_DAYS: Final = 3650
 BATTERY_POINTS_MAX: Final = 700
 
+# 9) Porte restée ouverte (par maison, location comme maison principale)
+CONF_DOOR_DELAY: Final = "door_left_open_min"  # délai avant l'alerte (défaut : réglage général « Porte ouverte (minutes) »)
+CONF_DOOR_REMIND: Final = "door_remind_min"  # intervalle des rappels (0 = pas de rappel)
+CONF_DOOR_REMIND_MAX: Final = "door_remind_max"  # rappels au plus par ouverture
+CONF_DOOR_SNOOZE: Final = "door_snooze_min"  # durée du report (« Reporter »)
+CONF_DOOR_STRONG: Final = "door_strong_alert"  # alerte renforcée (nuit, tout le monde parti, vacances, logement vide)
+CONF_DOOR_STRONG_DELAY: Final = "door_strong_delay_min"  # délai raccourci quand l'alerte est renforcée
+CONF_DOOR_NOTIFY: Final = "door_notify"
+DEFAULT_DOOR_REMIND: Final = 10
+DEFAULT_DOOR_REMIND_MAX: Final = 6
+DEFAULT_DOOR_SNOOZE: Final = 30
+DEFAULT_DOOR_STRONG_DELAY: Final = 2
+DOOR_LEVELS: Final = ("alert", "strong")
+DOOR_REASONS: Final = ("night", "away", "vacation", "vacant")
+# 10) Code ménage automatique (locations) : un code par séjour, créé après le départ puis supprimé
+CONF_CLEANER_ENABLED: Final = "cleaner_enabled"
+CONF_CLEANER_AFTER: Final = "cleaner_after_min"  # début = départ + ce décalage
+CONF_CLEANER_BEFORE: Final = "cleaner_before_min"  # fin = prochaine arrivée − cette marge
+CONF_CLEANER_DEFAULT_HOURS: Final = "cleaner_default_hours"  # durée quand il n'y a pas de séjour suivant
+CONF_CLEANER_MAX_HOURS: Final = "cleaner_max_hours"
+CONF_CLEANER_NOTIFY: Final = "cleaner_notify"
+DEFAULT_CLEANER_AFTER: Final = 30
+DEFAULT_CLEANER_BEFORE: Final = 60
+DEFAULT_CLEANER_DEFAULT_HOURS: Final = 4
+DEFAULT_CLEANER_MAX_HOURS: Final = 12
+CLEANER_MIN_MINUTES: Final = 15  # une fenêtre plus courte n'est pas créée (« trop courte »)
+CLEANER_CHANGES_MAX: Final = 5  # écritures Nuki du ménage par heure (garde-fou, comme pour les accès existants)
+CLEANER_CHANGES_WINDOW: Final = 3600
+CLEANER_RETRY_SECONDS: Final = 300  # au plus une synchronisation anticipée toutes les 5 min par maison
+# 11) Message d'accueil prêt (locations) : modèle par maison ; rien n'est jamais envoyé au voyageur
+CONF_WELCOME_TEMPLATE: Final = "welcome_template"
+CONF_WELCOME_INSTRUCTIONS: Final = "welcome_instructions"
+CONF_WELCOME_WIFI: Final = "welcome_wifi"
+CONF_WELCOME_GUESS_NAME: Final = "welcome_guess_name"  # prénom tiré du titre de l'événement de calendrier
+WELCOME_TEMPLATE_MAX: Final = 2000
+WELCOME_TEXT_MAX: Final = 600
+
 # Valeurs par défaut
 DEFAULT_PREFIX: Final = "NA-"
 DEFAULT_CHECKIN: Final = "16:00"
@@ -192,6 +229,7 @@ EVENT_CHILD_LATE: Final = "nuki_accesxa_child_late"
 EVENT_AUTO_LOCK: Final = "nuki_accesxa_auto_lock"
 EVENT_TEMP_CODE: Final = "nuki_accesxa_temp_code"
 EVENT_VACATION: Final = "nuki_accesxa_vacation"
+EVENT_CLEANER: Final = "nuki_accesxa_cleaner_code"
 MOBILE_ACTION_EVENT: Final = "mobile_app_notification_action"
 ACTION_PREFIX: Final = "NAX|"  # identifiants d'actions des notifications interactives
 
@@ -226,10 +264,16 @@ SERVICE_VACATION: Final = "set_vacation_mode"
 SERVICE_MARK_CHILD: Final = "mark_child_home"
 SERVICE_SEND_REPORT: Final = "send_weekly_report"
 SERVICE_DELETE_PHOTOS: Final = "delete_entry_photos"
+SERVICE_ACK_DOOR: Final = "acknowledge_door_open"
+SERVICE_CLEANER_REGEN: Final = "regenerate_cleaner_code"
+SERVICE_CLEANER_SKIP: Final = "skip_cleaner_code"
+SERVICE_WELCOME: Final = "render_welcome_message"
+SERVICE_TEMP_RETRY: Final = "retry_temporary_code"
+TEMP_SYNC_GRACE_S: Final = 180  # un ancien code sans contrôle n'est jugé « manquant » qu'après ce délai
 
 CARD_URL_BASE: Final = "/nuki_accesxa_static"
 CARD_FILES: Final = ("nuki-accesxa-map-lib.js", "nuki-accesxa-card.js", "nuki-accesxa-calendar-card.js", "nuki-accesxa-map-card.js", "nuki-accesxa-history-card.js", "nuki-accesxa-overview-card.js")
-INTEGRATION_VERSION: Final = "0.12.1"
+INTEGRATION_VERSION: Final = "0.13.0"
 PROFILE_HISTORY_MAX: Final = 200
 IMPORTED_HISTORY_MAX: Final = 300
 

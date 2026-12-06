@@ -17,7 +17,7 @@ from custom_components.nuki_accesxa.const import DOMAIN
 
 from .conftest import FAKE_TOKEN, ICS_TEXT, LOCK_ID
 from .test_ha_events import RENTAL, event
-from .conftest import async_wait_initial_sync
+from .conftest import async_wait_initial_sync, device_by_identifier
 from .test_ha_setup import make_entry
 
 
@@ -220,7 +220,7 @@ async def test_stale_devices_are_removed_and_current_ones_are_protected(hass: Ho
     assert await hass.config_entries.async_setup(entry.entry_id)
     await async_wait_initial_sync(hass, entry)
     assert devices.async_get(old.id) is None and devices.async_get(old_lock.id) is None
-    current = devices.async_get_device(identifiers={(DOMAIN, "maison")})
+    current = device_by_identifier(hass, (DOMAIN, "maison"), entry)
     assert current is not None
     assert await async_remove_config_entry_device(hass, entry, current) is False  # appareil encore configuré
     ghost = devices.async_get_or_create(config_entry_id=entry.entry_id, identifiers={(DOMAIN, "fantome")})

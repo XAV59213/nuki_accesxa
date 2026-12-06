@@ -18,6 +18,7 @@ from .const import CONF_OCCUPIED_MODE, CONF_PROP_ID, CONF_PROP_NAME, OCCUPIED_RE
 from .coordinator import NukiLocationCoordinator
 from .data import NukiConfigEntry
 from .entity import LockEntityBase, PropertyEntity
+from . import doorwatch_ha, housekeeping_ha
 from .children_ha import child_entities, child_view, slug_of
 from .household_ha import family_entities, family_view
 from .lock_coordinator import LockState, NukiLockCoordinator
@@ -33,6 +34,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: NukiConfigEntry, async_a
             entities.append(SomeoneHomeBinarySensor(main, p[CONF_PROP_ID], p[CONF_PROP_NAME]))
         else:
             entities.append(OccupiedBinarySensor(main, p[CONF_PROP_ID], p[CONF_PROP_NAME]))
+            entities.append(CleaningCodeActiveBinarySensor(main, p[CONF_PROP_ID], p[CONF_PROP_NAME]))
+        entities.append(DoorLeftOpenBinarySensor(main, p[CONF_PROP_ID], p[CONF_PROP_NAME]))
     for lock_id in main.lock_ids():
         opener = bool(((locks.data or {}).get(lock_id) or LockState()).snapshot.get("is_opener"))
         entities += [LockBinarySensor(locks, lock_id, d) for d in LOCK_BINARY_SENSORS
@@ -178,6 +181,69 @@ class OccupiedBinarySensor(PropertyEntity, BinarySensorEntity):
             return True
         status = self.prop.code_status.get(key) if self.prop else None
         return status not in ("active", "pending", "planned")
+
+
+class DoorLeftOpenBinarySensor(PropertyEntity, BinarySensorEntity):
+    """Porte restée ouverte : allumé quand la porte est ouverte depuis plus que le délai de la maison (location comme maison principale)."""
+
+    _attr_translation_key = "door_left_open"
+    _attr_device_class = BinarySensorDeviceClass.PROBLEM
+
+    def __init__(self, coordinator: NukiLocationCoordinator, property_id: str, name: str) -> None:
+        super().__init__(coordinator, property_id, name)
+        self._attr_unique_id = f"{property_id}_door_left_open"
+
+    def _view(self) -> dict[str, Any] | None:
+        prop = self.coordinator.prop_by_id(self._property_id)
+        return doorwatch_ha.status(self.coordinator, prop) if prop else None
+
+    @property
+    def available(self) -> bool:
+        view = self._view()
+        return super().available and bool(view and view["watched"])
+
+    @property
+    def is_on(self) -> bool | None:
+        view = self._view()
+        return bool(view["left_open"]) if view else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        view = self._view()
+        if not view:
+            return None
+        return {k: view[k] for k in (
+            "opened_at", "open_minutes", "delay_minutes", "threshold_minutes", "level", "strong", "reasons", "acknowledged",
+            "snoozed", "snooze_until", "reminders", "last_opening")}
+
+
+class CleaningCodeActiveBinarySensor(PropertyEntity, BinarySensorEntity):
+    """Code ménage valable en ce moment (créneau du séjour précédent en cours) : jamais le code lui-même."""
+
+    _attr_translation_key = "cleaning_code_active"
+
+    def __init__(self, coordinator: NukiLocationCoordinator, property_id: str, name: str) -> None:
+        super().__init__(coordinator, property_id, name)
+        self._attr_unique_id = f"{property_id}_cleaning_code_active"
+
+    def _view(self) -> dict[str, Any] | None:
+        prop = self.coordinator.prop_by_id(self._property_id)
+        return housekeeping_ha.status(self.coordinator, prop) if prop else None
+
+    @property
+    def available(self) -> bool:
+        view = self._view()
+        return super().available and bool(view and view["enabled"])
+
+    @property
+    def is_on(self) -> bool | None:
+        view = self._view()
+        return bool(view["active"]) if view else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        view = self._view()
+        return {"counts": view["counts"], "guard_used": view["guard"]["used"], "guard_limit": view["guard"]["limit"]} if view else None
 
 
 @dataclass(frozen=True, kw_only=True)

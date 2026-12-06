@@ -21,7 +21,7 @@ from custom_components.nuki_accesxa.household_ha import access_plan, async_check
 from custom_components.nuki_accesxa.messages import tr
 from custom_components.nuki_accesxa.profiles import parse_profile
 
-from .conftest import async_wait_initial_sync
+from .conftest import async_wait_initial_sync, device_by_identifier
 from .test_ha_setup import PROPERTY, make_entry
 
 FAMILY = {"id": "aaaaaaaa", "kind": "family", "label": "Famille", "members": ["person.alice", "person.bob"], "notify": False}
@@ -385,7 +385,7 @@ async def test_primary_mode_exposes_no_rental_entities_or_vocabulary(hass: HomeA
     entry = make_entry([home(profiles=[FAMILY, NURSE])])
     await _load(hass, entry)
     ent_reg, dev_reg = er.async_get(hass), dr.async_get(hass)
-    device = dev_reg.async_get_device(identifiers={(DOMAIN, "maison")})
+    device = device_by_identifier(hass, (DOMAIN, "maison"), entry)
     assert device.model == ("Maison principale" if language == "fr" else "Primary home")
     names = [device.model]
     for ent in er.async_entries_for_device(ent_reg, device.id):

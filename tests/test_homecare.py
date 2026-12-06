@@ -120,7 +120,7 @@ def test_temp_view_never_contains_a_code_and_key_format():
     key = codes.new_temp_key()
     assert re.fullmatch(r"[0-9a-f]{8}", key)
     view = temp_view(now, key, {"label": "Artisan", "valid_from": now.isoformat(), "valid_until": (now + timedelta(hours=1)).isoformat(), "code": 123456})
-    assert set(view) == {"key", "label", "status", "valid_from", "valid_until", "single_use", "used_at"}
+    assert set(view) == {"key", "label", "status", "synced", "valid_from", "valid_until", "single_use", "used_at"}
     assert "123456" not in json.dumps(view)
     name = codes.managed_name("NA-", key, "temp")
     assert name.startswith("NA-TMP-") and codes.parse_managed("NA-", name) == ("temp", key)
@@ -208,3 +208,17 @@ def test_cards_never_embed_a_temporary_code_in_notifications():
     for lang in ("fr", "en"):
         for key in ("temp_created", "temp_used", "temp_used_single", "vacation_started", "child_home", "auto_locked"):
             assert "{code}" not in msgs[lang][key], (lang, key)
+
+
+def test_temp_status_is_never_active_without_a_real_nuki_auth():
+    now = datetime(2026, 12, 6, 14, 6, tzinfo=timezone.utc)
+    rec = {"valid_from": now.isoformat(), "valid_until": (now + timedelta(hours=2)).isoformat()}
+    later = now + timedelta(minutes=5)
+    assert temp_status(later, rec, True) == "active"
+    assert temp_status(later, rec, False) == "error"  # absent de Nuki : jamais « actif »
+    assert temp_status(later, rec, None) == "pending"  # pas encore vérifié
+    assert temp_view(later, "abcdef01", rec, False)["status"] == "error"
+    assert temp_view(later, "abcdef01", rec, False)["synced"] is False
+    # expiré ou consommé : l'état final prime sur l'erreur
+    assert temp_status(now + timedelta(hours=3), rec, False) == "expired"
+    assert temp_status(later, {**rec, "single_use": True, "used_at": later.isoformat()}, False) == "used"

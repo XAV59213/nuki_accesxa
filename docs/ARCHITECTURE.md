@@ -1,4 +1,4 @@
-# Nuki Accès XA — Architecture (v0.3)
+# Nuki Accès XA — Architecture (v0.13)
 
 *Document technique en français — pour l'utilisation, voir le [README en anglais](../README.en.md). Technical document in French; see the [English README](../README.en.md) for usage.*
 
@@ -21,11 +21,22 @@ Ce qui dépend de la version :
   depuis 2026.6 et devient une erreur en 2026.12).
 - Python 3.13 (alias `type NukiConfigEntry = ConfigEntry[NukiRuntimeData]`, génériques PEP 695).
 
-**Ce qui n'a pas pu être vérifié** : Home Assistant n'est pas installable dans l'environnement de développement
-(dépendance `lru-dict`). Seuls `py_compile`, `pyflakes`, `node --check` et les tests de modules purs (114 tests)
-ont tourné. **Ni `hassfest`, ni `mypy`, ni de tests avec une instance Home Assistant n'ont été exécutés** : la
-CI (`hassfest`, validation HACS, tests) est la première vérification réelle. `quality_scale.yaml` est une
-auto-évaluation, pas une certification.
+**Audit de préparation aux versions futures de Home Assistant** (6 décembre 2026, d'après les billets de
+developers.home-assistant.io 2026.x) :
+- `voluptuous` est remplacé par **Probatio** à partir de 2026.9 ; l'alias `import voluptuous` continue de fonctionner, et
+  l'intégration n'emploie aucune API retirée.
+- `device_registry.async_get_device` est déprécié en 2026.10 : **l'intégration ne l'appelle pas** (seuls des tests l'utilisaient ;
+  ils passent maintenant par `async_get_device_by_identifier` quand elle existe).
+- Les fonctions de configuration peuvent encore renvoyer un booléen pour une intégration personnalisée ;
+  `async_unload_platforms_or_raise` (2026.11) n'est pas utilisée pour rester compatible avec le minimum.
+- Manifeste : `categories` (2026.11) est ignorée avant ; les valeurs inconnues feraient échouer l'action HACS, d'où une seule
+  valeur du catalogue. `connectivity` n'est pas déclaré.
+- Services : tous enregistrés par `async_register_admin_service` (réservés aux administrateurs) ; réponses de service
+  facultatives (`SupportsResponse.OPTIONAL`).
+
+**Banc de test** : modules purs (386 tests, `tests/`) et vrai Home Assistant (`tests_ha/`, CI : 2026.2 sur Python 3.13,
+dernière stable sur Python 3.14, bêta non bloquante). Vérifiés à la main sur 2026.2.3 et 2026.10.4 ; 2026.11 et 2026.12 ne
+sont pas encore couverts par le plugin de test publié. `quality_scale.yaml` est une auto-évaluation, pas une certification.
 
 ## 1. Bonnes pratiques appliquées
 
@@ -196,8 +207,29 @@ une location sans emplacement n'en expose pas. Le bloc est présent dans `get_ac
   `binary_sensor` (occupé), et pour chaque profil un `sensor` de statut et un `switch` d'activation.
 - Par serrure : capteurs d'état (serrure, porte, batterie, mode, serveur, firmware, matériel, dernière activité,
   configuration, autorisations), capteurs binaires (en ligne, batterie, Keypad, charge, porte), `lock` optionnel.
-- 19 services (`services.yaml`) ; écriture et lecture de codes réservées aux administrateurs.
+- Services (`services.yaml`, dont `acknowledge_door_open`, `regenerate_cleaner_code`, `skip_cleaner_code`, `render_welcome_message`, `retry_temporary_code`) ; écriture et lecture de codes réservées aux administrateurs.
 - WebSocket (cartes) : `nuki_accesxa/overview`, `stays`, `profile_slots`, `get_code` (administrateur).
+
+## 7 bis. Porte restée ouverte, code ménage, message d'accueil, codes temporaires (0.13)
+
+- **Porte restée ouverte** (`doorwatch.py` pur, `doorwatch_ha.py`) : état de la porte lu dans le coordinateur de serrure ;
+  délai par maison, rappels (maximum configurable), acquittement / report, niveau « renforcé » (nuit, tout le monde parti,
+  vacances, location vide). Entités : `binary_sensor` *Porte restée ouverte*, `sensor` *Dernière ouverture de la porte*,
+  boutons Acquitter / Reporter ; événement `nuki_accesxa_door_left_open`. Jamais de verrouillage automatique.
+- **Code ménage par séjour** (`housekeeping.py` pur : planification ; `housekeeping_ha.py` : écritures) : un code `…MSJ-<clé>`
+  par départ, valable de (départ + décalage) à (prochaine arrivée − marge) ou d'une durée par défaut ; limite souple de 190 codes,
+  5 écritures Nuki par heure (garde-fou horaire, les écritures en surplus sont reportées), exécuté dans la synchronisation en
+  arrière-plan de la 0.12.1 (la première actualisation reste en lecture seule). Actions `regenerate_cleaner_code` et
+  `skip_cleaner_code` ; capteurs *Code ménage actif* et *Prochain ménage* ; événement `nuki_accesxa_cleaner_code` (sans code).
+- **Message d'accueil** (`welcome.py` / `welcome_texts.py` purs, `welcome_ha.py`) : modèle par logement rendu à la demande
+  (`render_welcome_message`, réponse de service) ; le code n'est lu chez Nuki que si un administrateur le demande, n'est ni stocké
+  ni journalisé et n'apparaît pas dans la notification persistante (réservée aux administrateurs en pratique, visible de tous
+  les utilisateurs de l'interface : elle ne contient donc jamais le code). Rien n'est envoyé au voyageur.
+- **Codes temporaires — cohérence avec Nuki** (`tempcodes_ha.py`) : un code n'est « actif » que s'il est **vérifié** chez Nuki
+  (`verified_at` posé après création confirmée) ; sinon *En attente* (fenêtre de 180 s) puis *Erreur : non créé sur Nuki*.
+  Création : refus sans serrure, annulation complète et erreur `temp_not_synced` si l'autorisation n'apparaît pas ;
+  relevé en lecture seule à chaque cycle (`coordinator._temp_seen`) ; réparation `tempsync_<clé>` ; action `retry_temporary_code`
+  (refusée avant 5 minutes) ; `remoteAllowed: false` dans la requête.
 
 ## 8. Cartes Lovelace
 

@@ -120,7 +120,10 @@
           "remove_profile": "Supprimer un profil",
           "turnover": "Ménage entre séjours & appareils",
           "attach_calendar": "Rattacher un calendrier / une URL iCal",
-          "home_features": "Fonctions de la maison principale (enfants, verrouillage, codes, vacances, photos, nuit, bilan, batterie)"
+          "home_features": "Fonctions de la maison principale (enfants, verrouillage, codes, vacances, photos, nuit, bilan, batterie)",
+          "door_alert": "Porte restée ouverte (délai, rappels, alerte renforcée)",
+          "cleaner_code": "Code ménage par séjour (locations)",
+          "welcome_message": "Message d'accueil (locations)"
         }
       },
       "add_property": {
@@ -495,6 +498,69 @@
           "battery_remind_days": "Rappel à l'avance (jours)",
           "battery_window_days": "Fenêtre de la tendance (jours, 30 à 90)"
         }
+      },
+      "door_alert": {
+        "title": "Porte restée ouverte",
+        "description": "Choisissez le logement.",
+        "data": {
+          "property": "Logement"
+        }
+      },
+      "door_alert_form": {
+        "title": "Porte restée ouverte — {property}",
+        "description": "Nécessite un détecteur de porte sur la serrure. Passé le délai, le capteur « Porte restée ouverte » s'allume et une alerte part vers les cibles de notification du logement (ou le service général), puis des rappels à l'intervalle choisi, jusqu'au maximum. L'alerte est renforcée (délai plus court, notification critique) quand le mode nuit est actif, quand tout le monde est parti, en mode vacances, ou quand une location n'a ni séjour ni ménage en cours. « Pris en compte » arrête les rappels jusqu'à la fermeture de la porte, « Reporter » les suspend. L'intégration ne verrouille jamais la porte toute seule.",
+        "data": {
+          "door_left_open_min": "Délai avant l'alerte (minutes)",
+          "door_remind_min": "Intervalle des rappels (minutes, 0 = aucun)",
+          "door_remind_max": "Nombre maximal de rappels",
+          "door_snooze_min": "Durée du report (minutes)",
+          "door_strong_alert": "Alerte renforcée quand le risque est plus élevé",
+          "door_strong_delay_min": "Délai en alerte renforcée (minutes)",
+          "door_notify": "Envoyer des notifications"
+        },
+        "data_description": {
+          "door_left_open_min": "Par défaut : le réglage général « Porte ouverte ».",
+          "door_strong_delay_min": "Jamais plus long que le délai normal. Les rappels sont deux fois plus fréquents."
+        }
+      },
+      "cleaner_code": {
+        "title": "Code ménage par séjour",
+        "description": "Choisissez la location.",
+        "data": {
+          "property": "Location"
+        }
+      },
+      "cleaner_code_form": {
+        "title": "Code ménage par séjour — {property}",
+        "description": "Après le départ de chaque voyageur, un code Keypad nommé NA-MSJ-… est créé, valable du départ (+ décalage) jusqu'à la prochaine arrivée (− marge), ou pendant la durée par défaut s'il n'y a pas de séjour suivant, puis supprimé. La limite souple de 190 codes et un plafond de 5 écritures Nuki par heure sont respectés ; la création ne bloque jamais le démarrage de Home Assistant. Ignorez ou régénérez le code d'un séjour avec les actions. Incompatible avec « Ménage entre séjours » (un code par séjour, contre un code de profil récurrent).",
+        "data": {
+          "cleaner_enabled": "Créer un code ménage après chaque séjour",
+          "cleaner_after_min": "Décalage après le départ (minutes)",
+          "cleaner_before_min": "Marge avant la prochaine arrivée (minutes)",
+          "cleaner_default_hours": "Durée sans séjour suivant (heures)",
+          "cleaner_max_hours": "Durée maximale (heures)",
+          "cleaner_notify": "Envoyer des notifications"
+        }
+      },
+      "welcome_message": {
+        "title": "Message d'accueil",
+        "description": "Choisissez la location.",
+        "data": {
+          "property": "Location"
+        }
+      },
+      "welcome_message_form": {
+        "title": "Message d'accueil — {property}",
+        "description": "Un message prêt à copier pour un séjour. Marqueurs disponibles : {fields}. Le code n'apparaît que si un administrateur le demande avec l'action « Préparer le message d'accueil » ; il n'est jamais enregistré ici. Rien n'est jamais envoyé au voyageur. Le texte du Wi-Fi est conservé dans la configuration de Home Assistant (jamais dans les états ni les journaux) : ne l'écrivez que si vous l'acceptez.",
+        "data": {
+          "welcome_template": "Modèle du message",
+          "welcome_instructions": "Instructions d'accès",
+          "welcome_wifi": "Wi-Fi",
+          "welcome_guess_name": "Prendre le prénom dans le titre de l'événement"
+        },
+        "data_description": {
+          "welcome_guess_name": "Les titres Airbnb et Booking (« Reserved ») n'ont pas de nom : le prénom devient alors « voyageur ». Vous pouvez aussi donner un nom en appelant l'action."
+        }
       }
     },
     "error": {
@@ -510,7 +576,11 @@
       "already_attached": "Cette source est déjà rattachée au logement.",
       "photo_camera_required": "Choisissez une caméra pour prendre des photos.",
       "frigate_not_detected": "Cette caméra ne vient pas de l'intégration Frigate : utilisez la source « Caméra ».",
-      "night_window_empty": "Le début et la fin de la nuit doivent être différents."
+      "night_window_empty": "Le début et la fin de la nuit doivent être différents.",
+      "cleaner_turnover_conflict": "« Ménage entre séjours » est actif pour cette location : désactivez-le d'abord (un code par séjour ou un code de profil récurrent, pas les deux).",
+      "turnover_cleaner_conflict": "Le code ménage par séjour est actif pour cette location : désactivez-le d'abord.",
+      "cleaner_hours_invalid": "La durée par défaut ne peut pas dépasser la durée maximale.",
+      "welcome_unknown_placeholder": "Marqueur inconnu dans le modèle (utilisez seulement ceux de la liste, par exemple {prenom})."
     },
     "abort": {
       "no_property": "Ajoutez d'abord un logement.",
@@ -559,6 +629,12 @@
       },
       "child_home_today": {
         "name": "{person} rentré(e) aujourd'hui"
+      },
+      "door_left_open": {
+        "name": "Porte restée ouverte"
+      },
+      "cleaning_code_active": {
+        "name": "Code ménage actif"
       }
     },
     "sensor": {
@@ -741,6 +817,12 @@
       },
       "battery_replace_date": {
         "name": "Batterie : remplacement estimé"
+      },
+      "last_door_opening": {
+        "name": "Dernière ouverture de la porte"
+      },
+      "next_cleaning": {
+        "name": "Prochain ménage"
       }
     },
     "switch": {
@@ -769,6 +851,15 @@
     "button": {
       "opener_electric_strike": {
         "name": "Ouvrir (gâche électrique)"
+      },
+      "acknowledge_door_open": {
+        "name": "Acquitter la porte ouverte"
+      },
+      "snooze_door_open": {
+        "name": "Reporter les rappels de porte ouverte"
+      },
+      "prepare_welcome_message": {
+        "name": "Préparer le message d'accueil"
       }
     }
   },
@@ -1374,6 +1465,96 @@
           "description": "Identifiant de la maison principale. Vide = toutes les maisons."
         }
       }
+    },
+    "acknowledge_door_open": {
+      "name": "Acquitter ou reporter la porte ouverte",
+      "description": "Arrête les rappels jusqu'à la fermeture de la porte, ou les suspend pendant quelques minutes. Ne verrouille jamais la porte.",
+      "fields": {
+        "property_id": {
+          "name": "Logement",
+          "description": "Identifiant du logement."
+        },
+        "snooze_minutes": {
+          "name": "Report (minutes)",
+          "description": "Vide ou 0 = acquitter jusqu'à la fermeture de la porte."
+        }
+      }
+    },
+    "regenerate_cleaner_code": {
+      "name": "Régénérer le code ménage d'un séjour",
+      "description": "Supprime le code ménage du séjour ; un nouveau est créé au cycle suivant (utilise 2 des 5 écritures Nuki par heure).",
+      "fields": {
+        "property_id": {
+          "name": "Logement",
+          "description": "Identifiant de la location."
+        },
+        "reservation_key": {
+          "name": "Séjour",
+          "description": "Clé du séjour (8 caractères)."
+        }
+      }
+    },
+    "skip_cleaner_code": {
+      "name": "Ignorer le code ménage d'un séjour",
+      "description": "Pas de code ménage pour ce séjour (un code existant est supprimé). Rappelez avec « Ignorer » désactivé pour le rétablir.",
+      "fields": {
+        "property_id": {
+          "name": "Logement",
+          "description": "Identifiant de la location."
+        },
+        "reservation_key": {
+          "name": "Séjour",
+          "description": "Clé du séjour (8 caractères)."
+        },
+        "skip": {
+          "name": "Ignorer",
+          "description": "Désactivé = rétablir le code ménage."
+        }
+      }
+    },
+    "render_welcome_message": {
+      "name": "Préparer le message d'accueil",
+      "description": "Renvoie le message d'accueil d'un séjour (en cours ou prochain par défaut) en réponse de service et, pour un administrateur, en notification persistante sans le code. Le code n'est inclus que si un administrateur le demande. Rien n'est envoyé au voyageur.",
+      "fields": {
+        "property_id": {
+          "name": "Location",
+          "description": "Identifiant de la location."
+        },
+        "reservation_key": {
+          "name": "Séjour",
+          "description": "Clé du séjour. Vide = séjour en cours ou prochain."
+        },
+        "include_code": {
+          "name": "Inclure le code",
+          "description": "Utilisateur administrateur seulement, comme « Révéler un code ». Le code n'est jamais conservé."
+        },
+        "guest_name": {
+          "name": "Prénom",
+          "description": "Remplace le prénom tiré du calendrier."
+        },
+        "language": {
+          "name": "Langue",
+          "description": "Par défaut : la langue de Home Assistant."
+        },
+        "notify": {
+          "name": "Notification persistante",
+          "description": "Créée seulement pour un appel d'administrateur, jamais avec le code."
+        }
+      }
+    },
+    "retry_temporary_code": {
+      "name": "Recréer un code temporaire",
+      "description": "Recrée un code temporaire absent de Nuki (même libellé, durée restante, nouveau code). Administrateurs uniquement.",
+      "fields": {
+        "property_id": {
+          "name": "Logement",
+          "description": "Identifiant de la résidence principale."
+        },
+        "key": {
+          "name": "Clé du code",
+          "description": "Clé à 8 caractères du code temporaire (visible dans la carte)."
+        }
+      }
     }
   },
   "issues": {
@@ -1446,6 +1627,10 @@
     "battery_keypad_critical": {
       "title": "Batterie du Keypad critique (serrure …{lock})",
       "description": "Le Keypad de la serrure …{lock} signale une batterie critique. Remplacez bientôt ses piles ; Nuki ne donne pas de pourcentage pour le Keypad."
+    },
+    "temp_code_not_synced": {
+      "title": "Code temporaire absent de Nuki — {property}",
+      "description": "Un code temporaire affiché dans Home Assistant n'existe pas sur la serrure Nuki (création échouée ou code supprimé dans l'appli Nuki). Il n'ouvre pas la porte. Ouvrez la carte pour le recréer ou le supprimer."
     }
   },
   "exceptions": {
@@ -1568,6 +1753,42 @@
     },
     "no_primary_home": {
       "message": "Ajoutez d'abord une maison principale."
+    },
+    "door_not_open": {
+      "message": "La porte n'est pas ouverte."
+    },
+    "cleaner_not_rental": {
+      "message": "Le code ménage n'existe que pour les locations."
+    },
+    "cleaner_disabled": {
+      "message": "Le code ménage n'est pas activé pour cette location (Options → Code ménage par séjour)."
+    },
+    "cleaner_unknown_stay": {
+      "message": "Séjour inconnu."
+    },
+    "cleaner_no_window": {
+      "message": "Aucun créneau de ménage pour ce séjour (trop court ou chevauchement)."
+    },
+    "cleaner_no_code": {
+      "message": "Ce séjour n'a pas encore de code ménage sur la serrure."
+    },
+    "welcome_not_rental": {
+      "message": "Le message d'accueil n'existe que pour les locations."
+    },
+    "welcome_unknown_stay": {
+      "message": "Séjour inconnu."
+    },
+    "welcome_no_stay": {
+      "message": "Aucun séjour en cours ou à venir."
+    },
+    "temp_no_lock": {
+      "message": "Aucune serrure n'est configurée pour ce logement : impossible de créer un code temporaire. Ajoutez une serrure dans les options de l'intégration."
+    },
+    "temp_not_synced": {
+      "message": "Le code n'a pas été créé sur la serrure Nuki …{lock} (il n'est pas apparu dans le délai) et a été annulé. Vérifiez que la serrure est en ligne, puis réessayez."
+    },
+    "temp_retry_expired": {
+      "message": "Ce code temporaire expire dans moins de 5 minutes : créez-en un nouveau."
     }
   },
   "selector": {
