@@ -1,6 +1,9 @@
 {
   "domain": "nuki_accesxa",
   "name": "Nuki Accès XA",
+  "after_dependencies": [
+    "cloud"
+  ],
   "codeowners": [
     "@XAV59213"
   ],
@@ -11,6 +14,7 @@
   "dependencies": [
     "frontend",
     "http",
+    "webhook",
     "websocket_api"
   ],
   "documentation": "https://github.com/XAV59213/nuki_accesxa",

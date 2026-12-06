@@ -20,9 +20,11 @@ const NAC_I18N = {
     kind: { cleaning: "Ménage", doctor: "Médecin", nurse: "Infirmière", guardian: "Gardien", friends: "Amis", family: "Famille", custom: "Personnalisé" },
     wd: { mon: "Lun", tue: "Mar", wed: "Mer", thu: "Jeu", fri: "Ven", sat: "Sam", sun: "Dim" },
     st: { planned: "Planifié", active: "Actif", deleted: "Supprimé", pending: "En attente", none: "Aucun" },
-    ls: { uncalibrated: "Non calibrée", locked: "Verrouillée", unlocking: "Déverrouillage…", unlocked: "Déverrouillée", locking: "Verrouillage…", unlatched: "Porte ouverte", unlocked_lock_n_go: "Déverrouillée (lock'n'go)", unlatching: "Ouverture…", error_wrong_code: "Code erroné", error_wrong_fingerprint: "Empreinte erronée", motor_blocked: "Moteur bloqué", undefined: "Indéfini", unknown: "Inconnu" },
+    ls: { uncalibrated: "Non calibrée", locked: "Verrouillée", unlocking: "Déverrouillage…", unlocked: "Déverrouillée", locking: "Verrouillage…", unlatched: "Porte ouverte", unlocked_lock_n_go: "Déverrouillée (lock'n'go)", unlatching: "Ouverture…", online: "En ligne", ring_to_open_active: "Ring to Open actif", open: "Ouvert", opening: "Ouverture…", untrained: "Non appris", boot_run: "Démarrage", error_wrong_code: "Code erroné", error_wrong_fingerprint: "Empreinte erronée", motor_blocked: "Moteur bloqué", undefined: "Indéfini", unknown: "Inconnu" },
     ds: { unavailable: "Indisponible", deactivated: "Désactivé", closed: "Fermée", opened: "Ouverte", unknown: "Inconnu", calibrating: "Calibrage", uncalibrated: "Non calibré", removed: "Retiré" },
-    ev: { lock: "Verrouillage", unlock: "Déverrouillage", unlatch: "Ouverture du loquet", lock_n_go: "Lock'n'Go", door_opened: "Porte ouverte", door_closed: "Porte fermée", door_ajar: "Porte restée ouverte", door_status_mismatch: "État de porte incohérent", fob_used: "Télécommande" },
+    ev: { lock: "Verrouillage", unlock: "Déverrouillage", unlatch: "Ouverture du loquet", lock_n_go: "Lock'n'Go", door_opened: "Porte ouverte", door_closed: "Porte fermée", door_ajar: "Porte restée ouverte", door_status_mismatch: "État de porte incohérent", fob_used: "Télécommande", ring: "Sonnerie", rto_activated: "Ring to Open activé", rto_deactivated: "Ring to Open désactivé", opener_open: "Ouverture (gâche)", cm_activated: "Mode continu activé", cm_deactivated: "Mode continu désactivé" },
+    op: { title: "Opener", rto: "Ring to Open", cm: "Mode continu", until: "jusqu'à {t}", last_ring: "Dernière sonnerie", suppressed: "sonnerie coupée", none: "—", on: "Actif", off: "Inactif", rto_on: "Activer RTO", rto_off: "Désactiver RTO", cm_on: "Mode continu", cm_off: "Fin mode continu", strike: "Ouvrir", confirm_strike: "Actionner la gâche électrique ?", no_battery: "sans batterie (alimenté par l'interphone)" },
+    wh: { active: "Temps réel", registered: "Temps réel (en attente)", manual: "Temps réel (manuel)", not_authorized: "Webhooks non autorisés", no_url: "Webhooks : pas d'URL", error: "Webhooks : erreur" },
     actor: { fingerprint: "empreinte", profile_code: "code d'un intervenant", managed_code: "code d'un séjour", keypad_code: "code Keypad", app: "application", fob: "télécommande", keypad_nfc: "Keypad NFC", button: "bouton", unknown: "inconnu", none: "" },
     by_type: { app: "Appli", bridge: "Bridge", fob: "Télécommande", keypad: "Keypad", keypad_nfc: "Keypad NFC", keypad_code: "Codes", z_key: "Z-Key", virtual: "Virtuel" },
     tab_main: "Vue d'ensemble", tab_auth: "Autorisations",
@@ -63,9 +65,11 @@ const NAC_I18N = {
     kind: { cleaning: "Cleaning", doctor: "Doctor", nurse: "Nurse", guardian: "Caretaker", friends: "Friends", family: "Family", custom: "Custom" },
     wd: { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" },
     st: { planned: "Planned", active: "Active", deleted: "Deleted", pending: "Pending", none: "None" },
-    ls: { uncalibrated: "Not calibrated", locked: "Locked", unlocking: "Unlocking…", unlocked: "Unlocked", locking: "Locking…", unlatched: "Door open", unlocked_lock_n_go: "Unlocked (lock'n'go)", unlatching: "Unlatching…", error_wrong_code: "Wrong code", error_wrong_fingerprint: "Wrong fingerprint", motor_blocked: "Motor blocked", undefined: "Undefined", unknown: "Unknown" },
+    ls: { uncalibrated: "Not calibrated", locked: "Locked", unlocking: "Unlocking…", unlocked: "Unlocked", locking: "Locking…", unlatched: "Door open", unlocked_lock_n_go: "Unlocked (lock'n'go)", unlatching: "Unlatching…", online: "Online", ring_to_open_active: "Ring to Open active", open: "Open", opening: "Opening…", untrained: "Untrained", boot_run: "Booting", error_wrong_code: "Wrong code", error_wrong_fingerprint: "Wrong fingerprint", motor_blocked: "Motor blocked", undefined: "Undefined", unknown: "Unknown" },
     ds: { unavailable: "Unavailable", deactivated: "Deactivated", closed: "Closed", opened: "Open", unknown: "Unknown", calibrating: "Calibrating", uncalibrated: "Not calibrated", removed: "Removed" },
-    ev: { lock: "Locked", unlock: "Unlocked", unlatch: "Unlatched", lock_n_go: "Lock'n'Go", door_opened: "Door opened", door_closed: "Door closed", door_ajar: "Door left open", door_status_mismatch: "Door state mismatch", fob_used: "Fob" },
+    ev: { lock: "Locked", unlock: "Unlocked", unlatch: "Unlatched", lock_n_go: "Lock'n'Go", door_opened: "Door opened", door_closed: "Door closed", door_ajar: "Door left open", door_status_mismatch: "Door state mismatch", fob_used: "Fob", ring: "Doorbell", rto_activated: "Ring to Open on", rto_deactivated: "Ring to Open off", opener_open: "Opened (strike)", cm_activated: "Continuous mode on", cm_deactivated: "Continuous mode off" },
+    op: { title: "Opener", rto: "Ring to Open", cm: "Continuous mode", until: "until {t}", last_ring: "Last ring", suppressed: "doorbell muted", none: "—", on: "On", off: "Off", rto_on: "Enable RTO", rto_off: "Disable RTO", cm_on: "Continuous mode", cm_off: "End continuous mode", strike: "Open", confirm_strike: "Fire the electric strike?", no_battery: "no battery (powered by the intercom)" },
+    wh: { active: "Real time", registered: "Real time (waiting)", manual: "Real time (manual)", not_authorized: "Webhooks not authorized", no_url: "Webhooks: no URL", error: "Webhooks: error" },
     actor: { fingerprint: "fingerprint", profile_code: "access profile code", managed_code: "stay code", keypad_code: "Keypad code", app: "app", fob: "fob", keypad_nfc: "Keypad NFC", button: "button", unknown: "unknown", none: "" },
     by_type: { app: "App", bridge: "Bridge", fob: "Fob", keypad: "Keypad", keypad_nfc: "Keypad NFC", keypad_code: "Codes", z_key: "Z-Key", virtual: "Virtual" },
     tab_main: "Overview", tab_auth: "Authorizations",
@@ -163,6 +167,28 @@ class NukiAccesXaCard extends HTMLElement {
       [4000, 9000, 16000].forEach((ms) => setTimeout(() => this._load(), ms));
     } catch (e) { this._error = e?.message || String(e); }
     this._busy = false; this._load();
+  }
+  async _openerAction(action) {
+    const { lockId } = this._pick();
+    if (!lockId || this._busy) return;
+    this._busy = true; this._confirm = false; this._render();
+    try {
+      await this._hass.callService("nuki_accesxa", "opener_action", { smartlock_id: lockId, action });
+      [4000, 9000, 16000].forEach((ms) => setTimeout(() => this._load(), ms));
+    } catch (e) { this._error = e?.message || String(e); }
+    this._busy = false; this._load();
+  }
+  _openerHtml(t, s, lock) {
+    const ls = s.lock_state || "unknown";
+    const rtoEnd = s.ring_to_open && s.ring_to_open_end ? `<span class="muted">${nacEsc(t.op.until.replace("{t}", this._fmt(s.ring_to_open_end)))}</span>` : "";
+    const lastRing = s.last_ring || (lock.recent || []).find((e) => e.category === "ring")?.date;
+    const ringEv = (lock.recent || []).find((e) => e.category === "ring");
+    return `<div class="tiles">
+      <div class="tile"><span class="lb">${t.op.title}</span><span class="vl"><ha-icon icon="mdi:${ls === "ring_to_open_active" ? "bell-ring" : ls === "open" || ls === "opening" ? "door-open" : "doorbell"}"></ha-icon>${nacEsc(t.ls[ls] || ls)}</span>${lock.optimistic ? `<span class="muted">${t.optimistic}</span>` : `<span class="muted">${t.op.no_battery}</span>`}</div>
+      <div class="tile ${s.ring_to_open ? "warn" : ""}"><span class="lb">${t.op.rto}</span><span class="vl"><ha-icon icon="mdi:${s.ring_to_open ? "bell-ring-outline" : "bell-off-outline"}"></ha-icon>${s.ring_to_open ? t.op.on : t.op.off}</span>${rtoEnd}</div>
+      <div class="tile ${s.continuous_mode ? "warn" : ""}"><span class="lb">${t.op.cm}</span><span class="vl"><ha-icon icon="mdi:door-sliding-${s.continuous_mode ? "open" : "lock"}"></ha-icon>${s.continuous_mode ? t.op.on : t.op.off}</span></div>
+      <div class="tile"><span class="lb">${t.op.last_ring}</span><span class="vl"><ha-icon icon="mdi:bell-outline"></ha-icon>${lastRing ? nacEsc(this._fmt(lastRing)) : t.op.none}</span>${ringEv && ringEv.ring_suppressed ? `<span class="chip">${t.op.suppressed}</span>` : ""}</div>
+    </div>`;
   }
   async _toggleProfile(propId, profileId, enable) {
     if (this._busy) return;
@@ -320,13 +346,16 @@ class NukiAccesXaCard extends HTMLElement {
   _head(t) {
     const { lock } = this._pick(); if (!lock) return "";
     const online = lock.snapshot?.online;
-    return `<span class="chip ${online ? "ok" : "bad"}"><ha-icon icon="mdi:${online ? "cloud-check-outline" : "cloud-off-outline"}"></ha-icon>${online ? t.online : t.offline}</span>`;
+    const wh = this._data?.webhook, ws = wh?.status;
+    const whChip = ws && ws !== "disabled" && t.wh[ws] ? `<span class="chip ${ws === "active" || ws === "manual" ? "ok" : ws === "registered" ? "" : "warn"}" title="${nacEsc(wh.last_event ? this._fmt(wh.last_event) : "")}"><ha-icon icon="mdi:${ws === "active" || ws === "manual" ? "lightning-bolt" : "webhook"}"></ha-icon>${t.wh[ws]}</span>` : "";
+    return `${whChip}<span class="chip ${online ? "ok" : "bad"}"><ha-icon icon="mdi:${online ? "cloud-check-outline" : "cloud-off-outline"}"></ha-icon>${online ? t.online : t.offline}</span>`;
   }
   _body(t, prop, lockId, lock) {
     const c = this._config, s = lock.snapshot || {}, admin = this._data.is_admin;
     const ls = s.lock_state || "unknown";
     let h = "";
-    if (c.show_battery) {
+    if (c.show_battery && s.is_opener) h += this._openerHtml(t, s, lock);
+    else if (c.show_battery) {
       const pct = s.battery_pct, crit = s.battery_critical;
       h += `<div class="tiles">
         <div class="tile"><span class="lb">${t.lock_state}</span><span class="vl"><ha-icon icon="${NAC_ICON[ls] || "mdi:lock-question"}"></ha-icon>${nacEsc(t.ls[ls] || ls)}</span>${lock.optimistic ? `<span class="muted">${t.optimistic}</span>` : ""}</div>
@@ -334,6 +363,15 @@ class NukiAccesXaCard extends HTMLElement {
         <div class="tile"><span class="lb">${t.battery}</span><span class="vl">${pct ?? "—"}${pct != null ? " %" : ""}</span>${pct != null ? `<div class="bar"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></div>` : ""}
           <span class="chips">${crit ? `<span class="chip bad">${t.battery_critical}</span>` : ""}${s.battery_charging ? `<span class="chip ok">${t.charging}</span>` : ""}${s.keypad_paired && s.keypad_battery_critical ? `<span class="chip bad">${t.keypad_critical}</span>` : ""}</span></div>
       </div>`;
+    }
+    if (c.show_buttons && admin && s.is_opener && lock.opener_actions_enabled) {
+      h += this._confirm
+        ? `<div class="confirm"><span>${t.op.confirm_strike}</span><button data-act="op_strike_yes">${t.yes}</button><button class="sec" data-act="cancel">${t.cancel}</button></div>`
+        : `<div class="btns">
+            <button data-act="op" data-op="${s.ring_to_open ? "deactivate_rto" : "activate_rto"}" ${this._busy ? "disabled" : ""}><ha-icon icon="mdi:bell-ring-outline"></ha-icon> ${s.ring_to_open ? t.op.rto_off : t.op.rto_on}</button>
+            <button class="sec" data-act="op" data-op="${s.continuous_mode ? "deactivate_cm" : "activate_cm"}" ${this._busy ? "disabled" : ""}><ha-icon icon="mdi:door-sliding-open"></ha-icon> ${s.continuous_mode ? t.op.cm_off : t.op.cm_on}</button>
+            <button class="sec" data-act="op_strike" ${this._busy ? "disabled" : ""}><ha-icon icon="mdi:door-open"></ha-icon> ${t.op.strike}</button>
+          </div>`;
     }
     if (c.show_buttons && admin && !s.is_opener) {
       h += this._confirm
@@ -374,7 +412,7 @@ class NukiAccesXaCard extends HTMLElement {
     if (c.show_activity) {
       const items = (lock.recent || []).slice(0, Number(c.activity_count) || 5);
       h += `<div class="sec-t">${t.activity}</div>`;
-      const EV_ICON = { door_opened: "mdi:door-open", door_closed: "mdi:door-closed", door_ajar: "mdi:door-open", door_status_mismatch: "mdi:door", fob: "mdi:remote", fob_used: "mdi:remote", button: "mdi:gesture-tap-button" };
+      const EV_ICON = { door_opened: "mdi:door-open", door_closed: "mdi:door-closed", door_ajar: "mdi:door-open", door_status_mismatch: "mdi:door", fob: "mdi:remote", fob_used: "mdi:remote", ring: "mdi:bell-ring", rto_activated: "mdi:bell-ring-outline", rto_deactivated: "mdi:bell-off-outline", opener_open: "mdi:door-open", cm_activated: "mdi:door-sliding-open", cm_deactivated: "mdi:door-sliding-lock", button: "mdi:gesture-tap-button" };
       h += items.length ? `<ul class="log">${items.map((e) => {
         const lbl = t.ev[e.action] || e.action;
         const who = (e.actor_name ? e.actor_name : "") || (t.actor[e.actor_type] ?? "");
@@ -499,6 +537,9 @@ class NukiAccesXaCard extends HTMLElement {
       else if (a === "unlatch") { this._confirm = true; this._render(); }
       else if (a === "cancel") { this._confirm = false; this._render(); }
       else if (a === "unlatch_yes") this._action("unlatch");
+      else if (a === "op") this._openerAction(b.dataset.op);
+      else if (a === "op_strike") { this._confirm = true; this._render(); }
+      else if (a === "op_strike_yes") this._openerAction("electric_strike");
       else if (a === "code") this._showCode(b.dataset.prop, b.dataset.key);
       else if (a === "profile") this._toggleProfile(b.dataset.prop, b.dataset.pid, b.dataset.enable === "1");
       else this._action(a);

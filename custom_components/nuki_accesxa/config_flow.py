@@ -23,7 +23,10 @@ from .const import (
     DEFAULT_CHECKIN, DEFAULT_CHECKOUT, DEFAULT_CREATE_DAYS, DEFAULT_MARGIN_AFTER,
     DEFAULT_MARGIN_BEFORE, DEFAULT_PREFIX, DEFAULT_SCAN_INTERVAL, DOMAIN, NUKI_NAME_MAX,
     CONF_ADDRESS, CONF_LOCATION, CONF_PROFILES, CONF_RESIDENCE_TYPE, RESIDENCE_PRIMARY, RESIDENCE_RENTAL,
+    CONF_ENABLE_OPENER, CONF_PROFILE_DEVICES, CONF_TURNOVER, CONF_WEBHOOK_ENABLED, CONF_WEBHOOK_SECRET,
 )
+from .cleaning import parse_settings as parse_turnover, settings_to_dict as turnover_to_dict
+from .nuki_map import OPENER_TYPE
 from .profiles import DAYS, PROFILE_KINDS, ProfileError, load_profiles, new_profile_id, parse_profile, profile_to_dict
 
 
@@ -103,6 +106,9 @@ def _normalize_property(user_input: dict[str, Any], residence: str, previous: di
     if not prop.get(CONF_ADDRESS):
         prop.pop(CONF_ADDRESS, None)
     prop[CONF_PROFILES] = list((previous or {}).get(CONF_PROFILES, []))
+    for extra in (CONF_TURNOVER, CONF_PROFILE_DEVICES):  # réglages faits dans l'étape « Ménage & appareils »
+        if extra in (previous or {}):
+            prop[extra] = previous[extra]
     return prop
 
 
@@ -165,6 +171,8 @@ async def _fetch_locks(hass: HomeAssistant, token: str) -> dict[str, str]:
     for s in await api.async_get_smartlocks():
         name = s.get("name", str(s["smartlockId"]))
         config = s.get("config") if isinstance(s.get("config"), dict) else {}
+        if s.get("type") == OPENER_TYPE:
+            name = f"{name} (Opener)"
         if config.get("keypad2Paired"):
             name = f"{name} (Keypad 2)"
         elif config.get("keypadPaired"):
@@ -318,7 +326,7 @@ class NukiAccesOptionsFlow(OptionsFlowWithReload):
             step_id="init",
             menu_options=[
                 "add_property", "edit_property", "remove_property",
-                "add_profile", "edit_profile", "remove_profile", "settings",
+                "add_profile", "edit_profile", "remove_profile", "turnover", "settings",
             ],
         )
 
@@ -474,11 +482,63 @@ class NukiAccesOptionsFlow(OptionsFlowWithReload):
                 selector.SelectSelectorConfig(options=options, multiple=True))}),
         )
 
+    # ------------------------------------------------- ménage entre séjours + appareils des profils
+    async def async_step_turnover(self, user_input: dict[str, Any] | None = None) -> Any:
+        if not self._props():
+            return self.async_abort(reason="no_property")
+        if user_input is not None:
+            self._edit_id = user_input["property"]
+            return await self.async_step_turnover_form()
+        return self.async_show_form(
+            step_id="turnover",
+            data_schema=vol.Schema({vol.Required("property"): selector.SelectSelector(
+                selector.SelectSelectorConfig(options=self._property_options()))}),
+        )
+
+    async def async_step_turnover_form(self, user_input: dict[str, Any] | None = None) -> Any:
+        await self._ensure_locks()
+        current = next(p for p in self._props() if p[CONF_PROP_ID] == self._edit_id)
+        profiles = load_profiles(current.get(CONF_PROFILES))
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            data = dict(user_input)
+            devices = [str(x) for x in data.pop(CONF_PROFILE_DEVICES, [])]
+            if data.get("enabled") and not data.get("profile_id"):
+                errors["profile_id"] = "turnover_profile_required"
+            else:
+                if data.get("latest_end"):
+                    data["latest_end"] = str(data["latest_end"])[:5]
+                settings = turnover_to_dict(parse_turnover(data))
+                props = [{**p, CONF_TURNOVER: settings, CONF_PROFILE_DEVICES: devices} if p[CONF_PROP_ID] == self._edit_id else p
+                         for p in self._props()]
+                return self._save(**{CONF_PROPERTIES: props})
+        t = turnover_to_dict(parse_turnover(current.get(CONF_TURNOVER)))
+        locks = [str(x) for x in current.get(CONF_LOCKS, [])]
+        schema: dict[Any, Any] = {
+            vol.Required("enabled", default=t["enabled"]): bool,
+            vol.Optional("profile_id", description={"suggested_value": t["profile_id"]}): selector.SelectSelector(
+                selector.SelectSelectorConfig(options=[
+                    selector.SelectOptionDict(value=pr.id, label=pr.label) for pr in profiles
+                ], mode=selector.SelectSelectorMode.DROPDOWN)),
+            vol.Required("delay_min", default=t["delay_min"]): vol.All(vol.Coerce(int), vol.Range(min=0, max=720)),
+            vol.Optional("latest_end", description={"suggested_value": t["latest_end"]}): selector.TimeSelector(),
+            vol.Required("skip_if_no_next", default=t["skip_if_no_next"]): bool,
+            vol.Required("default_hours", default=t["default_hours"]): vol.All(vol.Coerce(int), vol.Range(min=1, max=24)),
+            vol.Required("max_hours", default=t["max_hours"]): vol.All(vol.Coerce(int), vol.Range(min=1, max=48)),
+            vol.Optional(CONF_PROFILE_DEVICES, default=[str(x) for x in current.get(CONF_PROFILE_DEVICES) or []]): selector.SelectSelector(
+                selector.SelectSelectorConfig(options=[
+                    selector.SelectOptionDict(value=lid, label=self._locks.get(lid, f"…{lid[-4:]}")) for lid in locks
+                ], multiple=True)),
+        }
+        return self.async_show_form(step_id="turnover_form", data_schema=vol.Schema(schema), errors=errors,
+                                    description_placeholders={"property": current[CONF_PROP_NAME]})
+
     async def async_step_settings(self, user_input: dict[str, Any] | None = None) -> Any:
         o = self.config_entry.options
         if user_input is not None:
             if len(user_input[CONF_PREFIX]) > NUKI_NAME_MAX - 8:
                 return self.async_show_form(step_id="settings", data_schema=self._settings_schema(user_input), errors={CONF_PREFIX: "prefix_too_long"})
+            user_input = {**user_input, CONF_WEBHOOK_SECRET: (user_input.get(CONF_WEBHOOK_SECRET) or "").strip()}
             return self._save(**user_input)
         return self.async_show_form(step_id="settings", data_schema=self._settings_schema(o))
 
@@ -499,6 +559,10 @@ class NukiAccesOptionsFlow(OptionsFlowWithReload):
                         options=[OCCUPIED_REAL, OCCUPIED_CALENDAR], translation_key="occupied_mode",
                         mode=selector.SelectSelectorMode.DROPDOWN)),
                 vol.Required(CONF_ENABLE_LOCK, default=o.get(CONF_ENABLE_LOCK, False)): bool,
+                vol.Required(CONF_ENABLE_OPENER, default=o.get(CONF_ENABLE_OPENER, False)): bool,
+                vol.Required(CONF_WEBHOOK_ENABLED, default=o.get(CONF_WEBHOOK_ENABLED, False)): bool,
+                vol.Optional(CONF_WEBHOOK_SECRET, description={"suggested_value": o.get(CONF_WEBHOOK_SECRET) or ""}): selector.TextSelector(
+                    selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)),
                 vol.Required(CONF_SHOW_AUTH_NAMES, default=o.get(CONF_SHOW_AUTH_NAMES, True)): bool,
                 vol.Required(CONF_MANAGE_EXISTING, default=o.get(CONF_MANAGE_EXISTING, False)): bool,
                 vol.Required(CONF_INVALID_THRESHOLD, default=o.get(CONF_INVALID_THRESHOLD, DEFAULT_INVALID_THRESHOLD)): vol.All(

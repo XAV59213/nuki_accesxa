@@ -7,7 +7,7 @@ const NCC_I18N = {
     title: "Séjours", today: "Aujourd'hui", prev: "Mois précédent", next: "Mois suivant", occupancy: "Occupation", nights: "nuits",
     planned_arrival: "Arrivée prévue", real_arrival: "Arrivée réelle", departure: "Départ", code_status: "État du code", code: "Code",
     show_code: "Afficher le code", hide_code: "Masquer", not_yet: "pas encore", stay: "Séjour", close: "Fermer",
-    unmanaged: "Séjour non géré par l'intégration (aucun code associé)", loading: "Chargement…", no_entities: "Aucun calendrier configuré", profiles: "Intervenants", kind: { cleaning: "Ménage", doctor: "Médecin", nurse: "Infirmière", guardian: "Gardien", friends: "Amis", family: "Famille", custom: "Personnalisé" },
+    unmanaged: "Séjour non géré par l'intégration (aucun code associé)", loading: "Chargement…", no_entities: "Aucun calendrier configuré", profiles: "Intervenants", turnover: "Ménage entre séjours", kind: { cleaning: "Ménage", doctor: "Médecin", nurse: "Infirmière", guardian: "Gardien", friends: "Amis", family: "Famille", custom: "Personnalisé" },
     st: { planned: "Planifié", active: "Actif", deleted: "Supprimé", pending: "En attente", none: "Aucun" },
     ed: { title: "Titre", entities: "Calendriers", show_occupancy: "Résumé d'occupation", show_legend: "Légende", show_profiles: "Créneaux des intervenants", language: "Langue", auto: "Automatique", name: "Nom", color: "Couleur", property_id: "Id logement (optionnel)" },
   },
@@ -15,7 +15,7 @@ const NCC_I18N = {
     title: "Stays", today: "Today", prev: "Previous month", next: "Next month", occupancy: "Occupancy", nights: "nights",
     planned_arrival: "Planned arrival", real_arrival: "Actual arrival", departure: "Departure", code_status: "Code status", code: "Code",
     show_code: "Show code", hide_code: "Hide", not_yet: "not yet", stay: "Stay", close: "Close",
-    unmanaged: "Stay not managed by the integration (no code attached)", loading: "Loading…", no_entities: "No calendar configured", profiles: "Visitors & services", kind: { cleaning: "Cleaning", doctor: "Doctor", nurse: "Nurse", guardian: "Caretaker", friends: "Friends", family: "Family", custom: "Custom" },
+    unmanaged: "Stay not managed by the integration (no code attached)", loading: "Loading…", no_entities: "No calendar configured", profiles: "Visitors & services", turnover: "Cleaning between stays", kind: { cleaning: "Cleaning", doctor: "Doctor", nurse: "Nurse", guardian: "Caretaker", friends: "Friends", family: "Family", custom: "Custom" },
     st: { planned: "Planned", active: "Active", deleted: "Deleted", pending: "Pending", none: "None" },
     ed: { title: "Title", entities: "Calendars", show_occupancy: "Occupancy summary", show_legend: "Legend", show_profiles: "Access profile slots", language: "Language", auto: "Automatic", name: "Name", color: "Color", property_id: "Property id (optional)" },
   },
@@ -154,6 +154,7 @@ class NukiAccesXaCalendarCard extends HTMLElement {
       .band.cs{border-top-left-radius:10px;border-bottom-left-radius:10px;margin-left:10px}
       .band.ce{border-top-right-radius:10px;border-bottom-right-radius:10px;margin-right:10px}
       .slot{border:0;font-size:.66rem;line-height:16px;height:16px;color:#fff;margin:0 3px;padding:0 4px;border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:repeating-linear-gradient(45deg,#546e7a,#546e7a 6px,#78909c 6px,#78909c 12px);align-self:center}
+      .slot.turnover{background:repeating-linear-gradient(45deg,#00897b,#00897b 6px,#26a69a 6px,#26a69a 12px)}
       .band.sel{outline:2px solid var(--primary-text-color);outline-offset:1px}
       .legend,.occ{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:10px;font-size:.82rem}
       .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
@@ -189,13 +190,13 @@ class NukiAccesXaCalendarCard extends HTMLElement {
       const slotHtml = this._slots.map((sl) => {
         const i = days.findIndex((d) => nccKey(d) === sl.date); if (i < 0 || perDay[i] >= 3) return "";
         const row = base + perDay[i]++;
-        return `<div class="slot" style="grid-column:${i + 1};grid-row:${row}" title="${nccEsc(sl.label)} · ${nccEsc(t.kind[sl.kind] || sl.kind)} · ${nccEsc(sl.from)}–${nccEsc(sl.until)}">${nccEsc(sl.from.slice(0, 2))}h ${nccEsc(sl.label)}</div>`;
+        return `<div class="slot${sl.turnover ? " turnover" : ""}" style="grid-column:${i + 1};grid-row:${row}" title="${nccEsc(sl.label)} · ${nccEsc(sl.turnover ? t.turnover : (t.kind[sl.kind] || sl.kind))} · ${nccEsc(sl.from)}–${nccEsc(sl.until)}">${sl.turnover ? "🧹 " : ""}${nccEsc(sl.from.slice(0, 2))}h ${nccEsc(sl.label)}</div>`;
       }).join("");
       weeks += `<div class="week"><div class="bg">${bg}</div><div class="fg">${nums}${bands}${slotHtml}</div></div>`;
     }
     const occ = this._occupancy(r);
     const occHtml = this._config.show_occupancy ? `<div class="occ"><strong>${t.occupancy}</strong>${occ.map((o) => `<span><span class="dot" style="background:${nccEsc(o.cfg.color)}"></span>${nccEsc(o.cfg.name || o.cfg.entity)}<span class="meter"><i style="width:${o.pct}%;background:${nccEsc(o.cfg.color)}"></i></span>${o.pct} % (${o.n}/${r.dim} ${t.nights})</span>`).join("")}</div>` : "";
-    const legend = this._config.show_legend && (this._config.entities.length > 1 || this._slots.length) ? `<div class="legend">${this._config.entities.length > 1 ? this._config.entities.map((e) => `<span><span class="dot" style="background:${nccEsc(e.color)}"></span>${nccEsc(e.name || e.entity)}</span>`).join("") : ""}${this._slots.length ? `<span><span class="dot" style="background:repeating-linear-gradient(45deg,#546e7a,#546e7a 3px,#78909c 3px,#78909c 6px)"></span>${t.profiles}</span>` : ""}</div>` : "";
+    const legend = this._config.show_legend && (this._config.entities.length > 1 || this._slots.length) ? `<div class="legend">${this._config.entities.length > 1 ? this._config.entities.map((e) => `<span><span class="dot" style="background:${nccEsc(e.color)}"></span>${nccEsc(e.name || e.entity)}</span>`).join("") : ""}${this._slots.some((x) => !x.turnover) ? `<span><span class="dot" style="background:repeating-linear-gradient(45deg,#546e7a,#546e7a 3px,#78909c 3px,#78909c 6px)"></span>${t.profiles}</span>` : ""}${this._slots.some((x) => x.turnover) ? `<span><span class="dot" style="background:repeating-linear-gradient(45deg,#00897b,#00897b 3px,#26a69a 3px,#26a69a 6px)"></span>${t.turnover}</span>` : ""}</div>` : "";
     this.shadowRoot.innerHTML = `${style}<ha-card>
       <div class="hd"><h2>${nccEsc(this._config.title ?? t.title)} · ${nccEsc(monthLabel)}</h2>
         <button class="nav" data-nav="-1" title="${t.prev}">‹</button><button class="nav" data-nav="0">${t.today}</button><button class="nav" data-nav="1" title="${t.next}">›</button></div>

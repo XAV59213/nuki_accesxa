@@ -2,21 +2,26 @@
 
 from __future__ import annotations
 
-from homeassistant.core import HomeAssistant
 import re
+
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.storage import Store
 
 from homeassistant.helpers import config_validation as cv, entity_registry as er
 from homeassistant.helpers.typing import ConfigType
 
 from . import websocket
-from .const import DOMAIN
+from .api import NukiApi
+from .const import CONF_TOKEN, DOMAIN, STORAGE_VERSION
 from .coordinator import NukiLocationCoordinator
 from .data import NukiConfigEntry, NukiRuntimeData
 from .frontend import async_register_cards
 from .lock_coordinator import NukiLockCoordinator
+from .realtime import async_remove_realtime, async_setup_realtime
 from .services import async_setup_services
 
-PLATFORMS: list[str] = ["binary_sensor", "calendar", "lock", "sensor", "switch"]
+PLATFORMS: list[str] = ["binary_sensor", "button", "calendar", "lock", "sensor", "switch"]
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -39,6 +44,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: NukiConfigEntry) -> bool
     locks = NukiLockCoordinator(hass, entry, main)
     await locks.async_config_entry_first_refresh()
     entry.runtime_data = NukiRuntimeData(main=main, locks=locks)
+    await async_setup_realtime(hass, entry)  # option webhooks (désactivée par défaut)
+    locks.update_interval = locks.target_interval()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     _async_remove_stale_profile_entities(hass, entry)
     return True
@@ -60,3 +67,11 @@ def _async_remove_stale_profile_entities(hass: HomeAssistant, entry: NukiConfigE
 
 async def async_unload_entry(hass: HomeAssistant, entry: NukiConfigEntry) -> bool:
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: NukiConfigEntry) -> None:
+    """Suppression de l'entrée : retire le webhook Nuki et le cloudhook éventuels (au mieux)."""
+    stored = await Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}").async_load() or {}
+    if stored.get("webhook"):
+        api = NukiApi(async_get_clientsession(hass), entry.data[CONF_TOKEN])
+        await async_remove_realtime(hass, api, stored["webhook"])

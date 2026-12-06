@@ -15,6 +15,7 @@ TO_REDACT = {
     "id", "name", "property_id", "property_name", "reservation_key", "code", "notify_service",
     "log_id", "key", "latitude", "longitude", "email", "authId", "auth_id",
     "address", "location", "label", "members", "member", "member_name", "calendar_entity", "profile_id", "person", "links",
+    "secret", "webhook_secret", "webhookUrl", "url", "ha_id", "nuki_id",
     "actor_name", "fingerprint_names", "email_masked", "account_user_id", "accountUserId", "fingerprints", "profile_key",
 }
 
@@ -48,6 +49,8 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: NukiCon
         "known_auth_counts": {k: len(v) for k, v in (main._stored.get("known_auth_ids") or {}).items()},
         "invalid_attempt_counts": {k: len(v) for k, v in (main._stored.get("invalid_attempts") or {}).items()},
         "update_interval": {"main": str(main.update_interval), "locks": str(locks.update_interval)},
+        "webhook": ({k: v for k, v in main.webhook.as_dict().items() if k in ("status", "url_kind", "received", "rejected", "error")}
+                    if main.webhook else None),
     }, TO_REDACT)
 
 

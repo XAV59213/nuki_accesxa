@@ -14,12 +14,12 @@ exécutée sur une vraie serrure** : ces appels sont vérifiés contre un faux s
 |---|---|---|
 | `GET /smartlock` | ✅ | config flow, coordinateur serrures (état, batterie, Keypad 2, détecteur de porte, Fob appairé) |
 | `GET /smartlock/{id}` | ✅ | coordinateur serrures, capteurs (dont `state.doorState`, `doorsensorBatteryCritical`, `config.fobPaired`) |
-| `POST /smartlock/{id}/action` | ✅ | service `lock_action`, entité `lock` optionnelle, cartes (portée `smartlock.action`) |
+| `POST /smartlock/{id}/action` | ✅ | service `lock_action`, entité `lock` optionnelle, cartes (portée `smartlock.action`) ; **Opener** : service `opener_action`, interrupteurs RTO / mode continu, bouton gâche (actions 1, 2, 3, 6, 7 ; option désactivée par défaut) |
 | `POST /smartlock/{id}/action/{lock,unlock}` et variantes `advanced` | ⛔ | `/action` couvre ces cas avec options (`full_lock`, `force`) |
 | `POST /smartlock/{id}/sync` | ✅ | service `sync_lock` |
 | `POST /smartlock/{id}/config` | ✅ | service `set_lock_config` (champs validés, liste blanche) |
 | `POST /smartlock/{id}/advanced/config` | ✅ | service `set_lock_config` (`advanced_config`) |
-| `POST /smartlock/{id}/advanced/openerconfig`, `…/smartdoorconfig` | ⛔ | Opener et Smart Door non pris en charge |
+| `POST /smartlock/{id}/advanced/openerconfig`, `…/smartdoorconfig` | ⛔ | écriture de la configuration avancée Opener / Smart Door non couverte (lecture via `GET /smartlock/{id}`) |
 | `POST /smartlock/{id}/web/config`, `POST /bulk-web-config` | ⛔ | configuration Nuki Web, hors périmètre |
 | `POST /smartlock/{id}/admin/pin` | ⛔ | donnée sensible, jamais manipulée |
 | `POST /smartlock/{id}` , `DELETE /smartlock/{id}` | ⛔ | renommer / supprimer une serrure : hors périmètre |
@@ -89,11 +89,24 @@ entre deux cycles, et n'attribue `actor_type=fob` au journal que lorsque `authId
 `trigger` 2 sans autorisation est classé `button`. La liaison d'une télécommande à un profil (famille, etc.) est
 **locale** (`link_fob`), jamais envoyée à Nuki.
 
+### Nuki Opener (type 2) et autres appareils
+
+`GET /smartlock` renvoie tous les appareils du compte : 0 Smart Lock 1/2, 1 Box, 2 Opener, 3 Smart Door, 4 Smart Lock 3/4,
+5 Smart Lock 5 / Pro. Pour un Opener, l'intégration lit `state.state` (0 non appris, 1 en ligne, 3 Ring to Open actif,
+5 ouvert, 7 ouverture, 253 démarrage), `state.mode` (3 = mode continu), `state.ringToOpenEnd`, et ignore la batterie
+(alimentation par l'interphone). Actions (`POST /smartlock/{id}/action`) : 1 activer Ring to Open, 2 le désactiver,
+3 ouvrir (gâche électrique), 6/7 mode continu activé/désactivé. Dans le journal, `deviceType` 2 change le sens des actions
+(1/2/3 = RTO activé, désactivé, ouverture) et l'action 224 = **sonnerie** ; `openerLog` donne `flagDoorbellSuppression`,
+`activeRto`, `activeCm` et la `source` (0 sonnette, 1 programmation, 2 appli, 3 bouton, 4 Fob, 5 Bridge, 6 Keypad).
+Les codes Keypad (type 13) d'un Keypad appairé à l'Opener passent par les mêmes appels `…/auth`. Vérifié en lecture seule le
+06/12/2026 : le compte de test ne contient **aucun Opener** (un seul appareil, de type 5) — le support Opener est donc
+vérifié contre des données simulées.
+
 ## Journal — `smartlock.log`
 
 | Opération | Statut | Où |
 |---|---|---|
-| `GET /smartlock/{id}/log` | ✅ | activité, arrivée réelle, passages des profils, **refus Keypad** (`state` 224/225/226), **porte** (actions 240 ouverte, 241 fermée, 208 restée ouverte, 209 incohérence) ; `get_activity_log` (pagination par `id`, 50 entrées par page) |
+| `GET /smartlock/{id}/log` | ✅ | activité, arrivée réelle, passages des profils, **refus Keypad** (`state` 224/225/226), **porte** (actions 240 ouverte, 241 fermée, 208 restée ouverte, 209 incohérence), **sonnerie Opener** (action 224 avec `deviceType` 2) ; `get_activity_log` (pagination par `id`, 50 entrées par page) |
 | `GET /smartlock/log` (toutes serrures) | ⛔ | une lecture par serrure suffit |
 
 ## Compte, notifications, intégrations
@@ -102,7 +115,8 @@ entre deux cycles, et n'attribue `actor_type=fob` au journal que lorsque `authId
 |---|---|---|
 | `GET /account` | ✅ | capteur « Compte » |
 | `GET/PUT/POST/DELETE /notification…` (webhooks) | 🔧 | méthodes `async_get_notifications`, `async_create_webhook`, `async_delete_notification` ; non utilisées (les webhooks exigent une URL publique) |
-| `GET/PUT/DELETE /api/decentralWebhook…`, `/api/key…` | ⛔ | gestion des clés et webhooks avancés |
+| `GET/PUT/DELETE /api/decentralWebhook…` | ✅ (option) | temps réel : `async_get_decentral_webhooks`, `async_create_decentral_webhook`, `async_delete_decentral_webhook` ; **exige le scope OAuth `webhook.decentral` (Nuki Advanced API)** — un jeton d'API simple reçoit 401 (vérifié en lecture seule le 06/12/2026), l'intégration reste alors en sondage |
+| `/api/key…` | ⛔ | gestion des clés d'API avancées |
 | `GET /account/user` | ✅ | lecture seule des utilisateurs du compte (nom local, e-mail masqué, accès liés), 1 appel/h, onglet *Autorisations* |
 | `PUT /account/user`, `GET/POST/DELETE /account/user/{id}` | ⛔ | création / modification / suppression d'utilisateurs : risque élevé |
 | `/account/*` (OTP, e-mail, mot de passe, sous-comptes) | ⛔ | gestion de compte : hors périmètre, risque élevé |
@@ -114,3 +128,18 @@ Limites indiquées par Nuki : ≈ 4 requêtes/s, 100/min, 1000/h. L'intégration
 backoff exponentiel (plafond 30 min) sur HTTP 429 et respecte `Retry-After`. 401 → reauth ; 403 → portée manquante ;
 426 → compte Nuki Web à mettre à niveau ; 423 → autorisation verrouillée par une opération en cours. Les erreurs sont traduites ; le corps des réponses,
 le jeton et les codes ne sont jamais journalisés.
+
+## Webhooks décentralisés — détail
+
+Sources : spécification OpenAPI (`/api/decentralWebhook`, sécurité `oauth2: [webhook.decentral]`) et guide Nuki
+« Web API Webhooks ». Le scope `webhook.decentral` n'apparaît pas dans la liste des scopes des jetons d'API
+(`account`, `notification`, `smartlock`, `smartlock.readOnly`, `smartlock.action`, `smartlock.auth`, `smartlock.config`,
+`smartlock.log`, `smartlock.create`) : il est accordé aux intégrations **Nuki Advanced API** via OAuth2 (flux *code*).
+
+- Enregistrement : `PUT /api/decentralWebhook` `{webhookUrl (https), webhookFeatures[]}` → `{id, secret, …}`.
+- Fonctions : `DEVICE_STATUS`, `DEVICE_MASTERDATA`, `DEVICE_CONFIG`, `DEVICE_LOGS`, `DEVICE_AUTHS`, `ACCOUNT_USER`.
+- Signature : en-tête `X-Nuki-Signature-SHA256` = HMAC-SHA256 (hex) du corps JSON brut avec `secret`.
+- Les changements d'autorisations faits dans l'appli n'arrivent qu'après la synchronisation quotidienne : le sondage reste.
+
+Côté intégration : `webhook.py` (pur, testé avec des messages signés simulés) et `realtime.py` (récepteur Home Assistant,
+cloudhook Nabu Casa ou URL externe, réparation « non autorisé », retrait à la désactivation / suppression).

@@ -7,11 +7,15 @@ from typing import Any
 
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import CONF_PROP_ID, CONF_PROP_NAME, DOMAIN
+from .api import NukiApiError
+from .const import CONF_ENABLE_OPENER, CONF_PROP_ID, CONF_PROP_NAME, DOMAIN
+from .entity import LockEntityBase
+from .lock_coordinator import NukiLockCoordinator
 from .coordinator import NukiLocationCoordinator
 from .data import NukiConfigEntry
 from .entity import PropertyEntity
@@ -27,6 +31,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: NukiConfigEntry, async_a
     )
     if main.manage_existing:
         _setup_existing_switches(entry, async_add_entities)
+    if entry.options.get(CONF_ENABLE_OPENER, False):
+        locks = entry.runtime_data.locks
+        async_add_entities(
+            OpenerSwitch(locks, lock_id, key)
+            for lock_id in main.lock_ids()
+            if (locks.data or {}).get(lock_id) and locks.data[lock_id].snapshot.get("is_opener")
+            for key in ("ring_to_open", "continuous_mode")
+        )
 
 
 def _setup_existing_switches(entry: NukiConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
@@ -150,3 +162,35 @@ class ProfileSwitch(PropertyEntity, SwitchEntity):
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self.coordinator.async_set_profile_enabled(self._property_id, self._profile_id, False)
+
+
+_API_ERROR = "api_error"  # clé d'exception (section « exceptions »)
+_OPENER_ACTIONS = {"ring_to_open": ("activate_rto", "deactivate_rto"), "continuous_mode": ("activate_cm", "deactivate_cm")}
+
+
+class OpenerSwitch(LockEntityBase, SwitchEntity):
+    """Opener : Ring to Open / mode continu (option « Actions Opener », désactivée par défaut)."""
+
+    def __init__(self, coordinator: NukiLockCoordinator, lock_id: str, key: str) -> None:
+        super().__init__(coordinator, lock_id)
+        self._key = key
+        self._attr_translation_key = f"opener_{key}"
+        self._attr_unique_id = f"lock_{lock_id}_opener_{key}"
+
+    @property
+    def is_on(self) -> bool | None:
+        st = self.lock_state
+        return st.snapshot.get(self._key) if st else None
+
+    async def _send(self, action: str) -> None:
+        try:
+            await self.coordinator.async_opener_action(self._lock_id, action)
+        except NukiApiError as err:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key=_API_ERROR,
+                                     translation_placeholders={"status": str(err.status)}) from err
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self._send(_OPENER_ACTIONS[self._key][0])
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self._send(_OPENER_ACTIONS[self._key][1])

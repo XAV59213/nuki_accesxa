@@ -23,6 +23,7 @@ from .entity import LockEntityBase, PropertyEntity
 from .lock_coordinator import LockState, NukiLockCoordinator
 from .nuki_map import DOOR_STATES, LOCK_STATES, MODES, OPENER_STATES, SERVER_STATES
 from .summary import lock_sentence
+from .webhook import STATUSES as WEBHOOK_STATUSES
 
 PARALLEL_UPDATES = 0
 
@@ -52,6 +53,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: NukiConfigEntry, async_a
     for p in main.properties:
         entities += [ProfileStatusSensor(main, p[CONF_PROP_ID], p[CONF_PROP_NAME], prof.id, prof.label) for prof in main.profiles_of(p)]
     entities.append(AccountSensor(locks, entry.entry_id))
+    entities.append(WebhookStatusSensor(locks, entry.entry_id))
     async_add_entities(entities)
     _setup_fob_sensors(entry, locks, async_add_entities)
 
@@ -426,6 +428,36 @@ class AccountSensor(CoordinatorEntity[NukiLockCoordinator], SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         return dict(self.coordinator.account)
+
+
+class WebhookStatusSensor(CoordinatorEntity[NukiLockCoordinator], SensorEntity):
+    """Webhooks Nuki : statut du canal temps réel et dernier message reçu (ni URL, ni secret)."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "webhook_status"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = list(WEBHOOK_STATUSES)
+
+    def __init__(self, coordinator: NukiLockCoordinator, entry_id: str) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{entry_id}_webhook_status"
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, f"account_{entry_id}")})
+
+    @property
+    def native_value(self) -> str:
+        wh = self.coordinator.main.webhook
+        return wh.status if wh else "disabled"
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        wh = self.coordinator.main.webhook
+        if not wh:
+            return {}
+        data = wh.as_dict()
+        data.pop("status", None)
+        data["polling_interval_min"] = int(self.coordinator.update_interval.total_seconds() // 60) if self.coordinator.update_interval else None
+        return data
 
 
 PROFILE_STATUSES = ["active", "pending", "scheduled", "suspended", "expired"]

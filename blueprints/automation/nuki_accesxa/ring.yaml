@@ -1,0 +1,49 @@
+blueprint:
+  name: Nuki Accès XA – Sonnerie (Nuki Opener)
+  description: >-
+    Réagit à une sonnerie détectée par un Nuki Opener (événement nuki_accesxa_ring,
+    lu dans le journal Nuki Web : quasi temps réel avec les webhooks, sinon au
+    rythme du sondage). Variables : `message`, `suppressed` (sonnerie coupée
+    par la suppression de sonnerie de l'Opener) et `trigger.event.data`.
+  domain: automation
+  author: XAV59213
+  homeassistant:
+    min_version: 2026.8.0
+  source_url: https://github.com/XAV59213/nuki_accesxa/blob/main/blueprints/automation/nuki_accesxa/ring.yaml
+  input:
+    only_when_suppressed:
+      name: Seulement si la sonnerie est coupée
+      description: Utile pour être prévenu quand l'interphone ne sonne pas (suppression de sonnerie active).
+      default: false
+      selector:
+        boolean: {}
+    notify_action:
+      name: Actions à exécuter
+      description: Notification, carillon, caméra, etc.
+      selector:
+        action: {}
+
+mode: queued
+max_exceeded: silent
+
+variables:
+  only_suppressed: !input only_when_suppressed
+
+triggers:
+  - trigger: event
+    event_type: nuki_accesxa_ring
+
+conditions:
+  - condition: template
+    value_template: "{{ not only_suppressed or trigger.event.data.suppressed }}"
+
+actions:
+  - variables:
+      suppressed: "{{ trigger.event.data.suppressed }}"
+      message: >-
+        Ça sonne à l'interphone (Opener …{{ trigger.event.data.smartlock_id | string | slice(-4) }})
+        à {{ as_timestamp(trigger.event.data.date) | timestamp_custom('%H:%M') }}.
+        {% if trigger.event.data.suppressed %}Sonnerie coupée.{% endif %}
+  - alias: Exécuter
+    choose: []
+    default: !input notify_action

@@ -14,6 +14,7 @@ from .authz import auth_status
 from .codes import reservation_key
 from .const import CONF_LOCKS, CONF_PROP_ID, CONF_PROP_NAME, DOMAIN, KEYPAD_CODE_LIMIT, PROFILE_HISTORY_MAX
 from .data import NukiConfigEntry
+from .cleaning import slots_between as turnover_slots
 from .profiles import occurrences
 
 
@@ -69,6 +70,7 @@ def ws_overview(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
     """Logements, serrures (état, batterie), séjour en cours/prochain, activité récente."""
     props: list[dict[str, Any]] = []
     locks: dict[str, Any] = {}
+    webhook: dict[str, Any] | None = None
     for entry in _entries(hass):
         main, lock_coord = entry.runtime_data.main, entry.runtime_data.locks
         for p in main.properties:
@@ -102,8 +104,13 @@ def ws_overview(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
                            "by_category": summary["by_category"], "existing": summary["existing"],
                            "keypad_codes": summary["keypad_codes"], "limit": KEYPAD_CODE_LIMIT} if summary else None),
                 "lock_entity_enabled": bool(entry.options.get("enable_lock_entity")),
+                "opener_actions_enabled": bool(entry.options.get("enable_opener_actions")),
             }
-    connection.send_result(msg["id"], {"properties": props, "locks": locks, "is_admin": connection.user.is_admin})
+        if main.webhook is not None:
+            wh = main.webhook.as_dict()
+            webhook = {k: wh[k] for k in ("status", "last_event", "last_feature", "received")}
+    connection.send_result(msg["id"], {"properties": props, "locks": locks, "is_admin": connection.user.is_admin,
+                                       "webhook": webhook})
 
 
 @websocket_api.websocket_command({
@@ -165,8 +172,14 @@ def ws_profile_slots(hass: HomeAssistant, connection: websocket_api.ActiveConnec
         for prop in main.properties:
             if msg.get("property_id") and msg["property_id"] != prop[CONF_PROP_ID]:
                 continue
+            tz = dt_util.get_default_time_zone()
             for p in main.profiles_of(prop):
                 if not p.enabled:
+                    continue
+                if p.turnover:  # ménage entre séjours : créneaux calculés depuis les réservations
+                    for occ in turnover_slots(main.turnover_slots(prop[CONF_PROP_ID]), start, end, tz):
+                        out.append({**occ, "property_id": prop[CONF_PROP_ID], "property_name": prop[CONF_PROP_NAME],
+                                    "profile_id": p.id, "kind": p.kind, "label": p.label})
                     continue
                 for occ in occurrences(p, start.date(), end.date()):
                     out.append({**occ, "property_id": prop[CONF_PROP_ID], "property_name": prop[CONF_PROP_NAME],

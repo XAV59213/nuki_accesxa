@@ -51,6 +51,7 @@ class Profile:
     calendar_entity: str | None = None
     members: tuple[str, ...] = ()  # profil Famille : entités person liées (un code par membre)
     notify_member: bool = False  # prévenir le membre sur son téléphone HA (jamais le code)
+    turnover: bool = False  # profil « ménage entre deux séjours » (calculé, jamais enregistré)
 
     @property
     def mask(self) -> int:
@@ -58,7 +59,8 @@ class Profile:
 
     @property
     def calendar_driven(self) -> bool:
-        return bool(self.calendar_entity)
+        """Code piloté par une fenêtre (événement de calendrier ou créneau de ménage entre séjours)."""
+        return bool(self.calendar_entity) or self.turnover
 
 
 @dataclass(frozen=True, slots=True)

@@ -16,7 +16,7 @@ from typing import Any
 import aiohttp
 
 from .const import API_BASE_URL, AUTH_TYPE_KEYPAD_CODE
-from .nuki_map import ACTION_CODES
+from .nuki_map import ACTION_CODES, OPENER_ACTION_CODES
 
 _LOGGER = logging.getLogger(__name__)
 REQUEST_TIMEOUT = 30
@@ -332,6 +332,12 @@ class NukiApi:
             payload["option"] = option
         await self._request("POST", f"/smartlock/{smartlock_id}/action", payload=payload)
 
+    async def async_opener_action(self, smartlock_id: int | str, action: str) -> None:
+        """POST /smartlock/{id}/action pour un Opener : activate_rto | deactivate_rto | electric_strike | activate_cm | deactivate_cm."""
+        if action not in OPENER_ACTION_CODES:
+            raise NukiApiError(None, f"unknown opener action: {action}")
+        await self._request("POST", f"/smartlock/{smartlock_id}/action", payload={"action": OPENER_ACTION_CODES[action]})
+
     async def async_sync(self, smartlock_id: int | str) -> None:
         """POST /smartlock/{id}/sync : demande une synchronisation serrure -> Nuki Web."""
         await self._request("POST", f"/smartlock/{smartlock_id}/sync")
@@ -363,3 +369,18 @@ class NukiApi:
     async def async_delete_notification(self, notification_id: str) -> None:
         """DELETE /notification/{notificationId}."""
         await self._request("DELETE", f"/notification/{notification_id}")
+
+    # ------------------------------------------------- webhooks décentralisés (option)
+    async def async_get_decentral_webhooks(self) -> list[dict[str, Any]]:
+        """GET /api/decentralWebhook — exige le scope OAuth ``webhook.decentral`` (Nuki Advanced API)."""
+        return await self._request("GET", "/api/decentralWebhook") or []
+
+    async def async_create_decentral_webhook(self, url: str, features: list[str]) -> dict[str, Any]:
+        """PUT /api/decentralWebhook ; la réponse contient ``id`` et ``secret`` (jamais journalisés)."""
+        if not url.startswith("https://"):
+            raise NukiApiError(None, "webhook URL must be https")
+        return await self._request("PUT", "/api/decentralWebhook", payload={"webhookUrl": url, "webhookFeatures": list(features)}) or {}
+
+    async def async_delete_decentral_webhook(self, webhook_id: int | str) -> None:
+        """DELETE /api/decentralWebhook/{id}."""
+        await self._request("DELETE", f"/api/decentralWebhook/{webhook_id}")

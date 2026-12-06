@@ -62,6 +62,13 @@ FOB_ACTIONS = {0: "none", 1: "unlock", 2: "lock", 3: "lock_n_go", 4: "intelligen
 
 # --- Actions (POST /smartlock/{id}/action) ---------------------------------
 ACTION_CODES = {"unlock": 1, "lock": 2, "unlatch": 3, "lock_n_go": 4, "lock_n_go_unlatch": 5}
+# Opener (type 2) : SmartlockAction.action
+OPENER_ACTION_CODES = {
+    "activate_rto": 1, "deactivate_rto": 2, "electric_strike": 3, "activate_cm": 6, "deactivate_cm": 7,
+}
+# Journal d'un Opener : mêmes codes, autre sens (Swagger SmartlockLog / OpenerLog)
+OPENER_LOG_ACTIONS = {1: "rto_activated", 2: "rto_deactivated", 3: "opener_open", 6: "cm_activated", 7: "cm_deactivated", 224: "ring"}
+OPENER_SOURCES = {0: "doorbell", 1: "timecontrol", 2: "app", 3: "button", 4: "fob", 5: "bridge", 6: "keypad"}
 
 # --- Réglages (Smartlock.AdvancedConfig) ------------------------------------
 BATTERY_TYPES = {0: "alkaline", 1: "accumulator", 2: "lithium", 4: "unknown_observed"}  # 4 : observé
@@ -136,7 +143,7 @@ def lock_snapshot(lock: dict[str, Any]) -> dict[str, Any]:
         "last_action": name_of(LOG_ACTIONS, st.get("lastAction"), "none"),
         "door_state": name_of(DOOR_STATES, st.get("doorState"), "unavailable"),
         "door_state_code": st.get("doorState"),
-        "battery_pct": st.get("batteryCharge"),
+        "battery_pct": st.get("batteryCharge") if dtype != OPENER_TYPE else None,
         "battery_critical": st.get("batteryCritical"),
         "battery_charging": st.get("batteryCharging"),
         "keypad_battery_critical": st.get("keypadBatteryCritical"),
@@ -158,5 +165,8 @@ def lock_snapshot(lock: dict[str, Any]) -> dict[str, Any]:
         "auto_lock_timeout": (lock.get("advancedConfig") or {}).get("autoLockTimeout") if isinstance(lock.get("advancedConfig"), dict) else None,
         "matter_state": cfg.get("matterState"),
         "updated": lock.get("updateDate"),
-        "door_sensor_paired": door_sensor_paired_state(st.get("doorState")),
+        "door_sensor_paired": door_sensor_paired_state(st.get("doorState")) if dtype != OPENER_TYPE else False,
+        "ring_to_open": (st.get("state") == 3 or bool(st.get("ringToOpenEnd"))) if dtype == OPENER_TYPE else None,
+        "ring_to_open_end": st.get("ringToOpenEnd") if dtype == OPENER_TYPE else None,
+        "continuous_mode": (st.get("mode") == 3) if dtype == OPENER_TYPE else None,
     }

@@ -2,6 +2,41 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 
+## [Unreleased]
+
+### Ajouté
+- **Temps réel par webhooks Nuki** (option, désactivée par défaut) : récepteur Home Assistant (`webhook`, identifiant
+  aléatoire, POST seulement) exposé par un **cloudhook Nabu Casa** si un abonnement est actif, sinon par l'URL externe
+  HTTPS ; enregistrement `PUT /api/decentralWebhook` (`DEVICE_STATUS`, `DEVICE_CONFIG`, `DEVICE_LOGS`, `DEVICE_AUTHS`) ;
+  chaque message est vérifié (`X-Nuki-Signature-SHA256`, HMAC-SHA256) avant traitement ; `DEVICE_STATUS` met à jour l'état
+  sans appel API, les autres déclenchent une relecture ciblée ; sondage de fond allongé à 30 min tant que le canal vit
+  (repli automatique après 26 h de silence). Mode manuel (secret saisi). Capteur diagnostic « Webhooks Nuki » (statut,
+  dernier message, compteurs), réparation « non autorisé », retrait à la désactivation et à la suppression de l'entrée.
+  **Limite Nuki** : l'enregistrement exige le scope OAuth `webhook.decentral` (Nuki Advanced API) ; un simple jeton d'API
+  reçoit 401 et l'intégration reste en sondage.
+- **Ménage entre séjours** : par logement, un profil (en général Ménage, `NA-MEN-…`) reçoit automatiquement un créneau du
+  départ (+ délai) à l'arrivée suivante, borné par une heure de fin au plus tard et une durée maximale ; sans séjour
+  suivant, rien ou une durée par défaut. Créneaux en vert dans la carte calendrier, passages marqués dans l'historique,
+  `turnover: true` dans `nuki_accesxa_code_created` et option *Ménage entre séjours* du blueprint Message d'accueil pour
+  prévenir l'agent d'entretien.
+- **Nuki Opener** (type 2) : états (en ligne, Ring to Open, mode continu, fin du RTO), sonnerie depuis le journal
+  (action 224, suppression de sonnerie, source), événement `nuki_accesxa_ring`, blueprint *Sonnerie*, `binary_sensor`
+  Ring to Open et Mode continu, tuile Opener et boutons dans la carte principale ; actions RTO / mode continu / gâche
+  électrique (service `opener_action`, interrupteurs, bouton) **derrière l'option « Actions Opener »** (désactivée par
+  défaut). Une ouverture au Keypad de l'Opener compte comme arrivée réelle / passage de profil. Libellé « (Opener) » dans
+  la configuration.
+- **Appareils des profils** : par logement, choix des serrures / Opener qui reçoivent les codes de profils (défaut : tous) ;
+  les codes de profils sont retirés des appareils non retenus.
+- Client API : `async_opener_action`, `async_get_decentral_webhooks`, `async_create_decentral_webhook`,
+  `async_delete_decentral_webhook`. Plateforme `button`.
+- Tests : messages signés simulés (valide, falsifié, sans en-tête, trop gros), décodage des fonctions, cadence, appels API
+  (faux serveur), créneaux de ménage, Opener (instantané, journal, arrivée).
+
+### Modifié
+- `lock_action` et l'entité `lock` refusent un Opener (les codes d'action n'y ont pas le même sens).
+- L'Opener n'expose plus de pourcentage de batterie (alimentation par l'interphone).
+- Manifeste : dépendance `webhook`, `after_dependencies: cloud`.
+
 ## [0.5.0] — 2026-12-06
 
 ### Ajouté

@@ -59,6 +59,9 @@
     },
     "link_fob": {
       "service": "mdi:remote"
+    },
+    "opener_action": {
+      "service": "mdi:door-sliding-open"
     }
   },
   "entity": {
@@ -155,6 +158,16 @@
       },
       "fob": {
         "default": "mdi:remote"
+      },
+      "webhook_status": {
+        "default": "mdi:webhook",
+        "state": {
+          "disabled": "mdi:sync-off",
+          "not_authorized": "mdi:shield-lock-outline",
+          "no_url": "mdi:web-off",
+          "active": "mdi:lightning-bolt",
+          "error": "mdi:alert-circle-outline"
+        }
       }
     },
     "binary_sensor": {
@@ -179,6 +192,12 @@
       },
       "door_locked_open": {
         "default": "mdi:door-open"
+      },
+      "ring_to_open": {
+        "default": "mdi:bell-ring-outline"
+      },
+      "continuous_mode": {
+        "default": "mdi:door-sliding-open"
       }
     },
     "switch": {
@@ -187,6 +206,17 @@
         "state": {
           "off": "mdi:account-off"
         }
+      },
+      "opener_ring_to_open": {
+        "default": "mdi:bell-ring-outline"
+      },
+      "opener_continuous_mode": {
+        "default": "mdi:door-sliding-open"
+      }
+    },
+    "button": {
+      "opener_electric_strike": {
+        "default": "mdi:door-open"
       }
     }
   }

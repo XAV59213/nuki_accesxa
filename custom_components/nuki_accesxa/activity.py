@@ -16,7 +16,7 @@ from .codes import parse_managed, reservation_key
 from .ical import Reservation
 from .nuki_map import (
     AUTH_TYPES, DOOR_ACTION_CODES, LOCK_ACTION_CODES, LOG_ACTIONS, LOG_SOURCES, LOG_STATES,
-    LOG_TRIGGERS, UNLOCKING_ACTIONS, name_of,
+    LOG_TRIGGERS, OPENER_LOG_ACTIONS, OPENER_SOURCES, OPENER_TYPE, UNLOCKING_ACTIONS, name_of,
 )
 from .rotation import Settings, compute_window, parse_nuki_date
 
@@ -32,7 +32,7 @@ class ActivityEvent:
     log_id: str
     date: datetime
     smartlock_id: int | None
-    category: str  # lock | door | keypad_error | other
+    category: str  # lock | door | keypad_error | ring | opener | other
     action: str
     trigger: str
     state: str
@@ -44,6 +44,9 @@ class ActivityEvent:
     profile_kind: str | None = None
     actor_name: str | None = None  # nom de l'autorisation existante (local) ; jamais pour un code géré
     auth_id: str | None = None  # identifiant d'autorisation (présent seulement si le journal Nuki le fournit)
+    device_type: int | None = None
+    ring_suppressed: bool | None = None  # Opener : suppression de sonnerie active
+    opener_source: str | None = None  # Opener : doorbell | timecontrol | app | button | fob | bridge | keypad
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -62,6 +65,9 @@ class ActivityEvent:
             "profile_kind": self.profile_kind,
             "actor_name": self.actor_name,
             "auth_id": self.auth_id,
+            "device_type": self.device_type,
+            "ring_suppressed": self.ring_suppressed,
+            "opener_source": self.opener_source,
         }
 
     def __repr__(self) -> str:
@@ -79,7 +85,14 @@ def classify(
     action_code = entry.get("action")
     trigger_code = entry.get("trigger")
     state_code = entry.get("state")
-    if action_code in LOCK_ACTION_CODES:
+    device_type = entry.get("deviceType")
+    opener = device_type == OPENER_TYPE
+    olog = entry.get("openerLog") if isinstance(entry.get("openerLog"), dict) else {}
+    if opener and action_code == 224:
+        category = "ring"
+    elif opener and action_code in OPENER_LOG_ACTIONS:
+        category = "opener"
+    elif action_code in LOCK_ACTION_CODES:
         category = "lock"
     elif action_code in DOOR_ACTION_CODES:
         category = "door"
@@ -118,7 +131,7 @@ def classify(
         date=date,
         smartlock_id=entry.get("smartlockId"),
         category=category,
-        action=name_of(LOG_ACTIONS, action_code, f"action_{action_code}"),
+        action=name_of(OPENER_LOG_ACTIONS if opener else LOG_ACTIONS, action_code, f"action_{action_code}"),
         trigger=name_of(LOG_TRIGGERS, trigger_code, f"trigger_{trigger_code}"),
         state=name_of(LOG_STATES, state_code, f"state_{state_code}"),
         source=name_of(LOG_SOURCES, entry.get("source"), "default"),
@@ -129,6 +142,9 @@ def classify(
         profile_kind=pkind,
         actor_name=actor_name,
         auth_id=auth_id,
+        device_type=device_type,
+        ring_suppressed=bool(olog.get("flagDoorbellSuppression")) if opener and olog else None,
+        opener_source=name_of(OPENER_SOURCES, olog.get("source"), "unknown") if opener and olog.get("source") is not None else None,
     )
 
 
@@ -144,7 +160,7 @@ def parse_log(
 
 def is_relevant(event: ActivityEvent, *, include_door: bool = True) -> bool:
     """Événements publiés sur le bus HA : actions de verrou, codes refusés, portes."""
-    if event.category in ("lock", "keypad_error"):
+    if event.category in ("lock", "keypad_error", "ring", "opener"):
         return True
     return include_door and event.category == "door"
 
@@ -197,8 +213,8 @@ def find_arrivals(
         key = ev.reservation_key
         if (
             key is None or key in already or key in found or key not in windows
-            or ev.category != "lock" or not ev.success or ev.trigger != "keypad"
-            or ev.action not in {LOG_ACTIONS[c] for c in UNLOCKING_ACTIONS}
+            or ev.category not in ("lock", "opener") or not ev.success or ev.trigger != "keypad"
+            or ev.action not in ({LOG_ACTIONS[c] for c in UNLOCKING_ACTIONS} | {"opener_open"})
         ):
             continue
         start, end = windows[key]

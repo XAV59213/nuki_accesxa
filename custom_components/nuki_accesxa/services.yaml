@@ -41,6 +41,23 @@ lock_action:
       default: false
       selector:
         boolean:
+opener_action:
+  fields:
+    smartlock_id:
+      required: true
+      selector:
+        text:
+    action:
+      required: true
+      selector:
+        select:
+          translation_key: opener_action
+          options:
+            - activate_rto
+            - deactivate_rto
+            - electric_strike
+            - activate_cm
+            - deactivate_cm
 get_activity_log:
   fields:
     smartlock_id:

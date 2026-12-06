@@ -5,6 +5,8 @@ blueprint:
     à la création du code ou à l'arrivée. Le message est transmis à l'action de votre choix
     (variable `message`) ; **le code n'est jamais enregistré** dans le blueprint ni dans le dépôt.
     Vérifiez votre action avant de l'activer : c'est elle qui envoie le message au voyageur.
+    Option « Ménage entre séjours » : prévient l'agent d'entretien quand le code du profil ménage
+    est programmé entre deux séjours (événement code_created avec turnover: true).
   domain: automation
   author: XAV59213
   homeassistant:
@@ -26,6 +28,8 @@ blueprint:
               value: code_created
             - label: À l'arrivée prévue
               value: arrival
+            - label: Ménage entre séjours (prévenir l'agent d'entretien)
+              value: turnover
     intro:
       name: Début du message
       default: "Bienvenue ! Voici les informations pour votre séjour."
@@ -57,26 +61,43 @@ triggers:
   - trigger: event
     event_type: nuki_accesxa_code_created
     id: code_created
-    event_data:
-      kind: guest
   - trigger: event
     event_type: nuki_accesxa_arrival
     id: arrival
 
 conditions:
   - condition: template
-    value_template: "{{ trigger.id == wanted_when and trigger.event.data.property_id == wanted_property }}"
+    value_template: >-
+      {% set d = trigger.event.data %}
+      {{ d.property_id == wanted_property and (
+           (wanted_when == 'code_created' and trigger.id == 'code_created' and d.kind == 'guest')
+           or (wanted_when == 'arrival' and trigger.id == 'arrival')
+           or (wanted_when == 'turnover' and trigger.id == 'code_created' and (d.turnover | default(false)))) }}
 
 actions:
-  - action: nuki_accesxa.get_access_info
-    data:
-      property_id: "{{ wanted_property }}"
-      reservation_key: "{{ trigger.event.data.reservation_key | default(trigger.event.data.key) }}"
-    response_variable: info
+  - if:
+      - condition: template
+        value_template: "{{ wanted_when == 'turnover' }}"
+    then:
+      - action: nuki_accesxa.get_access_info
+        data:
+          property_id: "{{ wanted_property }}"
+          profile_id: "{{ trigger.event.data.profile_id }}"
+        response_variable: info
+    else:
+      - action: nuki_accesxa.get_access_info
+        data:
+          property_id: "{{ wanted_property }}"
+          reservation_key: "{{ trigger.event.data.reservation_key | default(trigger.event.data.key) }}"
+        response_variable: info
   - variables:
       links: "{{ info.location.links | default({}) }}"
       message: >-
         {{ intro }}
+        {% if wanted_when == 'turnover' %}
+        Ménage entre deux séjours : du {{ as_timestamp(trigger.event.data.valid_from) | timestamp_custom('%d/%m %H:%M') }}
+        au {{ as_timestamp(trigger.event.data.valid_until) | timestamp_custom('%d/%m %H:%M') }}.
+        {% endif %}
         {% if info.code %}
         Code du clavier : {{ info.code }}
         {% endif %}

@@ -41,7 +41,8 @@ location**, avec une **Nuki Smart Lock Pro (5ᵉ génération)** et un **Keypad 
 | [Page produit](https://nuki.io/en/products/smart-lock-pro-5th-gen) | [Page produit](https://nuki.io/en/products/keypad-2-nfc) |
 
 *Images © Nuki Home Solutions.* Le Smart Lock Pro intègre le Wi-Fi : aucun Bridge n'est nécessaire pour l'API Nuki Web.
-Les autres serrures du même compte sont visibles, mais seuls les **codes du Keypad** sont gérés.
+Les autres appareils du compte sont pris en charge : serrures Smart Lock 1/2/3/4/5, Smart Door et **Nuki Opener**
+(interphone : Ring to Open, mode continu, sonnerie, codes Keypad). Seuls les **codes du Keypad** sont créés et supprimés.
 
 ## Fonctionnalités
 
@@ -58,7 +59,10 @@ Les autres serrures du même compte sont visibles, mais seuls les **codes du Key
 | API Nuki Web | Couverture complète par services : voir [docs/API_COVERAGE.md](docs/API_COVERAGE.md) |
 | Toutes les autorisations | Comptes de l'appli, codes Keypad, **empreintes** (comme propriété d'un code Keypad), **télécommandes (Fob)** et badges NFC, utilisateurs du compte Nuki Web, listés **en lecture seule** par défaut (onglet *Autorisations* de la carte) |
 | Cartes Lovelace | Quatre cartes avec éditeur visuel : principale (onglet *Autorisations*), calendrier, carte géographique, historique des passages |
-| Blueprints | Batterie faible, message d'accueil, rappel de fin d'accès, tentatives Keypad refusées, nouvelle autorisation hors intégration, porte restée ouverte, porte ouverte alors que verrouillée, télécommande utilisée |
+| Ménage entre séjours | Le code du profil Ménage est programmé automatiquement **du départ (+ délai) à l'arrivée suivante**, avec heure de fin au plus tard, durée maximale et cas « pas de séjour suivant » |
+| Nuki Opener | États (en ligne, Ring to Open, mode continu), **sonnerie** (avec suppression de sonnerie) depuis le journal, actions RTO / mode continu / gâche **derrière une option**, codes Keypad des profils sur l'Opener |
+| Temps réel (option) | Récepteur de **webhooks Nuki** signés (Nabu Casa ou URL externe), sondage allongé tant qu'ils arrivent ; exige une intégration **Nuki Advanced API** — voir [Temps réel](#temps-réel-webhooks-nuki) |
+| Blueprints | Batterie faible, message d'accueil (et **agent d'entretien** entre deux séjours), rappel de fin d'accès, tentatives Keypad refusées, nouvelle autorisation hors intégration, porte restée ouverte, porte ouverte alors que verrouillée, télécommande utilisée, **sonnerie Opener** |
 | Assist | Un capteur « Résumé (Assist) » avec une phrase prête à lire par la voix |
 | Sécurité | Jeton jamais journalisé, aucun nom de personne chez Nuki, diagnostics masqués, PIN lisible par un administrateur seulement |
 
@@ -134,6 +138,66 @@ Le nom envoyé chez Nuki est `NA-<TYPE>-<8 caractères hexadécimaux>` : **aucun
 - **Historique** : chaque passage réussi est inscrit localement (200 derniers) et déclenche `nuki_accesxa_profile_access`.
 - **Limite** : 190 codes Keypad au plus (le matériel en accepte 200) ; au-delà, les créations sont différées et une réparation
   est signalée.
+- **Appareils** : par logement, choisissez les serrures / Opener qui reçoivent les codes de profils (*Options → Ménage entre
+  séjours & appareils*). Par défaut, tous les appareils du logement ; les codes de profils sont retirés des appareils décochés.
+
+## Ménage entre séjours
+
+Pour une **résidence en location**, *Options → Ménage entre séjours & appareils* relie un profil (en général *Ménage*,
+`NA-MEN-…`) aux réservations :
+
+| Réglage | Effet |
+|---|---|
+| Activer | le profil ne suit plus ses horaires hebdomadaires : son code est valable **entre deux séjours** |
+| Délai après le départ | début du créneau = heure de départ + délai (0 par défaut) |
+| Heure de fin au plus tard | coupe le créneau (le jour même, ou le lendemain si l'heure est déjà passée) |
+| Durée maximale | 12 h par défaut |
+| Pas de séjour suivant | ne rien faire (par défaut) ou ouvrir un créneau de durée fixe (4 h par défaut) |
+
+Mêmes garde-fous que les autres profils : code à 6 chiffres conservé, création quelques jours avant, limite de 190 codes,
+suppression après le créneau. Les créneaux apparaissent **en vert** dans la carte calendrier (🧹), les passages dans la
+carte historique (« Ménage entre séjours »). L'événement `nuki_accesxa_code_created` porte `turnover: true` : le blueprint
+**Message d'accueil**, réglé sur *Ménage entre séjours*, prévient l'agent d'entretien (code, adresse, créneau).
+
+## Nuki Opener
+
+Un Opener (type 2) apparaît comme les serrures, libellé « (Opener) » dans la configuration.
+
+- `binary_sensor` **Ring to Open** et **Mode continu** ; état détaillé (`online`, `ring_to_open_active`, `open`…). L'Opener est
+  alimenté par l'interphone : **pas de batterie** (capteur vide).
+- Journal : **sonnerie** (action 224) avec la *suppression de sonnerie* (`openerLog.flagDoorbellSuppression`) et la source ;
+  événement `nuki_accesxa_ring` (après le premier cycle), historique local, blueprint *Sonnerie*.
+- Actions **désactivées par défaut** (option *Autoriser les actions Opener*) : interrupteurs Ring to Open et Mode continu,
+  bouton *Ouvrir (gâche électrique)*, service `opener_action`, boutons dans la carte (administrateurs). L'entité `lock` et le
+  service `lock_action` refusent un Opener (les codes d'action n'ont pas le même sens).
+- Codes Keypad (type 13) : un Keypad appairé à l'Opener reçoit les codes des profils comme une serrure ; une ouverture au
+  Keypad par un voyageur compte comme **arrivée réelle**.
+
+## Temps réel (webhooks Nuki)
+
+**Ce qui est possible.** Nuki propose des *webhooks décentralisés* (`/api/decentralWebhook`) : à chaque changement d'état,
+nouvelle entrée de journal, autorisation ou configuration, Nuki envoie un POST signé (`X-Nuki-Signature-SHA256`,
+HMAC-SHA256 du corps avec le secret reçu à l'enregistrement).
+
+**Ce qui ne l'est pas avec un simple jeton.** L'enregistrement exige le scope OAuth `webhook.decentral`, réservé aux
+intégrations **Nuki Advanced API** validées par Nuki (flux OAuth2 *code*). Un jeton d'API créé dans Nuki Web ne l'a pas :
+Nuki répond **401**. Dans ce cas l'intégration affiche *Non autorisés (Advanced API requise)*, ouvre une réparation et
+**continue par sondage** — rien d'autre ne change.
+
+Quand l'option est activée (*Options → Réglages généraux*, éteinte par défaut) :
+
+1. un webhook Home Assistant est créé (identifiant aléatoire, POST uniquement) ;
+2. son adresse publique est un **cloudhook Nabu Casa** si un abonnement est actif, sinon l'URL **externe HTTPS** de Home Assistant ;
+3. l'intégration tente l'enregistrement chez Nuki (`DEVICE_STATUS`, `DEVICE_CONFIG`, `DEVICE_LOGS`, `DEVICE_AUTHS`) ;
+4. chaque message est **vérifié** avant tout traitement (sinon 401) : un `DEVICE_STATUS` met à jour l'état sans appel API,
+   les autres déclenchent une relecture ciblée ;
+5. tant que des messages arrivent (ou moins de 26 h après l'enregistrement), le sondage de fond passe à 30 min ; il n'est
+   **jamais supprimé** (Nuki ne relaie les changements faits dans l'appli qu'à la synchronisation quotidienne).
+
+*Mode manuel* : si vous avez enregistré le webhook vous-même (outil OAuth d'une intégration Advanced API), collez le secret
+dans les options : l'intégration se contente de recevoir et vérifier. Le webhook est retiré quand l'option est coupée ou
+l'intégration supprimée. Le capteur diagnostic **Webhooks Nuki** indique l'état, le dernier message, le nombre reçus/rejetés
+— jamais l'URL ni le secret.
 
 ## Famille et carte
 
@@ -227,7 +291,10 @@ attribue à l'autorisation concernée (`actor_name`, vide pour un non-administra
 | `sensor` État de la serrure, État détaillé de la porte (diagnostic), Porte ouverte depuis, Batterie, Mode, Connexion Nuki Web, Dernière activité | serrure | état courant |
 | `binary_sensor` En ligne, Batterie critique, Batterie du Keypad critique, Batterie du détecteur de porte critique, En charge, Porte, Porte ouverte alors que verrouillée | serrure | alertes |
 | `sensor` Firmware, Matériel, Configuration, Autorisations, Compte Nuki Web | serrure / compte | diagnostic |
-| `lock` Serrure | serrure | **facultative** (option *entité lock*, éteinte par défaut), nécessite `smartlock.action` |
+| `lock` Serrure | serrure | **facultative** (option *entité lock*, éteinte par défaut), nécessite `smartlock.action` ; jamais pour un Opener |
+| `binary_sensor` Ring to Open, Mode continu | Opener | état de l'Opener |
+| `switch` Ring to Open, Mode continu ; `button` Ouvrir (gâche électrique) | Opener | **uniquement si** l'option *Actions Opener* est activée |
+| `sensor` Webhooks Nuki | compte | diagnostic : `disabled`, `not_authorized`, `no_url`, `registered`, `active`, `manual`, `error` ; dernier message, compteurs |
 
 ## Événements
 
@@ -237,13 +304,14 @@ attribue à l'autorisation concernée (`actor_name`, vide pour un non-administra
 | `nuki_accesxa_departure` | fin d'un séjour | idem |
 | `nuki_accesxa_guest_arrived` | première ouverture avec le code d'un séjour | `arrived`, dates, `location` |
 | `nuki_accesxa_profile_access` | passage d'un profil | type, libellé, membre, heure, action, `location` |
-| `nuki_accesxa_code_created` | code créé chez Nuki | type, validité, `location` |
+| `nuki_accesxa_code_created` | code créé chez Nuki | type, validité, `location`, `turnover` (ménage entre séjours) |
 | `nuki_accesxa_activity` | entrée du journal Nuki | type, action, date, logements concernés |
 | `nuki_accesxa_invalid_code` | tentative Keypad refusée (code, empreinte ou badge) | nombre dans la fenêtre, méthodes, horodatages ; **jamais le code saisi** |
 | `nuki_accesxa_unmanaged_auth_created` | nouvelle autorisation hors intégration | type, catégorie ; le nom seulement si l'option d'affichage est active |
 | `nuki_accesxa_door_left_open` | porte ouverte plus longtemps que le seuil | durée, seuil, serrure ; une fois par période d'ouverture |
 | `nuki_accesxa_door_locked_open` | porte ouverte alors que la serrure est verrouillée | état de la porte et de la serrure |
 | `nuki_accesxa_fob_used` | télécommande utilisée | identifiant, dernier usage, profil lié ; le nom seulement si l'option d'affichage est active |
+| `nuki_accesxa_ring` | sonnerie détectée par un Opener | appareil, heure, `suppressed` (sonnerie coupée), logements |
 
 `location` contient `address`, `latitude`, `longitude` et `links` (`google_maps`, `waze`, `apple_maps`). Les événements ne contiennent
 **jamais** le code.
@@ -260,7 +328,8 @@ attribue à l'autorisation concernée (`actor_name`, vide pour un non-administra
 | `set_profile_enabled` | activer ou suspendre un profil |
 | `list_profiles` / `get_profile_history` | lecture locale |
 | `link_fob` | lier (ou détacher) une télécommande à un profil, **en local seulement** |
-| `lock_action` | verrouiller / déverrouiller / ouvrir (**explicite**, `smartlock.action`) |
+| `lock_action` | verrouiller / déverrouiller / ouvrir (**explicite**, `smartlock.action`) ; refusé pour un Opener |
+| `opener_action` | Opener : `activate_rto`, `deactivate_rto`, `electric_strike`, `activate_cm`, `deactivate_cm` (option *Actions Opener*) |
 | `get_activity_log` / `list_authorizations` | lectures Nuki |
 | `create_keypad_code` / `update_authorization` / `delete_authorization` | gestion directe des autorisations |
 | `set_lock_config` | réglages de la serrure |
@@ -269,19 +338,20 @@ Les services qui lisent ou écrivent un code sont **réservés aux administrateu
 
 ## Blueprints
 
-Huit blueprints d'automatisation sont fournis dans [`blueprints/automation/nuki_accesxa/`](blueprints/automation/nuki_accesxa)
+Neuf blueprints d'automatisation sont fournis dans [`blueprints/automation/nuki_accesxa/`](blueprints/automation/nuki_accesxa)
 (HACS n'installe pas les blueprints : importez-les par leur adresse).
 
 | Blueprint | Rôle | Importer |
 |---|---|---|
 | Batterie faible | prévient quand la batterie de la serrure ou du Keypad est critique, puis rappelle tous les N jours | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Flow_battery.yaml) |
-| Message d'accueil | compose le message (code, adresse, liens Google Maps / Waze / Plans) à la création du code ou à l'arrivée et le passe à **votre** action d'envoi | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Fwelcome_message.yaml) |
+| Message d'accueil | compose le message (code, adresse, liens Google Maps / Waze / Plans) à la création du code, à l'arrivée ou **entre deux séjours pour l'agent d'entretien**, et le passe à **votre** action d'envoi | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Fwelcome_message.yaml) |
 | Rappel de fin d'accès | prévient N jours avant la date de fin d'un profil d'accès | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Fprofile_expiry_reminder.yaml) |
 | Tentatives Keypad refusées | alerte après N codes, empreintes ou badges refusés dans une fenêtre (seuil et durée réglables) | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Finvalid_code.yaml) |
 | Nouvelle autorisation hors intégration | prévient quand un compte, un code ou un badge est créé depuis l'application Nuki | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Funmanaged_auth.yaml) |
 | Porte restée ouverte | prévient quand la porte reste ouverte plus longtemps que le seuil (5 min par défaut, réglable) | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Fdoor_left_open.yaml) |
 | Porte ouverte alors que verrouillée | prévient d'un état inhabituel (porte forcée ou détecteur à recaler) | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Fdoor_locked_open.yaml) |
 | Télécommande utilisée | déclenche une scène, une arrivée ou une notification à l'usage d'un Fob | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Ffob_used.yaml) |
+| Sonnerie (Opener) | notification, carillon ou caméra quand ça sonne à l'interphone (option : seulement si la sonnerie est coupée) | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Fring.yaml) |
 
 ## Exemples d'automatisations
 
@@ -355,6 +425,13 @@ location:
 ![Détecteur de porte — données fictives](docs/images/porte-light.png)
 *Carte principale (données de démonstration fictives) : porte ouverte depuis 8 min, alerte « ouverte et verrouillée ».*
 
+![Nuki Opener — données fictives](docs/images/opener-light.png)
+*Carte principale d'un Opener (données fictives) : Ring to Open actif, mode continu, dernière sonnerie (coupée), boutons
+d'action (option activée), pastille « Temps réel » des webhooks.*
+
+![Ménage entre séjours — données fictives](docs/images/menage-calendrier-light.png)
+*Carte calendrier (données fictives) : séjours en bandes et créneaux de ménage entre deux séjours en vert.*
+
 ## FAQ
 
 **Faut-il un Bridge ?** Non pour un Smart Lock Pro (Wi-Fi intégré). Il en faut un pour un modèle plus ancien sans Wi-Fi.
@@ -422,7 +499,9 @@ supprimez-les dans l'application Nuki.
 
 ## Limites connues
 
-- Pas de webhooks Nuki (interrogation périodique) ; pas de support Opener complet.
+- Webhooks Nuki : seulement avec une intégration **Nuki Advanced API** (scope `webhook.decentral`) ; sinon interrogation
+  périodique. Les changements faits dans l'appli Nuki n'arrivent qu'à la synchronisation quotidienne.
+- Opener : pas d'écriture de `openerAdvancedConfig` (suppression de sonnerie, durées) ; réglez-les dans l'appli Nuki.
 - Un code Keypad ne se met pas à jour instantanément (API asynchrone, ≈ 16 s).
 - La carte utilise des services tiers (Leaflet via unpkg, tuiles OpenStreetMap) côté navigateur.
 - Pas d'ajout de code pour les serrures sans Keypad ; les jours/horaires sont ceux de l'API Nuki.
@@ -430,7 +509,7 @@ supprimez-les dans l'application Nuki.
 
 ## État de la vérification
 
-- Passent : 114 tests Python (`pytest`, modules purs et client API contre un faux serveur), `pyflakes`, `node --check`
+- Passent : 159 tests Python (`pytest`, modules purs et client API contre un faux serveur), `pyflakes`, `node --check`
   sur les cartes, validité JSON/YAML, contrôle de confidentialité.
 - **Non exécutés** (Home Assistant n'est pas installable dans l'environnement de développement) : `hassfest`, `mypy`,
   tests avec une instance Home Assistant. La CI GitHub (Hassfest, validation HACS, tests) est la première vérification réelle.

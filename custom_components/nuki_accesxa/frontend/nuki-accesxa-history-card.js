@@ -10,7 +10,8 @@ const NAH_I18N = {
     method: { keypad_code: "Code Keypad", fingerprint: "Empreinte", app: "Application", tap_to_unlock: "Tap to Unlock", fob: "Télécommande", door: "Porte", button: "Bouton", unknown: "Inconnu" },
     kind: { cleaning: "Ménage", doctor: "Médecin", nurse: "Infirmière", guardian: "Gardien", friends: "Amis", family: "Famille", custom: "Personnalisé" },
     actor: { profile_code: "code d'un intervenant", fingerprint: "empreinte", keypad_code: "code Keypad", app: "application", fob: "télécommande", button: "bouton" },
-    door_action: { door_opened: "Porte ouverte", door_closed: "Porte fermée", door_ajar: "Porte restée ouverte", door_status_mismatch: "État de porte incohérent", fob_used: "Télécommande" },
+    door_action: { door_opened: "Porte ouverte", door_closed: "Porte fermée", door_ajar: "Porte restée ouverte", door_status_mismatch: "État de porte incohérent", fob_used: "Télécommande", ring: "Sonnerie (Opener)" },
+    ring_suppressed: "sonnerie coupée", turnover: "Ménage entre séjours",
     no_member: "Intervenant", passages: "passage(s)", filter: "Filtres",
     ed: { title: "Titre", property: "Logement", profile: "Profil", language: "Langue", auto: "Automatique", limit: "Nombre de passages", all: "Tous" },
   },
@@ -21,7 +22,8 @@ const NAH_I18N = {
     method: { keypad_code: "Keypad code", fingerprint: "Fingerprint", app: "App", tap_to_unlock: "Tap to Unlock", fob: "Fob", door: "Door", button: "Button", unknown: "Unknown" },
     kind: { cleaning: "Cleaning", doctor: "Doctor", nurse: "Nurse", guardian: "Caretaker", friends: "Friends", family: "Family", custom: "Custom" },
     actor: { profile_code: "access profile code", fingerprint: "fingerprint", keypad_code: "Keypad code", app: "app", fob: "fob", button: "button" },
-    door_action: { door_opened: "Door opened", door_closed: "Door closed", door_ajar: "Door left open", door_status_mismatch: "Door state mismatch", fob_used: "Fob" },
+    door_action: { door_opened: "Door opened", door_closed: "Door closed", door_ajar: "Door left open", door_status_mismatch: "Door state mismatch", fob_used: "Fob", ring: "Doorbell (Opener)" },
+    ring_suppressed: "doorbell muted", turnover: "Cleaning between stays",
     no_member: "Visitor", passages: "passage(s)", filter: "Filters",
     ed: { title: "Title", property: "Property", profile: "Profile", language: "Language", auto: "Automatic", limit: "Number of passages", all: "All" },
   },
@@ -31,7 +33,7 @@ function nahLang(hass, cfg) {
   const l = (cfg && cfg.language) || (hass && (hass.locale?.language || hass.language)) || "en";
   return String(l).toLowerCase().startsWith("fr") ? "fr" : "en";
 }
-const NAH_ICON = { keypad_code: "mdi:dialpad", fingerprint: "mdi:fingerprint", app: "mdi:cellphone-key", tap_to_unlock: "mdi:gesture-tap", fob: "mdi:remote", door: "mdi:door", door_opened: "mdi:door-open", door_closed: "mdi:door-closed", door_ajar: "mdi:door-open", button: "mdi:gesture-tap-button", unknown: "mdi:help-circle-outline" };
+const NAH_ICON = { keypad_code: "mdi:dialpad", fingerprint: "mdi:fingerprint", app: "mdi:cellphone-key", tap_to_unlock: "mdi:gesture-tap", fob: "mdi:remote", door: "mdi:door", door_opened: "mdi:door-open", door_closed: "mdi:door-closed", door_ajar: "mdi:door-open", ring: "mdi:bell-ring", button: "mdi:gesture-tap-button", unknown: "mdi:help-circle-outline" };
 const NAH_KIND_ICON = { cleaning: "mdi:broom", doctor: "mdi:stethoscope", nurse: "mdi:medical-bag", guardian: "mdi:shield-home", friends: "mdi:account-group", family: "mdi:human-family", custom: "mdi:account-key" };
 
 class NukiAccesXaHistoryCard extends HTMLElement {
@@ -137,11 +139,12 @@ class NukiAccesXaHistoryCard extends HTMLElement {
           const day = this._day(e.date, lang);
           if (day !== lastDay) { html += `<li class="day">${nahEsc(day)}</li>`; lastDay = day; }
           const method = e.method || (e.channel === "door" ? "door" : e.channel === "fob" ? "fob" : "keypad_code");
-          const who = e.channel === "door" ? ((t.door_action && t.door_action[e.action]) || e.action) : (e.member_name || e.label || t.no_member);
-          const kind = t.kind[e.kind] || e.kind || "";
+          const devEv = e.channel === "door" || e.channel === "ring";
+          const who = devEv ? ((t.door_action && t.door_action[e.action]) || e.action) : (e.member_name || e.label || t.no_member);
+          const kind = e.turnover ? t.turnover : e.channel === "ring" && e.suppressed ? t.ring_suppressed : (t.kind[e.kind] || e.kind || "");
           const d = new Date(e.date);
           const hm = isNaN(d) ? "—" : d.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
-          const bits = [e.channel === "door" ? null : e.label, kind, e.property_name].filter((v, i, a) => v && v !== who && a.indexOf(v) === i);
+          const bits = [devEv ? null : e.label, kind, e.property_name].filter((v, i, a) => v && v !== who && a.indexOf(v) === i);
           const leading = NAH_ICON[e.action] || NAH_ICON[method] || (e.kind ? (NAH_KIND_ICON[e.kind] || NAH_KIND_ICON.custom) : NAH_ICON.unknown);
           html += `<li class="row">
             <span class="time">${nahEsc(hm)}</span>

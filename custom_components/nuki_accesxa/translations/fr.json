@@ -115,7 +115,8 @@
           "settings": "Réglages généraux",
           "add_profile": "Ajouter un profil d'accès",
           "edit_profile": "Modifier / suspendre un profil",
-          "remove_profile": "Supprimer un profil"
+          "remove_profile": "Supprimer un profil",
+          "turnover": "Ménage entre séjours & appareils"
         }
       },
       "add_property": {
@@ -173,7 +174,10 @@
           "manage_existing_auths": "Autoriser l'activation, la désactivation et la suppression des autorisations existantes (comptes de l'appli, télécommandes, codes manuels)",
           "invalid_code_threshold": "Alerte après ce nombre de tentatives refusées",
           "invalid_code_window_minutes": "Fenêtre des tentatives refusées (minutes)",
-          "door_open_minutes": "Alerte « porte ouverte » après (minutes)"
+          "door_open_minutes": "Alerte « porte ouverte » après (minutes)",
+          "enable_opener_actions": "Autoriser les actions Opener (Ring to Open, mode continu, gâche électrique)",
+          "webhook_enabled": "Temps réel par webhooks Nuki (Nuki Advanced API requise)",
+          "webhook_secret": "Secret du webhook (mode manuel, facultatif)"
         },
         "description": "Les intervalles respectent les limites de débit de Nuki (backoff sur HTTP 429). L'entité serrure est désactivée par défaut : votre serrure est peut-être déjà pilotée par Matter.",
         "data_description": {
@@ -181,7 +185,10 @@
           "show_auth_names": "Les noms des comptes de l'appli, des empreintes et des codes manuels restent dans Home Assistant (jamais envoyés ailleurs). Les codes eux-mêmes ne sont jamais affichés.",
           "invalid_code_threshold": "Un problème et une notification sont créés lorsque ce nombre de codes Keypad, d'empreintes ou de badges NFC sont refusés dans la fenêtre. Chaque tentative émet aussi l'événement nuki_accesxa_invalid_code (jamais le code lui-même).",
           "invalid_code_window_minutes": "Fenêtre glissante utilisée pour compter les tentatives refusées (1 à 60 minutes).",
-          "door_open_minutes": "Émet nuki_accesxa_door_left_open une fois par période d'ouverture, après ce nombre de minutes (5 par défaut). Tant que la porte est ouverte, le sondage passe à l'intervalle d'arrivée. L'état inhabituel « porte ouverte alors que la serrure est verrouillée » émet nuki_accesxa_door_locked_open tout de suite."
+          "door_open_minutes": "Émet nuki_accesxa_door_left_open une fois par période d'ouverture, après ce nombre de minutes (5 par défaut). Tant que la porte est ouverte, le sondage passe à l'intervalle d'arrivée. L'état inhabituel « porte ouverte alors que la serrure est verrouillée » émet nuki_accesxa_door_locked_open tout de suite.",
+          "enable_opener_actions": "Désactivé par défaut. Crée des interrupteurs et un bouton pour les Opener et autorise l'action opener_action.",
+          "webhook_enabled": "Désactivé par défaut. L'enregistrement d'un webhook décentralisé exige une intégration Nuki Advanced API (scope OAuth webhook.decentral) : un simple jeton d'API est refusé et l'intégration continue par sondage. Utilise Nabu Casa (cloudhook) s'il est actif, sinon l'URL externe HTTPS.",
+          "webhook_secret": "Seulement si votre webhook a été enregistré hors de l'intégration : collez le secret renvoyé par Nuki. Les messages sont toujours vérifiés (HMAC-SHA256)."
         }
       },
       "add_property_form": {
@@ -276,6 +283,31 @@
         "data": {
           "profiles": "Supprimer des profils"
         }
+      },
+      "turnover": {
+        "title": "Ménage entre séjours",
+        "description": "Choisissez le logement.",
+        "data": {
+          "property": "Logement"
+        }
+      },
+      "turnover_form": {
+        "title": "Ménage entre séjours — {property}",
+        "description": "À la fin d'un séjour, le code du profil choisi (ex. Ménage, NA-MEN-…) est valable du départ (+ délai) jusqu'à la prochaine arrivée, borné par l'heure de fin au plus tard et la durée maximale. Les horaires hebdomadaires du profil sont alors ignorés.",
+        "data": {
+          "enabled": "Programmer automatiquement le code ménage entre deux séjours",
+          "profile_id": "Profil utilisé pour le ménage",
+          "delay_min": "Délai après le départ (minutes)",
+          "latest_end": "Heure de fin au plus tard (facultatif)",
+          "skip_if_no_next": "Ne rien faire s'il n'y a pas de séjour suivant",
+          "default_hours": "Durée sans séjour suivant (heures)",
+          "max_hours": "Durée maximale (heures)",
+          "profile_devices": "Appareils recevant les codes de profils de ce logement"
+        },
+        "data_description": {
+          "profile_devices": "Serrures / Opener qui reçoivent les codes de profils (codes Keypad, type 13). Vide = tous les appareils du logement. Les codes de profils sont retirés des appareils non cochés.",
+          "profile_id": "Prévenez l'agent d'entretien avec le blueprint « bienvenue » : l'événement code_created porte turnover: true."
+        }
       }
     },
     "error": {
@@ -284,7 +316,8 @@
       "already_exists": "Un logement porte déjà ce nom.",
       "prefix_too_long": "Préfixe trop long (Nuki limite les noms à 32 caractères).",
       "invalid_profile": "Profil invalide : vérifiez les jours, heures et dates.",
-      "members_family_only": "Les personnes liées ne sont disponibles que pour le type Famille."
+      "members_family_only": "Les personnes liées ne sont disponibles que pour le type Famille.",
+      "turnover_profile_required": "Choisissez le profil ménage."
     },
     "abort": {
       "no_property": "Ajoutez d'abord un logement.",
@@ -312,6 +345,12 @@
       },
       "door_locked_open": {
         "name": "Porte ouverte alors que verrouillée"
+      },
+      "ring_to_open": {
+        "name": "Ring to Open"
+      },
+      "continuous_mode": {
+        "name": "Mode continu"
       }
     },
     "sensor": {
@@ -446,6 +485,18 @@
       },
       "fob": {
         "name": "Télécommande {label}"
+      },
+      "webhook_status": {
+        "name": "Webhooks Nuki",
+        "state": {
+          "disabled": "Désactivés",
+          "not_authorized": "Non autorisés (Advanced API requise)",
+          "no_url": "Pas d'URL HTTPS publique",
+          "registered": "Enregistrés, en attente",
+          "active": "Réception active",
+          "manual": "Mode manuel",
+          "error": "Erreur"
+        }
       }
     },
     "switch": {
@@ -454,6 +505,17 @@
       },
       "existing_auth": {
         "name": "{label}"
+      },
+      "opener_ring_to_open": {
+        "name": "Ring to Open"
+      },
+      "opener_continuous_mode": {
+        "name": "Mode continu"
+      }
+    },
+    "button": {
+      "opener_electric_strike": {
+        "name": "Ouvrir (gâche électrique)"
       }
     }
   },
@@ -887,6 +949,20 @@
           "description": "Identifiant de serrure, optionnel."
         }
       }
+    },
+    "opener_action": {
+      "name": "Action Opener",
+      "description": "Ring to Open, mode continu ou gâche électrique sur un Nuki Opener (option « Actions Opener » requise).",
+      "fields": {
+        "smartlock_id": {
+          "name": "Opener",
+          "description": "Identifiant Nuki de l'Opener."
+        },
+        "action": {
+          "name": "Action",
+          "description": "Action à envoyer."
+        }
+      }
     }
   },
   "issues": {
@@ -925,6 +1001,10 @@
     "door_locked_open": {
       "title": "Porte ouverte alors que la serrure …{lock} est verrouillée",
       "description": "Le détecteur signale une porte ouverte alors que la serrure est verrouillée. C'est inhabituel : la porte a pu être forcée, ou le détecteur a besoin d'un calibrage. Installez le blueprint correspondant pour une notification."
+    },
+    "webhook_not_authorized": {
+      "title": "Webhooks Nuki non autorisés",
+      "description": "Nuki a refusé l'enregistrement du webhook : les webhooks décentralisés exigent une intégration Nuki Advanced API (scope OAuth webhook.decentral), qu'un simple jeton d'API n'a pas. Le sondage continue normalement. Désactivez l'option, ou collez un secret en mode manuel si vous avez enregistré le webhook ailleurs."
     }
   },
   "exceptions": {
@@ -999,6 +1079,15 @@
     },
     "unknown_profile": {
       "message": "Profil d'accès inconnu."
+    },
+    "opener_disabled": {
+      "message": "Les actions Opener sont désactivées (options de l'intégration)."
+    },
+    "not_an_opener": {
+      "message": "Cet appareil n'est pas un Nuki Opener."
+    },
+    "not_a_lock": {
+      "message": "Cet appareil est un Opener : utilisez l'action opener_action."
     }
   },
   "selector": {
@@ -1043,6 +1132,15 @@
       "options": {
         "primary": "Résidence principale (profils d'accès récurrents)",
         "rental": "Résidence en location (séjours des voyageurs)"
+      }
+    },
+    "opener_action": {
+      "options": {
+        "activate_rto": "Activer Ring to Open",
+        "deactivate_rto": "Désactiver Ring to Open",
+        "electric_strike": "Ouvrir (gâche électrique)",
+        "activate_cm": "Mode continu activé",
+        "deactivate_cm": "Mode continu désactivé"
       }
     }
   }

@@ -32,6 +32,11 @@ DEFAULT_DOOR_OPEN_MINUTES: Final = 5
 EXISTING_CHANGES_MAX: Final = 5  # modifications d'autorisations existantes par heure (garde-fou)
 EXISTING_CHANGES_WINDOW: Final = 3600
 ACCOUNT_USERS_REFRESH_MINUTES: Final = 60
+# Opener : actions (RTO, mode continu, gâche) depuis Home Assistant — désactivé par défaut
+CONF_ENABLE_OPENER: Final = "enable_opener_actions"
+# Webhooks décentralisés Nuki (Advanced API requise) — désactivé par défaut
+CONF_WEBHOOK_ENABLED: Final = "webhook_enabled"
+CONF_WEBHOOK_SECRET: Final = "webhook_secret"  # secret saisi à la main (enregistrement fait ailleurs)
 
 # Logement
 CONF_RESIDENCE_TYPE: Final = "residence_type"
@@ -52,6 +57,8 @@ CONF_MARGIN_BEFORE: Final = "margin_before_min"
 CONF_MARGIN_AFTER: Final = "margin_after_min"
 CONF_CREATE_DAYS: Final = "create_days_before"
 CONF_IGNORE_PATTERNS: Final = "ignore_patterns"
+CONF_TURNOVER: Final = "turnover"  # ménage entre deux séjours (voir cleaning.py)
+CONF_PROFILE_DEVICES: Final = "profile_devices"  # appareils recevant les codes de profils (vide = tous)
 
 # Valeurs par défaut
 DEFAULT_PREFIX: Final = "NA-"
@@ -89,6 +96,7 @@ EVENT_UNMANAGED_AUTH: Final = "nuki_accesxa_unmanaged_auth_created"
 EVENT_FOB_USED: Final = "nuki_accesxa_fob_used"
 EVENT_DOOR_LEFT_OPEN: Final = "nuki_accesxa_door_left_open"
 EVENT_DOOR_LOCKED_OPEN: Final = "nuki_accesxa_door_locked_open"
+EVENT_RING: Final = "nuki_accesxa_ring"
 
 # Services
 SERVICE_REFRESH: Final = "refresh"
@@ -111,6 +119,7 @@ SERVICE_SET_PROFILE_ENABLED: Final = "set_profile_enabled"
 SERVICE_LIST_PROFILES: Final = "list_profiles"
 SERVICE_PROFILE_HISTORY: Final = "get_profile_history"
 SERVICE_LINK_FOB: Final = "link_fob"
+SERVICE_OPENER_ACTION: Final = "opener_action"
 
 CARD_URL_BASE: Final = "/nuki_accesxa_static"
 CARD_FILES: Final = ("nuki-accesxa-map-lib.js", "nuki-accesxa-card.js", "nuki-accesxa-calendar-card.js", "nuki-accesxa-map-card.js", "nuki-accesxa-history-card.js")

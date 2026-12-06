@@ -35,11 +35,11 @@ from .const import (
     SERVICE_LIST_AUTHS, SERVICE_LOCK_ACTION, SERVICE_REFRESH, SERVICE_REGENERATE, SERVICE_SET_CONFIG,
     SERVICE_SYNC, SERVICE_UPDATE_AUTH, SERVICE_ACCESS_INFO, SERVICE_CREATE_PROFILE, SERVICE_UPDATE_PROFILE,
     SERVICE_DELETE_PROFILE, SERVICE_SET_PROFILE_ENABLED, SERVICE_LIST_PROFILES, SERVICE_PROFILE_HISTORY,
-    SERVICE_LINK_FOB,
+    SERVICE_LINK_FOB, SERVICE_OPENER_ACTION, CONF_ENABLE_OPENER,
 )
 from .data import NukiConfigEntry
 from .lockcfg import ADVANCED_FIELDS, CONFIG_FIELDS, ConfigValidationError, validate
-from .nuki_map import ACTION_CODES
+from .nuki_map import ACTION_CODES, OPENER_ACTION_CODES
 from .profiles import PROFILE_KINDS, ProfileError
 from .rotation import keypad_auths, to_nuki_date, used_keypad_codes
 
@@ -52,6 +52,10 @@ SCHEMA_ACTION = vol.Schema({
     vol.Required("smartlock_id"): LOCK_ID,
     vol.Required("action"): vol.In(sorted(ACTION_CODES)),
     vol.Optional("full_lock", default=False): cv.boolean,
+})
+SCHEMA_OPENER = vol.Schema({
+    vol.Required("smartlock_id"): LOCK_ID,
+    vol.Required("action"): vol.In(sorted(OPENER_ACTION_CODES)),
 })
 SCHEMA_LOG = vol.Schema({
     vol.Required("smartlock_id"): LOCK_ID,
@@ -231,8 +235,21 @@ def async_setup_services(hass: HomeAssistant) -> None:
     async def lock_action(call: ServiceCall) -> None:
         lock_id = call.data["smartlock_id"]
         entry = _entry_for_lock(hass, lock_id)
+        st = (entry.runtime_data.locks.data or {}).get(lock_id)
+        if st is not None and st.snapshot.get("is_opener"):
+            raise _error("not_a_lock")  # les codes d'action d'un Opener ont un autre sens
         await _guard(hass, entry, entry.runtime_data.locks.async_action(
             lock_id, call.data["action"], full_lock=call.data["full_lock"]))
+
+    async def opener_action(call: ServiceCall) -> None:
+        lock_id = call.data["smartlock_id"]
+        entry = _entry_for_lock(hass, lock_id)
+        if not entry.options.get(CONF_ENABLE_OPENER):
+            raise _error("opener_disabled")
+        snap = ((entry.runtime_data.locks.data or {}).get(lock_id) or None)
+        if snap is not None and not snap.snapshot.get("is_opener"):
+            raise _error("not_an_opener")
+        await _guard(hass, entry, entry.runtime_data.locks.async_opener_action(lock_id, call.data["action"]))
 
     async def get_log(call: ServiceCall) -> dict[str, Any]:
         lock_id = call.data["smartlock_id"]
@@ -414,3 +431,4 @@ def async_setup_services(hass: HomeAssistant) -> None:
     reg(SERVICE_LIST_PROFILES, list_profiles, None, SupportsResponse.ONLY)
     reg(SERVICE_PROFILE_HISTORY, profile_history, SCHEMA_PROFILE_HISTORY, SupportsResponse.ONLY)
     reg(SERVICE_LINK_FOB, link_fob, SCHEMA_LINK_FOB)
+    reg(SERVICE_OPENER_ACTION, opener_action, SCHEMA_OPENER)

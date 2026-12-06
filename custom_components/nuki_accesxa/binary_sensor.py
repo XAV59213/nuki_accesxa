@@ -27,7 +27,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: NukiConfigEntry, async_a
         OccupiedBinarySensor(main, p[CONF_PROP_ID], p[CONF_PROP_NAME]) for p in main.properties
     ]
     for lock_id in main.lock_ids():
-        entities += [LockBinarySensor(locks, lock_id, d) for d in LOCK_BINARY_SENSORS]
+        opener = bool(((locks.data or {}).get(lock_id) or LockState()).snapshot.get("is_opener"))
+        entities += [LockBinarySensor(locks, lock_id, d) for d in LOCK_BINARY_SENSORS
+                     if opener or d.key not in _OPENER_KEYS]
     async_add_entities(entities)
 
 
@@ -71,6 +73,13 @@ def _door_paired(s: LockState) -> bool:
     return bool(s.snapshot.get("door_sensor_paired"))
 
 
+_OPENER_KEYS = ("ring_to_open", "continuous_mode")
+
+
+def _is_opener(s: LockState) -> bool:
+    return bool(s.snapshot.get("is_opener"))
+
+
 LOCK_BINARY_SENSORS: tuple[LockBinaryDescription, ...] = (
     LockBinaryDescription(key="online", device_class=BinarySensorDeviceClass.CONNECTIVITY,
                           entity_category=EntityCategory.DIAGNOSTIC, value_fn=lambda s: s.snapshot.get("online")),
@@ -92,6 +101,10 @@ LOCK_BINARY_SENSORS: tuple[LockBinaryDescription, ...] = (
                           device_class=BinarySensorDeviceClass.PROBLEM, entity_category=EntityCategory.DIAGNOSTIC,
                           value_fn=lambda s: s.snapshot.get("door_state") == "opened" and s.snapshot.get("lock_state") == "locked",
                           available_fn=_door_paired),
+    LockBinaryDescription(key="ring_to_open", translation_key="ring_to_open",
+                          value_fn=lambda s: s.snapshot.get("ring_to_open"), available_fn=_is_opener),
+    LockBinaryDescription(key="continuous_mode", translation_key="continuous_mode",
+                          value_fn=lambda s: s.snapshot.get("continuous_mode"), available_fn=_is_opener),
 )
 
 

@@ -33,16 +33,19 @@ from .api import NukiApi, NukiApiAuthError, NukiApiConnectionError, NukiApiError
 from .codes import reservation_key
 from .const import (
     CONF_ACTIVITY_INTERVAL, CONF_ARRIVAL_INTERVAL, CONF_PROP_ID, DEFAULT_ACTIVITY_INTERVAL,
-    DEFAULT_ARRIVAL_INTERVAL, DOMAIN, EVENT_ACTIVITY,
+    DEFAULT_ARRIVAL_INTERVAL, DOMAIN, EVENT_ACTIVITY, EVENT_RING,
 )
 from .coordinator import NukiLocationCoordinator
 from .lockcfg import ADVANCED_READ_EXCLUDE, CONFIG_READ_EXCLUDE, readable
-from .nuki_map import lock_snapshot
+from .nuki_map import OPENER_TYPE, lock_snapshot
+from .webhook import WebhookEvent, merge_state, poll_interval
 
 _LOGGER = logging.getLogger(__name__)
 RECENT_MAX = 30
 ACCOUNT_REFRESH = timedelta(hours=24)
 CONFIRM_DELAYS = (3, 4, 6, 8)  # secondes entre relectures après une action
+_EXPECTED_OPENER = {"activate_rto": ("ring_to_open", True), "deactivate_rto": ("ring_to_open", False),
+                    "activate_cm": ("continuous_mode", True), "deactivate_cm": ("continuous_mode", False)}
 _EXPECTED = {"lock": "locked", "unlock": "unlocked", "unlatch": "unlatched", "lock_n_go": "locked", "lock_n_go_unlatch": "locked"}
 
 
@@ -69,6 +72,7 @@ class NukiLockCoordinator(DataUpdateCoordinator[dict[str, LockState]]):
         self._backoff = 0
         self.account: dict[str, Any] = {}
         self._account_at: datetime | None = None
+        self._raw: dict[str, dict[str, Any]] = {}  # dernière lecture GET /smartlock/{id} (mémoire seule)
 
     # ---------------------------------------------------------------- cadence
     @staticmethod
@@ -81,6 +85,13 @@ class NukiLockCoordinator(DataUpdateCoordinator[dict[str, LockState]]):
             base=timedelta(minutes=max(1, o.get(CONF_ACTIVITY_INTERVAL, DEFAULT_ACTIVITY_INTERVAL))),
             arrival=timedelta(minutes=max(1, o.get(CONF_ARRIVAL_INTERVAL, DEFAULT_ARRIVAL_INTERVAL))),
         )
+
+    def target_interval(self) -> timedelta:
+        return self._target_interval()
+
+    def _webhook_healthy(self) -> bool:
+        wh = getattr(self.main, "webhook", None)
+        return bool(wh and wh.healthy(dt_util.utcnow()))
 
     def _target_interval(self, data: dict[str, LockState] | None = None) -> timedelta:
         p = self.poll_settings()
@@ -99,7 +110,9 @@ class NukiLockCoordinator(DataUpdateCoordinator[dict[str, LockState]]):
             if snap.get("door_sensor_paired") and snap.get("door_state") == "opened":
                 near = True
                 break
-        return next_interval(p.arrival if near else p.base, self._backoff)
+        # Webhooks actifs : sondage de fond allongé (30 min), jamais supprimé (repli si le canal se tait)
+        base = poll_interval(p.base, self._webhook_healthy())
+        return next_interval(p.arrival if near else base, self._backoff)
 
     # ---------------------------------------------------------------- mise à jour
     async def _async_update_data(self) -> dict[str, LockState]:
@@ -137,12 +150,15 @@ class NukiLockCoordinator(DataUpdateCoordinator[dict[str, LockState]]):
 
     async def _update_lock(self, lock_id: str, previous: LockState | None) -> LockState:
         raw = await self.api.async_get_smartlock(lock_id)
+        self._raw[lock_id] = raw
         st = LockState(
             snapshot=lock_snapshot(raw),
             config=readable(raw.get("config"), CONFIG_READ_EXCLUDE),
             advanced=readable(raw.get("advancedConfig"), ADVANCED_READ_EXCLUDE),
             recent=list(previous.recent) if previous else [],
         )
+        if previous and previous.snapshot.get("last_ring"):
+            st.snapshot["last_ring"] = previous.snapshot["last_ring"]
         await self._update_log(lock_id, st)
         await self.main.async_track_door(lock_id, st.snapshot, self._recent.get(lock_id, []))
         return st
@@ -185,6 +201,12 @@ class NukiLockCoordinator(DataUpdateCoordinator[dict[str, LockState]]):
         for ev in events:
             if is_relevant(ev):
                 self.hass.bus.async_fire(EVENT_ACTIVITY, {**ev.as_dict(), "properties": props})
+            if ev.category == "ring":
+                st.snapshot["last_ring"] = ev.date.isoformat()
+                self.hass.bus.async_fire(EVENT_RING, {
+                    "smartlock_id": lock_id, "date": ev.date.isoformat(), "suppressed": bool(ev.ring_suppressed),
+                    "properties": props,
+                })
         await self.main.async_set_cursor(lock_id, cursor.as_dict())
 
     async def _detect_arrivals(self, lock_id: str, events: list[ActivityEvent], *, silent: bool) -> None:
@@ -225,3 +247,34 @@ class NukiLockCoordinator(DataUpdateCoordinator[dict[str, LockState]]):
             self.async_update_listeners()
             if expected is None or cur.snapshot["lock_state"] == expected:
                 return
+
+    # ---------------------------------------------------------------- Opener
+    async def async_opener_action(self, lock_id: str, action: str) -> None:
+        """Opener : RTO, mode continu, gâche. État optimiste puis relecture."""
+        cur = (self.data or {}).get(lock_id)
+        if cur is not None and cur.snapshot.get("type") not in (None, OPENER_TYPE):
+            raise ValueError("not_an_opener")
+        await self.api.async_opener_action(lock_id, action)
+        if cur is not None and action in _EXPECTED_OPENER:
+            key, value = _EXPECTED_OPENER[action]
+            cur.snapshot = {**cur.snapshot, key: value}
+            cur.optimistic = True
+            self.async_update_listeners()
+        self.hass.async_create_task(self._confirm(lock_id, None))
+
+    # ---------------------------------------------------------------- webhooks
+    def apply_push(self, event: WebhookEvent) -> bool:
+        """Applique un DEVICE_STATUS reçu par webhook sans appel API ; False = relecture nécessaire."""
+        if event.feature != "DEVICE_STATUS" or not event.smartlock_id:
+            return False
+        lock_id = event.smartlock_id
+        cur = (self.data or {}).get(lock_id)
+        raw = self._raw.get(lock_id)
+        if cur is None or raw is None:
+            return False
+        self._raw[lock_id] = merge_state(raw, event.state, event.extra.get("serverState"))
+        cur.snapshot = {**lock_snapshot(self._raw[lock_id]), **{k: v for k, v in cur.snapshot.items() if k == "last_ring"}}
+        cur.optimistic = False
+        self.async_set_updated_data(dict(self.data or {}))
+        self.hass.async_create_task(self.main.async_track_door(lock_id, cur.snapshot, self._recent.get(lock_id, [])))
+        return True
