@@ -8,7 +8,7 @@ Gestion des **codes Keypad Nuki** pour la **résidence principale** et les **log
 Web (Smart Lock Pro 5 + Keypad 2 NFC).
 
 - **Location** : un code par séjour, créé avant l'arrivée, supprimé au départ ; arrivée réelle détectée par le journal.
-- **Résidence principale** : profils d'accès récurrents (ménage, médecin, infirmière, gardien, amis, famille) avec
+- **Maison principale** : famille, soignants, amis et services (ménage, gardien) : présence, dernière ouverture, planning des accès, profils récurrents (ménage, médecin, infirmière, gardien, amis, famille) avec
   jours, horaires, dates, suspension et historique des passages.
 - **Famille** : un code par personne Home Assistant, passage attribué localement, notification mobile optionnelle.
 - **Cartes** Lovelace : serrure et intervenants, calendrier des séjours et des créneaux, carte géographique, historique des passages.
@@ -28,7 +28,7 @@ Manage **Nuki Keypad codes** for a **main residence** and **rental properties** 
 Keypad 2 NFC).
 
 - **Rentals**: one code per stay, created before arrival, deleted at departure; actual arrival detected from the log.
-- **Main residence**: recurring access profiles (cleaning, doctor, nurse, caretaker, friends, family) with days, times,
+- **Primary home**: family, carers, friends and services (cleaning, caretaker): presence, last opening, access plan, recurring profiles (cleaning, doctor, nurse, caretaker, friends, family) with days, times,
   dates, suspension and passage history.
 - **Family**: one code per Home Assistant person, passage attributed locally, optional mobile notification.
 - Lovelace **cards**: lock and visitors, calendar of stays and slots, geographic map, passage history.

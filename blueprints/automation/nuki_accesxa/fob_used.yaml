@@ -1,5 +1,5 @@
 blueprint:
-  name: Nuki Accès XA – Télécommande utilisée / Fob used
+  name: Nuki Accès XA – [🔑 Tous types / All types] Télécommande utilisée / Fob used
   description: >-
     Déclenche une scène, une arrivée ou une notification lorsqu'une télécommande Nuki Fob est utilisée. L'usage est détecté principalement par l'avancement de lastActiveDate (le journal Nuki n'indique souvent pas l'identifiant du Fob). L'appairage d'une télécommande se fait sur la serrure, pas par l'API. Le nom n'apparaît que si l'option d'affichage des noms est active.
 

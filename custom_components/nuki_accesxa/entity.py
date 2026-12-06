@@ -5,7 +5,8 @@ from __future__ import annotations
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN, NAME
+from .const import DOMAIN, NAME, RESIDENCE_PRIMARY
+from .messages import tr
 from .coordinator import NukiLocationCoordinator, PropertyState
 from .lock_coordinator import LockState, NukiLockCoordinator
 
@@ -18,8 +19,11 @@ class PropertyEntity(CoordinatorEntity[NukiLocationCoordinator]):
     def __init__(self, coordinator: NukiLocationCoordinator, property_id: str, name: str) -> None:
         super().__init__(coordinator)
         self._property_id = property_id
+        prop = coordinator.prop_by_id(property_id)
+        primary = bool(prop) and coordinator.residence_type(prop) == RESIDENCE_PRIMARY
         self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, property_id)}, name=name, manufacturer=NAME, model="Logement",
+            identifiers={(DOMAIN, property_id)}, name=name, manufacturer=NAME,
+            model=tr(coordinator.lang, "model_primary" if primary else "model_rental"),
         )
 
     @property

@@ -1,5 +1,5 @@
 blueprint:
-  name: Nuki Accès XA – Tentatives Keypad refusées / Refused Keypad attempts
+  name: Nuki Accès XA – [🔑 Tous types / All types] Tentatives Keypad refusées / Refused Keypad attempts
   description: >-
     Vous prévient lorsqu'un nombre de codes Keypad, d'empreintes ou de badges NFC sont refusés dans une fenêtre de temps (possible tentative d'intrusion). L'événement nuki_accesxa_invalid_code ne contient **jamais** le code saisi. Un délai égal à la fenêtre évite une notification à chaque tentative suivante.
 

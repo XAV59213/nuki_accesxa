@@ -54,7 +54,7 @@ async def test_setup_and_unload(hass: HomeAssistant, fake_nuki) -> None:
 
 
 async def test_stale_entities_are_removed(hass: HomeAssistant, fake_nuki) -> None:
-    entry = make_entry()
+    entry = make_entry([{**PROPERTY, "residence_type": "rental", "calendar_entities": [], "ical_urls": []}])
     entry.add_to_hass(hass)
     registry = er.async_get(hass)
     stale = {

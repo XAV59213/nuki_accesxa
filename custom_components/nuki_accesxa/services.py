@@ -34,7 +34,7 @@ from .const import (
     SERVICE_CLEANUP, SERVICE_CREATE_CODE, SERVICE_DELETE_AUTH, SERVICE_GET_CODE, SERVICE_GET_LOG,
     SERVICE_LIST_AUTHS, SERVICE_LOCK_ACTION, SERVICE_REFRESH, SERVICE_REGENERATE, SERVICE_SET_CONFIG,
     SERVICE_SYNC, SERVICE_UPDATE_AUTH, SERVICE_ACCESS_INFO, SERVICE_CREATE_PROFILE, SERVICE_UPDATE_PROFILE,
-    SERVICE_DELETE_PROFILE, SERVICE_SET_PROFILE_ENABLED, SERVICE_LIST_PROFILES, SERVICE_PROFILE_HISTORY,
+    SERVICE_DELETE_PROFILE, SERVICE_EXTEND_PROFILE, SERVICE_SET_PROFILE_ENABLED, SERVICE_LIST_PROFILES, SERVICE_PROFILE_HISTORY,
     SERVICE_LINK_FOB, SERVICE_OPENER_ACTION, SERVICE_REVEAL_CODE, CONF_ENABLE_OPENER, SERVICE_ADOPT_AUTH,
 )
 from .data import NukiConfigEntry
@@ -135,6 +135,10 @@ SCHEMA_UPDATE_PROFILE = vol.Schema({
 SCHEMA_PROFILE_REF = vol.Schema({vol.Required("property_id"): cv.string, vol.Required("profile_id"): cv.string})
 SCHEMA_PROFILE_ENABLED = vol.Schema({
     vol.Required("property_id"): cv.string, vol.Required("profile_id"): cv.string, vol.Required("enabled"): cv.boolean,
+})
+SCHEMA_EXTEND_PROFILE = vol.Schema({
+    vol.Required("property_id"): cv.string, vol.Required("profile_id"): cv.string,
+    vol.Required("days"): vol.All(vol.Coerce(int), vol.Range(min=1, max=90)),
 })
 SCHEMA_PROFILE_HISTORY = vol.Schema({
     vol.Optional("property_id"): cv.string,
@@ -409,6 +413,12 @@ def async_setup_services(hass: HomeAssistant) -> None:
         await _guard(hass, entry, entry.runtime_data.main.async_set_profile_enabled(
             call.data["property_id"], call.data["profile_id"], call.data["enabled"]))
 
+    async def extend_profile(call: ServiceCall) -> dict[str, Any]:
+        entry = _entry_for_property(hass, call.data["property_id"])
+        new_end = await _guard(hass, entry, entry.runtime_data.main.async_extend_profile(
+            call.data["property_id"], call.data["profile_id"], call.data["days"]))
+        return {"date_to": new_end}
+
     async def list_profiles(call: ServiceCall) -> dict[str, Any]:
         out: dict[str, Any] = {}
         for entry in _entries(hass):
@@ -465,6 +475,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
     reg(SERVICE_UPDATE_PROFILE, update_profile, SCHEMA_UPDATE_PROFILE)
     reg(SERVICE_DELETE_PROFILE, delete_profile, SCHEMA_PROFILE_REF)
     reg(SERVICE_SET_PROFILE_ENABLED, set_profile_enabled, SCHEMA_PROFILE_ENABLED)
+    reg(SERVICE_EXTEND_PROFILE, extend_profile, SCHEMA_EXTEND_PROFILE, SupportsResponse.OPTIONAL)
     reg(SERVICE_LIST_PROFILES, list_profiles, None, SupportsResponse.ONLY)
     reg(SERVICE_PROFILE_HISTORY, profile_history, SCHEMA_PROFILE_HISTORY, SupportsResponse.ONLY)
     reg(SERVICE_LINK_FOB, link_fob, SCHEMA_LINK_FOB)

@@ -14,10 +14,11 @@ from homeassistant.util import dt as dt_util
 
 from .authz import auth_status
 from .codes import reservation_key
-from .const import CONF_LOCKS, CONF_PROP_ID, CONF_PROP_NAME, DOMAIN, KEYPAD_CODE_LIMIT, PROFILE_HISTORY_MAX
+from .const import CONF_LOCKS, CONF_PROP_ID, CONF_PROP_NAME, DOMAIN, KEYPAD_CODE_LIMIT, PROFILE_HISTORY_MAX, RESIDENCE_PRIMARY
 from .data import NukiConfigEntry
 from .cleaning import slots_between as turnover_slots
 from .profiles import occurrences
+from .household_ha import access_plan
 from .status import build_status, error_kind
 
 
@@ -72,6 +73,7 @@ def async_setup(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_authorizations)
     websocket_api.async_register_command(hass, ws_profile_history)
     websocket_api.async_register_command(hass, ws_status)
+    websocket_api.async_register_command(hass, ws_access_plan)
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/overview"})
@@ -91,6 +93,7 @@ def ws_overview(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
                 "current": _stay_ref(entry, pid, info["current"], info["current_key"]),
                 "next": _stay_ref(entry, pid, info["next"], info["next_key"]),
                 "residence_type": main.residence_type(p),
+                "household": main.household(pid) if main.residence_type(p) == RESIDENCE_PRIMARY else None,
                 "location": main.location_of(p),
                 "profiles": [_profile(v) for v in ((main.data or {}).get(pid).profiles if (main.data or {}).get(pid) else [])],
                 "imported": main.imported_view(pid) if connection.user.is_admin else [],
@@ -277,6 +280,27 @@ def ws_profile_history(hass: HomeAssistant, connection: websocket_api.ActiveConn
         )
     events.sort(key=lambda e: e.get("date") or "", reverse=True)
     connection.send_result(msg["id"], {"events": events[:limit], "profiles": profiles})
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/access_plan", vol.Optional("property_id"): str,
+    vol.Required("start"): str, vol.Required("end"): str,
+})
+@callback
+def ws_access_plan(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Planning des accès des maisons principales sur [start, end[ : créneaux, passages réels, manqués et hors créneau."""
+    start, end = dt_util.parse_datetime(msg["start"]), dt_util.parse_datetime(msg["end"])
+    if start is None or end is None:
+        connection.send_error(msg["id"], "invalid_format", "start/end must be ISO 8601 dates")
+        return
+    out: list[dict[str, Any]] = []
+    for entry in _entries(hass):
+        main = entry.runtime_data.main
+        for prop in main.properties:
+            if main.residence_type(prop) != RESIDENCE_PRIMARY or msg.get("property_id", prop[CONF_PROP_ID]) != prop[CONF_PROP_ID]:
+                continue
+            out.append({"property_id": prop[CONF_PROP_ID], "property_name": prop[CONF_PROP_NAME], **access_plan(main, prop, start, end)})
+    connection.send_result(msg["id"], {"plans": out})
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/status"})

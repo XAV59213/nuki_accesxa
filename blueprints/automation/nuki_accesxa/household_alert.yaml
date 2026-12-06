@@ -1,0 +1,54 @@
+blueprint:
+  name: Nuki Accès XA – [🏠 Maison principale / Primary home] Visite manquée ou passage hors créneau / Missed visit or out-of-hours passage
+  description: >-
+    Vous prévient quand une visite attendue (médecin, infirmier, ménage, gardien) n'a pas eu lieu pendant son créneau, ou quand un accès est utilisé hors de son créneau. L'événement nuki_accesxa_household_alert ne contient ni code ni nom Nuki.
+
+    Notifies you when an expected visit (doctor, nurse, cleaning, caretaker) did not happen during its slot, or when an access is used outside its slot. The nuki_accesxa_household_alert event contains no code and no Nuki name.
+  domain: automation
+  author: XAV59213
+  homeassistant:
+    min_version: 2026.8.0
+  source_url: https://github.com/XAV59213/nuki_accesxa/blob/main/blueprints/automation/nuki_accesxa/household_alert.yaml
+  input:
+    notify_action:
+      name: Notification à envoyer / Notification to send
+      description: >-
+        Actions exécutées (la variable `message` contient le texte).
+
+        Actions to run (the `message` variable holds the text).
+      selector:
+        action: {}
+    language:
+      name: Langue du message / Message language
+      description: Langue du texte généré (variable `message`) / Language of the generated text (`message` variable).
+      default: fr
+      selector:
+        select:
+          options:
+            - label: Français
+              value: fr
+            - label: English
+              value: en
+
+mode: queued
+max_exceeded: silent
+
+triggers:
+  - trigger: event
+    event_type: nuki_accesxa_household_alert
+
+actions:
+  - variables:
+      language: !input language
+      message: >-
+        {% set e = trigger.event.data %}
+        {% if language == 'en' %}
+        {% if e.type == 'missed_visit' %}No visit seen: {{ e.label }} was expected from {{ e.slot_from }} to {{ e.slot_until }} ({{ e.property_name }}).
+        {% else %}{{ e.label }}: passage outside the planned slot ({{ e.property_name }}).{% endif %}
+        {% else %}
+        {% if e.type == 'missed_visit' %}Visite non constatée : {{ e.label }} était attendu(e) de {{ e.slot_from }} à {{ e.slot_until }} ({{ e.property_name }}).
+        {% else %}{{ e.label }} : passage hors du créneau prévu ({{ e.property_name }}).{% endif %}
+        {% endif %}
+  - alias: Notifier / Notify
+    choose: []
+    default: !input notify_action

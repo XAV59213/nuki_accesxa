@@ -63,6 +63,10 @@ CONF_CREATE_DAYS: Final = "create_days_before"
 CONF_IGNORE_PATTERNS: Final = "ignore_patterns"
 CONF_TURNOVER: Final = "turnover"  # ménage entre deux séjours (voir cleaning.py)
 CONF_PROFILE_DEVICES: Final = "profile_devices"  # appareils recevant les codes de profils (vide = tous)
+# Résidence principale : personnes de la famille sans code Keypad, et alertes facultatives (vide = aucune)
+CONF_FAMILY_MEMBERS: Final = "family_members"
+CONF_HOUSEHOLD_NOTIFY: Final = "household_notify"
+HOUSEHOLD_NOTIFY: Final = ("family_presence", "out_of_hours", "missed_visit")
 
 # Valeurs par défaut
 DEFAULT_PREFIX: Final = "NA-"
@@ -101,6 +105,8 @@ EVENT_FOB_USED: Final = "nuki_accesxa_fob_used"
 EVENT_DOOR_LEFT_OPEN: Final = "nuki_accesxa_door_left_open"
 EVENT_DOOR_LOCKED_OPEN: Final = "nuki_accesxa_door_locked_open"
 EVENT_RING: Final = "nuki_accesxa_ring"
+EVENT_FAMILY_PRESENCE: Final = "nuki_accesxa_family_presence"
+EVENT_HOUSEHOLD_ALERT: Final = "nuki_accesxa_household_alert"
 
 # Services
 SERVICE_REFRESH: Final = "refresh"
@@ -121,6 +127,7 @@ SERVICE_CREATE_PROFILE: Final = "create_profile"
 SERVICE_UPDATE_PROFILE: Final = "update_profile"
 SERVICE_DELETE_PROFILE: Final = "delete_profile"
 SERVICE_SET_PROFILE_ENABLED: Final = "set_profile_enabled"
+SERVICE_EXTEND_PROFILE: Final = "extend_profile_access"
 SERVICE_LIST_PROFILES: Final = "list_profiles"
 SERVICE_PROFILE_HISTORY: Final = "get_profile_history"
 SERVICE_LINK_FOB: Final = "link_fob"

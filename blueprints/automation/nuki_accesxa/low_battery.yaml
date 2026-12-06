@@ -1,5 +1,5 @@
 blueprint:
-  name: Nuki Accès XA – Batterie faible (serrure et Keypad) / Low battery (lock and Keypad)
+  name: Nuki Accès XA – [🔑 Tous types / All types] Batterie faible (serrure et Keypad) / Low battery (lock and Keypad)
   description: >-
     Envoie une notification quand la batterie de la serrure ou du Keypad devient critique, puis la répète tous les N jours tant que le problème persiste. Aucune donnée personnelle n'est utilisée : seulement le nom de l'entité.
 

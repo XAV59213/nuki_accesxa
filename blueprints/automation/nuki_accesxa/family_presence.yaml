@@ -1,0 +1,55 @@
+blueprint:
+  name: Nuki Accès XA – [🏠 Maison principale / Primary home] Arrivée ou départ d'un membre de la famille / Family member arrives or leaves
+  description: >-
+    Vous prévient quand une personne de la famille arrive ou part (état de son entité person), et quand plus personne n'est à la maison. L'événement nuki_accesxa_family_presence ne contient ni code ni nom Nuki.
+
+    Notifies you when a family member arrives or leaves (state of their person entity), and when nobody is home any more. The nuki_accesxa_family_presence event contains no code and no Nuki name.
+  domain: automation
+  author: XAV59213
+  homeassistant:
+    min_version: 2026.8.0
+  source_url: https://github.com/XAV59213/nuki_accesxa/blob/main/blueprints/automation/nuki_accesxa/family_presence.yaml
+  input:
+    notify_action:
+      name: Notification à envoyer / Notification to send
+      description: >-
+        Actions exécutées (la variable `message` contient le texte).
+
+        Actions to run (the `message` variable holds the text).
+      selector:
+        action: {}
+    language:
+      name: Langue du message / Message language
+      description: Langue du texte généré (variable `message`) / Language of the generated text (`message` variable).
+      default: fr
+      selector:
+        select:
+          options:
+            - label: Français
+              value: fr
+            - label: English
+              value: en
+
+mode: queued
+max_exceeded: silent
+
+triggers:
+  - trigger: event
+    event_type: nuki_accesxa_family_presence
+
+actions:
+  - variables:
+      language: !input language
+      message: >-
+        {% set who = trigger.event.data.person_name %}
+        {% set home = trigger.event.data.property_name %}
+        {% if language == 'en' %}
+        {{ who }} {{ 'arrived at' if trigger.event.data.state == 'arrived' else 'left' }} {{ home }}.
+        {% if trigger.event.data.someone_home == false %} Nobody is home any more.{% endif %}
+        {% else %}
+        {{ who }} est {{ 'arrivé(e) à' if trigger.event.data.state == 'arrived' else 'parti(e) de' }} {{ home }}.
+        {% if trigger.event.data.someone_home == false %} Plus personne à la maison.{% endif %}
+        {% endif %}
+  - alias: Notifier / Notify
+    choose: []
+    default: !input notify_action

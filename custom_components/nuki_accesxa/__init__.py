@@ -13,11 +13,12 @@ from homeassistant.helpers.typing import ConfigType
 
 from . import websocket
 from .api import NukiApi
-from .const import CONF_PROP_ID, CONF_TOKEN, DOMAIN, STORAGE_VERSION
+from .const import CONF_PROP_ID, CONF_TOKEN, DOMAIN, RESIDENCE_PRIMARY, STORAGE_VERSION
 from .coordinator import NukiLocationCoordinator
 from .data import NukiConfigEntry, NukiRuntimeData
 from .frontend import async_register_cards
-from .hygiene import device_is_current, stale_unique_ids
+from .household_ha import family_entities
+from .hygiene import device_is_current, mode_stale_unique_ids, stale_unique_ids
 from .lock_coordinator import NukiLockCoordinator
 from .realtime import async_remove_realtime, async_setup_realtime
 from .services import async_setup_services
@@ -63,6 +64,14 @@ def _async_remove_stale_entities(hass: HomeAssistant, entry: NukiConfigEntry) ->
     entries = er.async_entries_for_config_entry(registry, entry.entry_id)
     stale = set(stale_unique_ids(
         (ent.unique_id for ent in entries), {p[CONF_PROP_ID] for p in main.properties}, set(main.lock_ids())))
+    # Changement de type de logement : retire les entités de séjours (principale) ou de présence familiale (location)
+    stale |= set(mode_stale_unique_ids(
+        (ent.unique_id for ent in entries), {p[CONF_PROP_ID]: main.residence_type(p) for p in main.properties}))
+    for p in main.properties:  # présences de personnes qui ne sont plus de la famille de cette maison
+        if main.residence_type(p) == RESIDENCE_PRIMARY:
+            keep = {f"{p[CONF_PROP_ID]}_member_{e.split('.', 1)[-1]}" for e in family_entities(main, p)}
+            stale |= {ent.unique_id for ent in entries
+                      if (ent.unique_id or "").startswith(f"{p[CONF_PROP_ID]}_member_") and ent.unique_id not in keep}
     for ent in entries:
         match = _PROFILE_UID.match(ent.unique_id or "")
         if ent.unique_id in stale or (match and match.group(1) not in valid_profiles):

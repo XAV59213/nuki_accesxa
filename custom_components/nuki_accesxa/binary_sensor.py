@@ -9,13 +9,14 @@ from homeassistant.components.binary_sensor import (
     BinarySensorDeviceClass, BinarySensorEntity, BinarySensorEntityDescription,
 )
 from homeassistant.const import EntityCategory
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import CONF_OCCUPIED_MODE, CONF_PROP_ID, CONF_PROP_NAME, OCCUPIED_REAL
+from .const import CONF_OCCUPIED_MODE, CONF_PROP_ID, CONF_PROP_NAME, OCCUPIED_REAL, RESIDENCE_PRIMARY
 from .coordinator import NukiLocationCoordinator
 from .data import NukiConfigEntry
 from .entity import LockEntityBase, PropertyEntity
+from .household_ha import family_entities, family_view
 from .lock_coordinator import LockState, NukiLockCoordinator
 
 PARALLEL_UPDATES = 0
@@ -23,14 +24,78 @@ PARALLEL_UPDATES = 0
 
 async def async_setup_entry(hass: HomeAssistant, entry: NukiConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
     main, locks = entry.runtime_data.main, entry.runtime_data.locks
-    entities: list[BinarySensorEntity] = [
-        OccupiedBinarySensor(main, p[CONF_PROP_ID], p[CONF_PROP_NAME]) for p in main.properties
-    ]
+    entities: list[BinarySensorEntity] = []
+    for p in main.properties:
+        if main.residence_type(p) == RESIDENCE_PRIMARY:
+            entities.append(SomeoneHomeBinarySensor(main, p[CONF_PROP_ID], p[CONF_PROP_NAME]))
+        else:
+            entities.append(OccupiedBinarySensor(main, p[CONF_PROP_ID], p[CONF_PROP_NAME]))
     for lock_id in main.lock_ids():
         opener = bool(((locks.data or {}).get(lock_id) or LockState()).snapshot.get("is_opener"))
         entities += [LockBinarySensor(locks, lock_id, d) for d in LOCK_BINARY_SENSORS
                      if opener or d.key not in _OPENER_KEYS]
     async_add_entities(entities)
+    _setup_member_sensors(entry, async_add_entities)
+
+
+def _setup_member_sensors(entry: NukiConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
+    """Une présence par personne de la famille ; les personnes rattachées plus tard apparaissent au cycle suivant."""
+    main = entry.runtime_data.main
+    known: set[str] = set()
+
+    @callback
+    def _discover() -> None:
+        new: list[MemberPresenceBinarySensor] = []
+        for p in main.properties:
+            if main.residence_type(p) != RESIDENCE_PRIMARY:
+                continue
+            for person in family_entities(main, p):
+                uid = f"{p[CONF_PROP_ID]}_member_{person.split('.', 1)[-1]}"
+                if uid in known:
+                    continue
+                known.add(uid)
+                new.append(MemberPresenceBinarySensor(main, p[CONF_PROP_ID], p[CONF_PROP_NAME], person))
+        if new:
+            async_add_entities(new)
+
+    _discover()
+    entry.async_on_unload(main.async_add_listener(_discover))
+
+
+class SomeoneHomeBinarySensor(PropertyEntity, BinarySensorEntity):
+    """Quelqu'un à la maison : au moins une personne de la famille est à la maison (état des entités ``person``)."""
+
+    _attr_translation_key = "someone_home"
+    _attr_device_class = BinarySensorDeviceClass.OCCUPANCY
+
+    def __init__(self, coordinator: NukiLocationCoordinator, property_id: str, name: str) -> None:
+        super().__init__(coordinator, property_id, name)
+        self._attr_unique_id = f"{property_id}_someone_home"
+
+    @property
+    def is_on(self) -> bool | None:
+        prop = self.coordinator.prop_by_id(self._property_id)
+        return family_view(self.coordinator, prop)["someone_home"] if prop else None
+
+
+class MemberPresenceBinarySensor(PropertyEntity, BinarySensorEntity):
+    """Présence d'un membre de la famille (reflète son entité ``person``)."""
+
+    _attr_translation_key = "member_presence"
+    _attr_device_class = BinarySensorDeviceClass.PRESENCE
+
+    def __init__(self, coordinator: NukiLocationCoordinator, property_id: str, name: str, person: str) -> None:
+        super().__init__(coordinator, property_id, name)
+        self._person = person
+        self._attr_unique_id = f"{property_id}_member_{person.split('.', 1)[-1]}"
+        self._attr_translation_placeholders = {"person": coordinator.person_name(person) or person}
+
+    @property
+    def is_on(self) -> bool | None:
+        state = self.coordinator.hass.states.get(self._person)
+        if state is None or state.state in ("unknown", "unavailable"):
+            return None
+        return state.state == "home"
 
 
 class OccupiedBinarySensor(PropertyEntity, BinarySensorEntity):

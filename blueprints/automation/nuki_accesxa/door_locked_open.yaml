@@ -1,5 +1,5 @@
 blueprint:
-  name: Nuki Accès XA – Porte ouverte alors que verrouillée / Door open while locked
+  name: Nuki Accès XA – [🔑 Tous types / All types] Porte ouverte alors que verrouillée / Door open while locked
   description: >-
     Vous prévient lorsque le détecteur de porte signale une porte ouverte alors que la serrure est verrouillée (état inhabituel : porte forcée ou détecteur à recaler). L'événement nuki_accesxa_door_locked_open n'est émis qu'une fois tant que cet état dure. Aucun code n'y figure.
 

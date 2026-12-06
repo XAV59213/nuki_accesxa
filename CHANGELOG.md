@@ -4,6 +4,42 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Les notes sont rédigées en français ; chaque version porte un **résumé en anglais** (`> 🇬🇧`).
 *Notes are written in French; every version carries an English summary (`> 🇬🇧`).*
 
+## [Non publié]
+
+> 🇬🇧 **Unreleased — a real primary-home mode.** A primary home no longer looks like a rental: no stays, guests or bookings; instead family
+> presence (from `person` entities), "someone home", last opened by / at, one presence per member, groups Family / Carers / Friends /
+> Services with today's planned visits, last passage, missed visits and out-of-slot passages, an **Access plan** (month and week) instead
+> of the stays calendar, optional notifications (off by default), quick actions (suspend / resume, extend by N days). The card follows the
+> profiles attached to the selected home, created or adopted (adopted ones are full profiles in their group). Clear separation of the two
+> types (badge, device model, entities, blueprints tags, overview grouping); switching type is in Options → *Change a property's type*,
+> with registry migration. No release yet.
+
+### Ajouté
+
+- **Maison principale** : entités *Présence famille*, *Quelqu'un à la maison*, *Dernière ouverture par* / *à*, une présence par membre
+  (entités `person`, liste *Membres de la famille*), *Planning des accès* (calendrier). Aucune entité de location (Occupation, Prochaine
+  arrivée, Arrivée réelle, Séjour en cours, Occupé, Réservations) n'est créée, et celles qui existaient sont **retirées du registre**.
+- **Carte principale** : badge « Maison principale » / « Location » (icône et couleur propres), groupes Famille / Soignants / Amis / Services,
+  *Visites prévues aujourd'hui*, présence (famille : entité `person` ; autres : estimée d'après le journal), dernier passage, visites du
+  jour et de la semaine, visites manquées, passages hors créneau, œil du code, actions rapides (suspendre / reprendre, prolonger de 1 ou 7
+  jours). La carte suit **les profils rattachés à la maison choisie** (créés ou adoptés) ; un groupe vide est masqué ; les accès existants non
+  rattachés sont dans une liste repliée.
+- **Planning des accès** : la carte calendrier (`mode: auto|stays|plan`, `property`) et l'entité `calendar` remplacent les séjours pour une maison
+  principale : créneaux récurrents par groupe (couleurs), passages réels, visites manquées (✗), hors créneau (⚠) ; vues mois et semaine.
+  Commande WebSocket `nuki_accesxa/access_plan`.
+- **Changer le type d'un logement** (Options → *Changer le type d'un logement*), avec confirmation et migration du registre ; le type est demandé
+  **en premier** à la création, avec une explication.
+- **Notifications facultatives** (désactivées par défaut) : arrivée / départ d'un membre, passage hors créneau, visite manquée
+  (*Alertes de la maison*) ; événements `nuki_accesxa_family_presence` et `nuki_accesxa_household_alert` (sans code ni nom Nuki).
+- Service `extend_profile_access` (administrateur) ; blueprints *Arrivée ou départ d'un membre de la famille* et *Visite manquée ou passage hors
+  créneau* ; chaque blueprint porte une étiquette 🏠 Maison principale / 🧳 Location / 🔑 Tous types.
+- Vue d'ensemble : maisons principales d'abord, badge de type, résumé famille et groupes.
+
+### Modifié
+
+- Le modèle de l'appareil indique « Maison principale » ou « Location » ; une maison principale ne lit plus aucune réservation.
+- Un accès adopté apparaît dans la carte de sa maison comme un profil complet (plus dans la liste « importés / à adopter »).
+
 ## [0.9.0] — 2026-12-06
 
 > 🇬🇧 **Released 2026-12-06.** New overview card (`nuki-accesxa-overview-card`) with a 7/14-day timeline per property and a Status tab

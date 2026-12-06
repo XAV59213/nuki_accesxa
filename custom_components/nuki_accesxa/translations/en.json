@@ -10,7 +10,7 @@
       },
       "property": {
         "title": "Property",
-        "description": "Rental properties need a Home Assistant calendar (or an iCal URL). Primary residences need no calendar. Address and location are optional and used in welcome messages.",
+        "description": "Rental properties need a Home Assistant calendar (or an iCal URL). Primary homes need no calendar. Address and location are optional and used in welcome messages.",
         "data": {
           "name": "Property name",
           "smartlock_ids": "Locks",
@@ -26,7 +26,7 @@
         },
         "data_description": {
           "address": "Optional. Used for Google Maps / Waze / Apple Maps links.",
-          "location": "Defaults to your Home Assistant home for a primary residence; set one per rental property."
+          "location": "Defaults to your Home Assistant home for a primary home; set one per rental property."
         }
       },
       "more": {
@@ -52,8 +52,8 @@
         }
       },
       "residence": {
-        "title": "Type of property",
-        "description": "Choose per property (one property per lock if types differ). A primary residence uses recurring access profiles; a rental also handles guest stays from calendars.",
+        "title": "What kind of property?",
+        "description": "Choose first, because the two types do not work the same way (you can switch later in Options → Change a property's type).\n\n🏠 Primary home: family and visitors. Presence of the family, who opened last, groups (Family, Carers, Friends, Services), a weekly access plan, optional alerts. No calendar needed.\n\n🧳 Rental: guest stays from a calendar or an iCal URL, one Keypad code per stay, arrivals and departures, cleaning between stays.",
         "data": {
           "residence_type": "Type of property"
         }
@@ -112,6 +112,7 @@
         "menu_options": {
           "add_property": "Add a property",
           "edit_property": "Edit a property",
+          "change_type": "Change a property's type (rental ↔ primary home)",
           "remove_property": "Remove a property",
           "settings": "General settings",
           "add_profile": "Add an access profile",
@@ -122,8 +123,8 @@
         }
       },
       "add_property": {
-        "title": "Type of property",
-        "description": "Choose per property (one property per lock if types differ). A primary residence uses recurring access profiles; a rental also handles guest stays from calendars.",
+        "title": "What kind of property?",
+        "description": "Choose first, because the two types do not work the same way (you can switch later in Options → Change a property's type).\n\n🏠 Primary home: family and visitors. Presence of the family, who opened last, groups (Family, Carers, Friends, Services), a weekly access plan, optional alerts. No calendar needed.\n\n🧳 Rental: guest stays from a calendar or an iCal URL, one Keypad code per stay, arrivals and departures, cleaning between stays.",
         "data": {
           "residence_type": "Type of property"
         }
@@ -147,12 +148,16 @@
           "margin_after_min": "Margin after departure (min)",
           "create_days_before": "Create the code N days before arrival",
           "address": "Address (for welcome messages)",
-          "location": "Location"
+          "location": "Location",
+          "family_members": "Family members without a Keypad code (people)",
+          "household_notify": "Home alerts (none by default)"
         },
-        "description": "Rental properties need a Home Assistant calendar (or an iCal URL). Primary residences need no calendar. Address and location are optional and used in welcome messages.",
+        "description": "Rental properties need a Home Assistant calendar (or an iCal URL). Primary homes need no calendar. Address and location are optional and used in welcome messages.",
         "data_description": {
           "address": "Optional. Used for Google Maps / Waze / Apple Maps links.",
-          "location": "Defaults to your Home Assistant home for a primary residence; set one per rental property."
+          "location": "Defaults to your Home Assistant home for a primary home; set one per rental property.",
+          "family_members": "Optional. People counted in \"People at home\" in addition to those linked to a Family profile or to an existing access.",
+          "household_notify": "Choose which alerts to receive on your notification service. Arrivals of visitors use each profile's own \"Notify\" setting."
         }
       },
       "remove_property": {
@@ -210,12 +215,16 @@
           "margin_after_min": "Margin after departure (min)",
           "create_days_before": "Create the code N days before arrival",
           "address": "Address (for welcome messages)",
-          "location": "Location"
+          "location": "Location",
+          "family_members": "Family members without a Keypad code (people)",
+          "household_notify": "Home alerts (none by default)"
         },
-        "description": "Rental properties need a Home Assistant calendar (or an iCal URL). Primary residences need no calendar. Address and location are optional and used in welcome messages.",
+        "description": "Rental properties need a Home Assistant calendar (or an iCal URL). Primary homes need no calendar. Address and location are optional and used in welcome messages.",
         "data_description": {
           "address": "Optional. Used for Google Maps / Waze / Apple Maps links.",
-          "location": "Defaults to your Home Assistant home for a primary residence; set one per rental property."
+          "location": "Defaults to your Home Assistant home for a primary home; set one per rental property.",
+          "family_members": "Optional. People counted in \"People at home\" in addition to those linked to a Family profile or to an existing access.",
+          "household_notify": "Choose which alerts to receive on your notification service. Arrivals of visitors use each profile's own \"Notify\" setting."
         }
       },
       "add_profile": {
@@ -337,6 +346,28 @@
           "attach_calendar_apply": "Attach this source",
           "attach_calendar_source": "Change the source"
         }
+      },
+      "change_type": {
+        "title": "Change the property type",
+        "description": "Switch a property between a rental (guest stays) and a primary home (family and visitors). Your access profiles, existing access and Nuki codes are kept.",
+        "data": {
+          "property": "Property"
+        }
+      },
+      "change_type_form": {
+        "title": "New type — {property}",
+        "description": "Current type: {current}.",
+        "data": {
+          "residence_type": "New type"
+        }
+      },
+      "change_type_confirm": {
+        "title": "Switch {property} to: {to}",
+        "description": "{effects}\n\nPick \"Switch the type\" to apply; the integration reloads and creates or removes the entities concerned.",
+        "menu_options": {
+          "change_type_apply": "Switch the type",
+          "init": "Cancel"
+        }
       }
     },
     "error": {
@@ -349,7 +380,8 @@
       "turnover_profile_required": "Choose the cleaning profile.",
       "lock_shared": "Another property already uses one of these locks. Several properties on one lock are supported (each keeps its own codes), but never declare the same stay twice. Submit again to confirm.",
       "calendar_unreachable": "Source unreachable or unreadable: check the calendar or the URL.",
-      "already_attached": "This source is already attached to the property."
+      "already_attached": "This source is already attached to the property.",
+      "same_type": "This property already has this type."
     },
     "abort": {
       "no_property": "Add a property first.",
@@ -361,6 +393,9 @@
     "calendar": {
       "reservations": {
         "name": "Reservations"
+      },
+      "access_plan": {
+        "name": "Access plan"
       }
     },
     "binary_sensor": {
@@ -384,6 +419,12 @@
       },
       "continuous_mode": {
         "name": "Continuous mode"
+      },
+      "someone_home": {
+        "name": "Someone home"
+      },
+      "member_presence": {
+        "name": "{person} at home"
       }
     },
     "sensor": {
@@ -539,6 +580,15 @@
           "scheduled": "Scheduled",
           "expired": "Expired"
         }
+      },
+      "family_presence": {
+        "name": "People at home"
+      },
+      "last_opened_by": {
+        "name": "Last opened by"
+      },
+      "last_opened_at": {
+        "name": "Last opening"
       }
     },
     "switch": {
@@ -1041,6 +1091,24 @@
           "description": "Optional lock identifier."
         }
       }
+    },
+    "extend_profile_access": {
+      "name": "Extend a profile's access",
+      "description": "Push the end date of a profile (for example a friend's access) back by N days. Starts from today if the end date has passed or is empty. Administrators only.",
+      "fields": {
+        "property_id": {
+          "name": "Property",
+          "description": "Property identifier (slug of its name)."
+        },
+        "profile_id": {
+          "name": "Profile",
+          "description": "Identifier of the profile."
+        },
+        "days": {
+          "name": "Days",
+          "description": "Number of days to add (1 to 90)."
+        }
+      }
     }
   },
   "issues": {
@@ -1239,8 +1307,8 @@
     },
     "residence_type": {
       "options": {
-        "primary": "Primary residence (recurring access profiles)",
-        "rental": "Rental property (guest stays)"
+        "primary": "🏠 Primary home — family and visitors",
+        "rental": "🧳 Rental — guest stays"
       }
     },
     "opener_action": {
@@ -1250,6 +1318,13 @@
         "electric_strike": "Open (electric strike)",
         "activate_cm": "Continuous mode on",
         "deactivate_cm": "Continuous mode off"
+      }
+    },
+    "household_notify": {
+      "options": {
+        "family_presence": "Family arrivals and departures",
+        "out_of_hours": "Visitor passage outside the planned slot",
+        "missed_visit": "Expected visit not seen (doctor, nurse, cleaning, caretaker)"
       }
     }
   }

@@ -6,7 +6,8 @@ const NOC_I18N = {
   fr: {
     title: "Nuki Accès XA", loading: "Chargement…", error: "Erreur", no_property: "Aucun logement configuré.",
     tab_homes: "Logements", tab_status: "Statut",
-    occupied: "Occupé", free: "Libre", primary: "Résidence principale", until: "jusqu'au", nights: "nuit(s)",
+    hh: { home: "À la maison", nobody: "Personne", unknown: "Inconnu", last_open: "Dernière ouverture", never: "jamais", missed: "visite non constatée", family: "Famille", carers: "Soignants", friends: "Amis", services: "Services", other: "Autres", n: "{n} personne(s)", badge_primary: "Maison principale", badge_rental: "Location", sec_primary: "Maison principale", sec_rental: "Locations" },
+    occupied: "Occupé", free: "Libre", primary: "Maison principale", until: "jusqu'au", nights: "nuit(s)",
     arrival: "Prochaine arrivée", departure: "Départ", none: "—", in_days: "dans {n} j", today: "aujourd'hui", tomorrow: "demain",
     cleaning: "Ménage", no_cleaning: "Aucun ménage prévu", timeline: "{n} prochains jours", slot: "créneau(x)",
     profiles_active: "Accès actifs", codes: "Codes Keypad", limit: "limite", battery: "Batterie", door: "Porte", lock_state: "Serrure",
@@ -28,7 +29,8 @@ const NOC_I18N = {
   en: {
     title: "Nuki Accès XA", loading: "Loading…", error: "Error", no_property: "No property configured.",
     tab_homes: "Properties", tab_status: "Status",
-    occupied: "Occupied", free: "Vacant", primary: "Primary residence", until: "until", nights: "night(s)",
+    hh: { home: "At home", nobody: "Nobody", unknown: "Unknown", last_open: "Last opening", never: "never", missed: "visit not seen", family: "Family", carers: "Carers", friends: "Friends", services: "Services", other: "Other", n: "{n} people", badge_primary: "Primary home", badge_rental: "Rental", sec_primary: "Primary home", sec_rental: "Rentals" },
+    occupied: "Occupied", free: "Vacant", primary: "Primary home", until: "until", nights: "night(s)",
     arrival: "Next arrival", departure: "Departure", none: "—", in_days: "in {n} d", today: "today", tomorrow: "tomorrow",
     cleaning: "Cleaning", no_cleaning: "No cleaning planned", timeline: "Next {n} days", slot: "slot(s)",
     profiles_active: "Active access", codes: "Keypad codes", limit: "limit", battery: "Battery", door: "Door", lock_state: "Lock",
@@ -162,7 +164,8 @@ class NukiAccesXaOverviewCard extends HTMLElement {
     const rental = p.residence_type !== "primary";
     const cur = p.current, next = p.next;
     let head;
-    if (!rental) head = `<span class="chip">${t.primary}</span>`;
+    const badge = `<span class="chip tbadge ${rental ? "tr" : "tp"}"><ha-icon icon="${rental ? "mdi:bag-suitcase" : "mdi:home-heart"}"></ha-icon>${nocEsc(rental ? t.hh.badge_rental : t.hh.badge_primary)}</span>`;
+    if (!rental) head = "";
     else if (cur) head = `<span class="chip occ">${t.occupied} · ${t.until} ${nocEsc(this._fmtDate(cur.end))}</span>`;
     else head = `<span class="chip free">${t.free}</span>`;
     const facts = [];
@@ -172,11 +175,19 @@ class NukiAccesXaOverviewCard extends HTMLElement {
       const cl = this._slots.filter((x) => x.property_id === p.id && (x.turnover || x.kind === "cleaning")).sort((a, b) => (a.date + a.from).localeCompare(b.date + b.from));
       facts.push(`<div><span class="lb">${t.cleaning}</span><b>${cl.length ? `${cl.length} ${t.slot}` : t.none}</b><span class="muted">${cl.length ? nocEsc(`${this._fmtDate(cl[0].date + "T12:00:00")} ${cl[0].from}`) : t.no_cleaning}</span></div>`);
     }
+    let family = "";
+    if (!rental && p.household) {
+      const hh = p.household, H = t.hh, fam = hh.family || {}, lo = hh.last_opening;
+      const homeTxt = fam.someone_home == null ? H.unknown : fam.count ? `${nocFill(H.n, { n: fam.count })}${fam.names?.length ? " · " + nocEsc(fam.names.join(", ")) : ""}` : H.nobody;
+      facts.push(`<div><span class="lb">${H.home}</span><b>${homeTxt}</b></div>`);
+      facts.push(`<div><span class="lb">${H.last_open}</span><b>${lo ? nocEsc(lo.who) : H.never}</b>${lo ? `<span class="muted">${nocEsc(this._fmtDateTime(lo.when))}</span>` : ""}</div>`);
+      family = (hh.groups || []).length ? `<div class="pr">${hh.groups.map((g) => `<span class="chip ${g.missed ? "bad" : ""}">${nocEsc(H[g.id] || g.id)} ${g.present}/${g.total}${g.missed ? " · " + nocEsc(H.missed) : ""}</span>`).join("")}</div>` : "";
+    }
     const act = (p.profiles || []).filter((x) => x.status === "active");
     const profs = act.length ? `<div class="pr"><span class="lb">${t.profiles_active}</span>${act.map((x) => `<span class="chip">${nocEsc(x.label)}</span>`).join("")}</div>` : "";
     const locks = this._config.show_locks ? (p.locks || []).map((id) => this._lockHtml(id, ov, t)).join("") : "";
-    return `<section class="home"><div class="hh"><h3><ha-icon icon="${rental ? "mdi:home-city" : "mdi:home"}"></ha-icon>${nocEsc(p.name)}</h3>${head}</div>
-      ${facts.length ? `<div class="facts">${facts.join("")}</div>` : ""}${rental ? this._timeline(p, this._stays, this._slots, t) : ""}${profs}${locks}</section>`;
+    return `<section class="home ${rental ? "rt" : "pm"}"><div class="hh"><h3><ha-icon icon="${rental ? "mdi:key-variant" : "mdi:home-heart"}"></ha-icon>${nocEsc(p.name)}</h3><span class="hbadges">${badge}${head}</span></div>
+      ${facts.length ? `<div class="facts">${facts.join("")}</div>` : ""}${rental ? this._timeline(p, this._stays, this._slots, t) : ""}${family}${rental ? profs : ""}${locks}</section>`;
   }
   _barHtml(v, max, level) { return `<span class="cb big ${level || ""}"><i style="width:${Math.min(100, Math.round(v / Math.max(1, max) * 100))}%"></i></span>`; }
   _statusHtml(t) {
@@ -222,6 +233,9 @@ class NukiAccesXaOverviewCard extends HTMLElement {
       .tabs button.on{background:var(--a);color:var(--text-primary-color,#fff)}
       .home{border:1px solid var(--divider-color);border-radius:12px;padding:12px;margin-bottom:12px;background:var(--card-background-color)}
       .home:last-child{margin-bottom:0}
+      .home.pm{border-left:4px solid #2e7d32}.home.rt{border-left:4px solid #ef6c00}
+      .tbadge{color:#fff;font-weight:600}.tbadge.tp{background:#2e7d32}.tbadge.tr{background:#ef6c00}
+      .hbadges{display:inline-flex;gap:6px;flex-wrap:wrap}.sect{margin:10px 0 6px;font-size:.78rem;text-transform:uppercase;letter-spacing:.05em;color:var(--secondary-text-color)}
       .hh{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
       .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:10px}
       .facts>div{display:flex;flex-direction:column;gap:2px}
@@ -264,7 +278,12 @@ class NukiAccesXaOverviewCard extends HTMLElement {
     else if (!this._ov && !this._error) body = `<div class="muted">${t.loading}</div>`;
     else if (!this._ov) body = `<div class="err">${t.error}: ${nocEsc(this._error)}</div>`;
     else if (!this._ov.properties.length) body = `<div class="muted">${t.no_property}</div>`;
-    else body = this._ov.properties.map((p) => this._homeHtml(p, this._ov, t)).join("");
+    else {
+      // Maisons principales d'abord, puis locations ; les intitulés de section n'apparaissent que si les deux types coexistent.
+      const prim = this._ov.properties.filter((p) => p.residence_type === "primary"), rent = this._ov.properties.filter((p) => p.residence_type !== "primary");
+      const mixed = prim.length && rent.length;
+      body = [[prim, t.hh.sec_primary], [rent, t.hh.sec_rental]].filter(([l]) => l.length).map(([l, name]) => (mixed ? `<div class="sect">${nocEsc(name)}</div>` : "") + l.map((p) => this._homeHtml(p, this._ov, t)).join("")).join("");
+    }
     const tabs = this._config.show_tabs ? `<div class="tabs"><button data-tab="homes" class="${tab === "homes" ? "on" : ""}">${t.tab_homes}</button><button data-tab="status" class="${tab === "status" ? "on" : ""}">${t.tab_status}</button></div>` : "";
     const title = this._config.title ?? t.title;
     this.shadowRoot.innerHTML = `${style}<ha-card><div class="hd"><h2>${nocEsc(title)}</h2>${tabs}</div>${body}${this._error && this._ov ? `<div class="err">${nocEsc(this._error)}</div>` : ""}</ha-card>`;

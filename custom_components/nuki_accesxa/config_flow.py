@@ -24,6 +24,7 @@ from .const import (
     DEFAULT_ACTIVITY_INTERVAL, DEFAULT_ARRIVAL_INTERVAL, OCCUPIED_CALENDAR, OCCUPIED_REAL,
     CONF_LOCKS, CONF_MARGIN_AFTER, CONF_MARGIN_BEFORE, CONF_NOTIFY_SERVICE, CONF_PREFIX,
     CONF_PROP_ID, CONF_PROP_NAME, CONF_PROPERTIES, CONF_SCAN_INTERVAL, CONF_TOKEN,
+    CONF_FAMILY_MEMBERS, CONF_HOUSEHOLD_NOTIFY, CONF_IGNORE_PATTERNS, HOUSEHOLD_NOTIFY,
     DEFAULT_CHECKIN, DEFAULT_CHECKOUT, DEFAULT_CREATE_DAYS, DEFAULT_MARGIN_AFTER,
     DEFAULT_MARGIN_BEFORE, DEFAULT_PREFIX, DEFAULT_SCAN_INTERVAL, DOMAIN, NUKI_NAME_MAX,
     CONF_ADDRESS, CONF_LOCATION, CONF_PROFILES, CONF_RESIDENCE_TYPE, RESIDENCE_PRIMARY, RESIDENCE_RENTAL,
@@ -79,6 +80,13 @@ def _property_schema(
     else:
         fields[vol.Required(CONF_CREATE_DAYS, default=d.get(CONF_CREATE_DAYS, DEFAULT_CREATE_DAYS))] = vol.All(
             vol.Coerce(int), vol.Range(min=0, max=30))
+        # Famille sans code Keypad (enfants…) et alertes facultatives de la maison (aucune par défaut)
+        fields[vol.Optional(CONF_FAMILY_MEMBERS, description={"suggested_value": d.get(CONF_FAMILY_MEMBERS) or []})] = (
+            selector.EntitySelector(selector.EntitySelectorConfig(domain="person", multiple=True)))
+        fields[vol.Optional(CONF_HOUSEHOLD_NOTIFY, description={"suggested_value": d.get(CONF_HOUSEHOLD_NOTIFY) or []})] = (
+            selector.SelectSelector(selector.SelectSelectorConfig(
+                options=list(HOUSEHOLD_NOTIFY), multiple=True, translation_key="household_notify",
+                mode=selector.SelectSelectorMode.LIST)))
     # Emplacement : adresse (pour les messages d'accueil) + coordonnées ; zone.home par défaut pour la résidence principale
     stored = d.get(CONF_LOCATION)
     if stored:
@@ -129,6 +137,15 @@ def _normalize_property(user_input: dict[str, Any], residence: str, previous: di
     for extra in (CONF_TURNOVER, CONF_PROFILE_DEVICES):  # réglages faits dans l'étape « Ménage & appareils »
         if extra in (previous or {}):
             prop[extra] = previous[extra]
+    if residence == RESIDENCE_PRIMARY:  # sources de location conservées (inutilisées) pour pouvoir revenir en arrière
+        for extra in (CONF_CALENDAR_ENTITIES, CONF_ICAL_URLS, CONF_CHECKIN, CONF_CHECKOUT, CONF_MARGIN_BEFORE,
+                      CONF_MARGIN_AFTER, CONF_IGNORE_PATTERNS):
+            if extra in (previous or {}) and extra not in prop:
+                prop[extra] = previous[extra]
+    elif residence == RESIDENCE_RENTAL:
+        for extra in (CONF_FAMILY_MEMBERS, CONF_HOUSEHOLD_NOTIFY):
+            if extra in (previous or {}) and extra not in prop:
+                prop[extra] = previous[extra]
     return prop
 
 
@@ -351,7 +368,7 @@ class NukiAccesOptionsFlow(OptionsFlowWithReload):
         return self.async_show_menu(
             step_id="init",
             menu_options=[
-                "add_property", "edit_property", "attach_calendar", "remove_property",
+                "add_property", "edit_property", "change_type", "attach_calendar", "remove_property",
                 "add_profile", "edit_profile", "remove_profile", "turnover", "settings",
             ],
         )
@@ -421,6 +438,62 @@ class NukiAccesOptionsFlow(OptionsFlowWithReload):
             data_schema=_property_schema(self._locks, residence, _home(self.hass), user_input or current),
             errors=errors,
         )
+
+    # ------------------------------------------------------------------ changer le type de logement (migration)
+    async def async_step_change_type(self, user_input: dict[str, Any] | None = None) -> Any:
+        """Étape 1 : choisir le logement dont on veut changer le type (location ↔ résidence principale)."""
+        if not self._props():
+            return self.async_abort(reason="no_property")
+        if user_input is not None:
+            self._edit_id = user_input["property"]
+            return await self.async_step_change_type_form()
+        return self.async_show_form(
+            step_id="change_type",
+            data_schema=vol.Schema({vol.Required("property"): selector.SelectSelector(
+                selector.SelectSelectorConfig(options=self._property_options()))}),
+        )
+
+    def _edit_prop(self) -> dict[str, Any]:
+        return next(p for p in self._props() if p[CONF_PROP_ID] == self._edit_id)
+
+    async def async_step_change_type_form(self, user_input: dict[str, Any] | None = None) -> Any:
+        """Étape 2 : nouveau type (le type actuel est indiqué dans la description)."""
+        current = self._edit_prop()
+        now_type = current.get(CONF_RESIDENCE_TYPE, RESIDENCE_RENTAL)
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            self._residence = user_input[CONF_RESIDENCE_TYPE]
+            if self._residence == now_type:
+                errors["base"] = "same_type"
+            else:
+                return await self.async_step_change_type_confirm()
+        other = RESIDENCE_RENTAL if now_type == RESIDENCE_PRIMARY else RESIDENCE_PRIMARY
+        return self.async_show_form(
+            step_id="change_type_form", data_schema=_residence_schema(other), errors=errors,
+            description_placeholders={"property": current[CONF_PROP_NAME], "current": tr(self.hass.config.language, f"type_{now_type}")},
+        )
+
+    async def async_step_change_type_confirm(self, user_input: dict[str, Any] | None = None) -> Any:
+        """Étape 3 : ce qui change, puis confirmation ou annulation."""
+        current = self._edit_prop()
+        lang = self.hass.config.language
+        guests = ""
+        if self._residence == RESIDENCE_PRIMARY:
+            main = getattr(getattr(self.config_entry, "runtime_data", None), "main", None)
+            state = ((main.data or {}).get(current[CONF_PROP_ID]) if main else None)
+            count = len(state.code_status) if state else 0
+            guests = tr(lang, "type_guests", count=count) if count else tr(lang, "type_no_guests")
+        effects = tr(lang, f"type_effects_{self._residence}", guests=guests)
+        return self.async_show_menu(
+            step_id="change_type_confirm", menu_options=["change_type_apply", "init"],
+            description_placeholders={
+                "property": current[CONF_PROP_NAME], "to": tr(lang, f"type_{self._residence}"), "effects": effects},
+        )
+
+    async def async_step_change_type_apply(self, user_input: dict[str, Any] | None = None) -> Any:
+        """Étape 4 : enregistre le nouveau type ; le rechargement crée / retire les entités concernées."""
+        props = [{**p, CONF_RESIDENCE_TYPE: self._residence} if p[CONF_PROP_ID] == self._edit_id else p for p in self._props()]
+        return self._save(**{CONF_PROPERTIES: props})
 
     # ------------------------------------------------------------------ rattacher un calendrier (import guidé)
     def _rental_options(self) -> list[selector.SelectOptionDict]:

@@ -9,7 +9,8 @@ const NCC_I18N = {
     err: { no_code: "Aucun code pour ce séjour", not_found: "Logement introuvable" }, show_code: "Afficher le code", hide_code: "Masquer", not_yet: "pas encore", stay: "Séjour", close: "Fermer",
     unmanaged: "Séjour non géré par l'intégration (aucun code associé)", loading: "Chargement…", no_entities: "Aucun calendrier configuré", profiles: "Intervenants", turnover: "Ménage entre séjours", kind: { cleaning: "Ménage", doctor: "Médecin", nurse: "Infirmière", guardian: "Gardien", friends: "Amis", family: "Famille", custom: "Personnalisé" },
     st: { planned: "Planifié", active: "Actif", deleted: "Supprimé", pending: "En attente", none: "Aucun" },
-    ed: { title: "Titre", entities: "Calendriers", show_occupancy: "Résumé d'occupation", show_legend: "Légende", show_profiles: "Créneaux des intervenants", language: "Langue", auto: "Automatique", name: "Nom", color: "Couleur", property_id: "Id logement (optionnel)" },
+    plan: { title: "Planning des accès", month: "Mois", week: "Semaine", prev_w: "Semaine précédente", next_w: "Semaine suivante", planned: "Créneau prévu", visit: "Passage", missed: "Visite manquée", outside: "Hors créneau", none: "Aucun créneau planifié sur cette période.", more: "de plus", family: "Famille", carers: "Soignants", friends: "Amis", services: "Services", other: "Autres", badge: "Maison principale" },
+    ed: { property: "Maison (optionnel)", mode: "Affichage", mode_auto: "Automatique", mode_stays: "Séjours (location)", mode_plan: "Planning des accès (maison principale)", title: "Titre", entities: "Calendriers", show_occupancy: "Résumé d'occupation", show_legend: "Légende", show_profiles: "Créneaux des intervenants", language: "Langue", auto: "Automatique", name: "Nom", color: "Couleur", property_id: "Id logement (optionnel)" },
   },
   en: {
     title: "Stays", today: "Today", prev: "Previous month", next: "Next month", occupancy: "Occupancy", nights: "nights",
@@ -17,9 +18,11 @@ const NCC_I18N = {
     err: { no_code: "No code for this stay", not_found: "Property not found" }, show_code: "Show code", hide_code: "Hide", not_yet: "not yet", stay: "Stay", close: "Close",
     unmanaged: "Stay not managed by the integration (no code attached)", loading: "Loading…", no_entities: "No calendar configured", profiles: "Visitors & services", turnover: "Cleaning between stays", kind: { cleaning: "Cleaning", doctor: "Doctor", nurse: "Nurse", guardian: "Caretaker", friends: "Friends", family: "Family", custom: "Custom" },
     st: { planned: "Planned", active: "Active", deleted: "Deleted", pending: "Pending", none: "None" },
-    ed: { title: "Title", entities: "Calendars", show_occupancy: "Occupancy summary", show_legend: "Legend", show_profiles: "Access profile slots", language: "Language", auto: "Automatic", name: "Name", color: "Color", property_id: "Property id (optional)" },
+    plan: { title: "Access plan", month: "Month", week: "Week", prev_w: "Previous week", next_w: "Next week", planned: "Planned slot", visit: "Visit", missed: "Missed visit", outside: "Outside slot", none: "No slot planned in this period.", more: "more", family: "Family", carers: "Carers", friends: "Friends", services: "Services", other: "Other", badge: "Primary home" },
+    ed: { property: "Home (optional)", mode: "Display", mode_auto: "Automatic", mode_stays: "Stays (rental)", mode_plan: "Access plan (primary home)", title: "Title", entities: "Calendars", show_occupancy: "Occupancy summary", show_legend: "Legend", show_profiles: "Access profile slots", language: "Language", auto: "Automatic", name: "Name", color: "Color", property_id: "Property id (optional)" },
   },
 };
+const NCC_GROUP_COLORS = { family: "#43a047", carers: "#e53935", friends: "#fb8c00", services: "#1e88e5", other: "#8e24aa" };
 const NCC_COLORS = ["#2196f3", "#ff7043", "#43a047", "#8e24aa", "#fbc02d", "#00acc1", "#e91e63", "#6d4c41"];
 const nccEsc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 /* Format des dates : langue de l'interface Home Assistant (hass.locale.language, ex. « fr », « en-GB ») ou « language » de la carte,
@@ -53,11 +56,11 @@ class NukiAccesXaCalendarCard extends HTMLElement {
   constructor() {
     super(); this.attachShadow({ mode: "open" });
     const n = new Date(); this._month = new Date(n.getFullYear(), n.getMonth(), 1, 12);
-    this._stays = []; this._slots = []; this._sel = null; this._code = null; this._loadedKey = null; this._error = null;
+    this._stays = []; this._slots = []; this._plan = null; this._view = "month"; this._anchor = nccDay(n); this._isPlan = false; this._sel = null; this._code = null; this._loadedKey = null; this._error = null;
   }
   setConfig(config) {
     const ents = (config.entities || (config.entity ? [config.entity] : [])).map((e, i) => typeof e === "string" ? { entity: e } : { ...e });
-    this._config = { show_occupancy: true, show_legend: true, show_profiles: true, ...config, entities: ents.map((e, i) => ({ color: NCC_COLORS[i % NCC_COLORS.length], ...e })) };
+    this._config = { show_occupancy: true, show_legend: true, show_profiles: true, mode: "auto", ...config, entities: ents.map((e, i) => ({ color: NCC_COLORS[i % NCC_COLORS.length], ...e })) };
     this._loadedKey = null; this._render(); if (this._hass) this._load();
   }
   set hass(hass) { const first = !this._hass; this._hass = hass; if (first) this._load(); }
@@ -78,6 +81,10 @@ class NukiAccesXaCalendarCard extends HTMLElement {
   }
   async _load() {
     if (!this._hass || !this._config) return;
+    const mode = this._config.mode || "auto";
+    // Maison principale : pas de séjours, le planning des accès remplace le calendrier (auto : aucune entité calendrier présente).
+    this._isPlan = mode === "plan" || (mode === "auto" && !this._config.entities.some((e) => this._hass.states?.[e.entity]));
+    if (this._isPlan) return this._loadPlan();
     const r = this._range(); const key = `${nccKey(r.start)}|${this._config.entities.map((e) => e.entity).join(",")}`;
     if (key === this._loadedKey) return; this._loadedKey = key;
     this._error = null;
@@ -107,6 +114,74 @@ class NukiAccesXaCalendarCard extends HTMLElement {
     }));
     out.sort((a, b) => a.first - b.first || a.idx - b.idx);
     this._stays = out; this._render();
+  }
+  _planRange() {
+    if (this._view === "week") { const a = nccAdd(this._anchor, -((this._anchor.getDay() + 6) % 7)); return { start: a, end: nccAdd(a, 7), weeks: 1 }; }
+    const r = this._range(); return { start: r.start, end: r.end, weeks: r.weeks, first: r.first };
+  }
+  async _loadPlan(force = false) {
+    const r = this._planRange(); const key = `plan|${nccKey(r.start)}|${nccKey(r.end)}|${this._config.property || ""}`;
+    if (!force && key === this._loadedKey) return; this._loadedKey = key; this._error = null;
+    try {
+      const res = await this._hass.callWS({ type: "nuki_accesxa/access_plan", start: nccIso(r.start), end: nccIso(r.end), ...(this._config.property ? { property_id: this._config.property } : {}) });
+      const plans = res.plans || [];
+      this._plan = { name: plans.length === 1 ? plans[0].property_name : "", slots: plans.flatMap((x) => x.slots), visits: plans.flatMap((x) => x.visits), found: plans.length };
+    } catch (e) { this._plan = { name: "", slots: [], visits: [], found: 0 }; this._error = e?.message || String(e); }
+    this._render();
+  }
+  _setView(v) { this._view = v; this._sel = null; this._loadedKey = null; this._load(); this._render(); }
+  _planStep(d) {
+    if (this._view === "week") this._anchor = nccAdd(this._anchor, 7 * d);
+    else this._month = new Date(this._month.getFullYear(), this._month.getMonth() + d, 1, 12);
+    this._load(); this._render();
+  }
+  _planToday() { const n = new Date(); this._anchor = nccDay(n); this._month = new Date(n.getFullYear(), n.getMonth(), 1, 12); this._load(); this._render(); }
+  _planChip(sl, t, kind) {
+    const c = NCC_GROUP_COLORS[sl.group] || NCC_GROUP_COLORS.other;
+    if (kind === "visit") return `<div class="pv${sl.outside ? " out" : ""}" style="border-color:${c}" title="${nccEsc(sl.label)} · ${nccEsc(t.visit)}${sl.outside ? " · " + nccEsc(t.outside) : ""}">● ${nccEsc(new Date(sl.at).toLocaleTimeString(nccLocale(this._hass, this._config), nccDt(this._hass, { hour: "2-digit", minute: "2-digit" })))} ${nccEsc(sl.label)}${sl.outside ? " ⚠" : ""}</div>`;
+    return `<div class="ps${sl.missed ? " miss" : ""}" style="background:${c}" title="${nccEsc(sl.label)} · ${nccEsc(sl.from)}–${nccEsc(sl.until)}${sl.missed ? " · " + nccEsc(t.missed) : ""}">${nccEsc(this._view === "week" ? sl.from : sl.from.slice(0, 2) + "h")} ${nccEsc(sl.label)}${sl.missed ? " ✗" : ""}</div>`;
+  }
+  _renderPlan(style, tt, lang) {
+    const t = tt.plan, pl = this._plan || { slots: [], visits: [] }, today = nccKey(new Date());
+    const r = this._planRange(), week = this._view === "week";
+    const first = week ? r.start : r.first;
+    const label = week ? `${r.start.toLocaleDateString(lang, { day: "numeric", month: "short" })} – ${nccAdd(r.end, -1).toLocaleDateString(lang, { day: "numeric", month: "short", year: "numeric" })}` : r.first.toLocaleDateString(lang, { month: "long", year: "numeric" });
+    const dows = Array.from({ length: 7 }, (_, i) => nccAdd(r.start, i).toLocaleDateString(lang, { weekday: "short" }));
+    const items = (d, max) => {
+      const k = nccKey(d), sl = pl.slots.filter((x) => x.date === k), vs = pl.visits.filter((x) => x.date === k);
+      const all = [...sl.map((x) => this._planChip(x, t, "slot")), ...vs.map((x) => this._planChip(x, t, "visit"))];
+      return all.slice(0, max).join("") + (all.length > max ? `<div class="pmore">+${all.length - max} ${t.more}</div>` : "");
+    };
+    let grid = "";
+    for (let w = 0; w < r.weeks; w++) {
+      grid += `<div class="pweek">${Array.from({ length: 7 }, (_, i) => { const d = nccAdd(r.start, w * 7 + i), off = !week && d.getMonth() !== first.getMonth();
+        return `<div class="pday${off ? " off" : ""}${nccKey(d) === today ? " today" : ""}"><div class="pn">${week ? d.toLocaleDateString(lang, { weekday: "short", day: "numeric" }) : d.getDate()}</div>${items(d, week ? 30 : 3)}</div>`; }).join("")}</div>`;
+    }
+    const used = new Set([...pl.slots, ...pl.visits].map((x) => x.group));
+    const legend = ["family", "carers", "friends", "services", "other"].filter((g) => used.has(g)).map((g) => `<span><span class="dot" style="background:${NCC_GROUP_COLORS[g]}"></span>${t[g]}</span>`).join("") +
+      (pl.visits.length ? `<span>● ${t.visit}</span>` : "") + (pl.slots.some((x) => x.missed) ? `<span>✗ ${t.missed}</span>` : "") + (pl.visits.some((x) => x.outside) ? `<span>⚠ ${t.outside}</span>` : "");
+    const pstyle = `<style>
+      .hd h2{text-transform:none}.badge{display:inline-flex;align-items:center;gap:4px;font-size:.72rem;padding:2px 8px;border-radius:10px;background:#43a047;color:#fff;margin-left:8px;font-weight:500}
+      .seg{display:inline-flex;border-radius:8px;overflow:hidden;margin-right:6px} .seg .nav{border-radius:0} .seg .nav.on{background:var(--primary-color);color:var(--text-primary-color,#fff)}
+      .pweek{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--divider-color)}
+      .pday{min-height:${week ? 120 : 78}px;padding:2px 3px;border-left:1px solid var(--divider-color);overflow:hidden} .pday:first-child{border-left:0}
+      .pday.off{background:color-mix(in srgb,var(--secondary-background-color) 55%,transparent)} .pday.today{box-shadow:inset 0 0 0 2px var(--primary-color)}
+      .pn{font-size:.76rem;color:var(--secondary-text-color);margin-bottom:2px} .pday.today .pn{color:var(--primary-color);font-weight:700}
+      .ps{font-size:.66rem;line-height:15px;color:#fff;border-radius:4px;padding:0 4px;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .ps.miss{background-image:repeating-linear-gradient(45deg,rgba(0,0,0,.28),rgba(0,0,0,.28) 4px,transparent 4px,transparent 8px)}
+      .pv{font-size:.66rem;line-height:14px;border-left:3px solid;padding:0 3px;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--primary-text-color)} .pv.out{background:color-mix(in srgb,var(--warning-color,#ffa600) 28%,transparent)}
+      .pmore{font-size:.64rem;color:var(--secondary-text-color)}
+    </style>`;
+    this.shadowRoot.innerHTML = `${style}${pstyle}<ha-card>
+      <div class="hd"><h2>${nccEsc(this._config.title ?? t.title)}${pl.name ? ` · ${nccEsc(pl.name)}` : ""} <span class="badge"><ha-icon icon="mdi:home-heart" style="--mdc-icon-size:14px"></ha-icon>${t.badge}</span></h2>
+        <span class="seg"><button class="nav ${week ? "" : "on"}" data-view="month">${t.month}</button><button class="nav ${week ? "on" : ""}" data-view="week">${t.week}</button></span>
+        <button class="nav" data-pn="-1" title="${week ? t.prev_w : tt.prev}">‹</button><button class="nav" data-pn="0">${tt.today}</button><button class="nav" data-pn="1" title="${week ? t.next_w : tt.next}">›</button></div>
+      <div class="muted" style="margin-bottom:6px;text-transform:capitalize">${nccEsc(label)}</div>
+      <div class="dows">${dows.map((d) => `<div>${nccEsc(d)}</div>`).join("")}</div>${grid}
+      ${pl.slots.length || pl.visits.length ? "" : `<div class="muted" style="margin-top:8px">${t.none}</div>`}
+      ${legend ? `<div class="legend">${legend}</div>` : ""}${this._error ? `<div class="err">${nccEsc(this._error)}</div>` : ""}</ha-card>`;
+    this.shadowRoot.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => this._setView(b.dataset.view)));
+    this.shadowRoot.querySelectorAll("[data-pn]").forEach((b) => b.addEventListener("click", () => { const n = Number(b.dataset.pn); n === 0 ? this._planToday() : this._planStep(n); }));
   }
   _nav(delta) { this._month = new Date(this._month.getFullYear(), this._month.getMonth() + delta, 1, 12); this._sel = null; this._code = null; this._load(); this._render(); }
   _today() { const n = new Date(); this._month = new Date(n.getFullYear(), n.getMonth(), 1, 12); this._sel = null; this._load(); this._render(); }
@@ -173,6 +248,7 @@ class NukiAccesXaCalendarCard extends HTMLElement {
       .muted{color:var(--secondary-text-color);font-size:.88rem} .err{color:var(--error-color,#db4437);font-size:.85rem;margin-top:6px}
       button.sec{font:inherit;cursor:pointer;border:0;border-radius:8px;padding:6px 12px;margin-top:6px;background:var(--primary-color);color:var(--text-primary-color,#fff)}
     </style>`;
+    if (this._isPlan) return this._renderPlan(style, t, lang);
     if (!this._config.entities.length) { this.shadowRoot.innerHTML = `${style}<ha-card><div class="muted">${t.no_entities}</div></ha-card>`; return; }
     const r = this._range(), today = nccKey(new Date());
     const monthLabel = r.first.toLocaleDateString(lang, { month: "long", year: "numeric" });
@@ -233,19 +309,24 @@ class NukiAccesXaCalendarCard extends HTMLElement {
 
 class NukiAccesXaCalendarCardEditor extends HTMLElement {
   setConfig(config) { this._config = config; this._render(); }
-  set hass(h) { this._hass = h; if (this._form) this._form.hass = h; }
+  set hass(h) {
+    this._hass = h;
+    if (!this._overview && !this._asked) { this._asked = true; h.callWS({ type: "nuki_accesxa/overview" }).then((o) => { this._overview = o; this._render(); }).catch(() => {}); }
+    if (this._form) this._form.hass = h;
+  }
   _fire(cfg) { this._config = cfg; this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: cfg }, bubbles: true, composed: true })); }
   _ents() { return (this._config.entities || []).map((e, i) => typeof e === "string" ? { entity: e, color: NCC_COLORS[i % NCC_COLORS.length] } : e); }
   _render() {
     if (!this._config) return;
     const t = NCC_I18N[nccLang(this._hass, this._config)].ed;
+    const props = (this._overview?.properties || []).map((p) => ({ value: p.id, label: p.name }));
     if (!this._form) {
       this._form = document.createElement("ha-form"); this.appendChild(this._form);
       this._rows = document.createElement("div"); this._rows.style.marginTop = "12px"; this.appendChild(this._rows);
       this._form.addEventListener("value-changed", (ev) => {
         const v = ev.detail.value; const old = this._ents();
         const entities = (v.entities || []).map((e, i) => old.find((o) => o.entity === e) || { entity: e, color: NCC_COLORS[i % NCC_COLORS.length] });
-        const next = { ...this._config, title: v.title || undefined, show_occupancy: v.show_occupancy, show_legend: v.show_legend, show_profiles: v.show_profiles, language: v.language || undefined, entities };
+        const next = { ...this._config, property: v.property || undefined, mode: v.mode && v.mode !== "auto" ? v.mode : undefined, title: v.title || undefined, show_occupancy: v.show_occupancy, show_legend: v.show_legend, show_profiles: v.show_profiles, language: v.language || undefined, entities };
         Object.keys(next).forEach((k) => next[k] === undefined && delete next[k]); this._fire(next);
       });
     }
@@ -253,11 +334,13 @@ class NukiAccesXaCalendarCardEditor extends HTMLElement {
     this._form.computeLabel = (s) => t[s.name] || s.name;
     this._form.schema = [
       { name: "title", selector: { text: {} } },
+      { name: "mode", selector: { select: { options: [{ value: "auto", label: t.mode_auto }, { value: "stays", label: t.mode_stays }, { value: "plan", label: t.mode_plan }], mode: "dropdown" } } },
+      { name: "property", selector: { select: { options: [{ value: "", label: t.mode_auto }, ...props], mode: "dropdown" } } },
       { name: "entities", selector: { entity: { domain: "calendar", multiple: true } } },
       { type: "grid", name: "", schema: [{ name: "show_occupancy", selector: { boolean: {} } }, { name: "show_legend", selector: { boolean: {} } }, { name: "show_profiles", selector: { boolean: {} } }] },
       { name: "language", selector: { select: { options: [{ value: "", label: t.auto }, { value: "fr", label: "Français" }, { value: "en", label: "English" }], mode: "dropdown" } } },
     ];
-    this._form.data = { show_occupancy: true, show_legend: true, show_profiles: true, language: "", ...this._config, entities: this._ents().map((e) => e.entity) };
+    this._form.data = { show_occupancy: true, show_legend: true, show_profiles: true, language: "", mode: "auto", property: "", ...this._config, entities: this._ents().map((e) => e.entity) };
     this._rows.innerHTML = this._ents().map((e, i) => `<div style="display:flex;gap:8px;align-items:center;margin:6px 0">
       <span style="flex:0 0 38%;overflow:hidden;text-overflow:ellipsis;font-size:.85rem">${nccEsc(e.entity)}</span>
       <input data-i="${i}" data-f="name" placeholder="${nccEsc(t.name)}" value="${nccEsc(e.name || "")}" style="flex:1;min-width:0">
@@ -276,6 +359,6 @@ customElements.get("nuki-accesxa-calendar-card-editor") || customElements.define
 window.customCards = window.customCards || [];
 if (!window.customCards.some((c) => c.type === "nuki-accesxa-calendar-card")) {
   window.customCards.push({ type: "nuki-accesxa-calendar-card", name: "Nuki Accès XA — Calendar / Calendrier", preview: true, documentationURL: "https://github.com/XAV59213/nuki_accesxa",
-    description: "Monthly view of stays: coloured bands per property, details, occupancy. / Vue mensuelle des séjours : bandes colorées par logement, détail, occupation." });
+    description: "Rentals: monthly view of stays. Primary home: access plan (month and week) of the attached profiles. / Locations : vue mensuelle des séjours. Maison principale : planning des accès (mois et semaine) des profils rattachés." });
 }
 console.info(`%c NUKI-ACCESXA-CALENDAR-CARD %c ${NCC_VERSION} `, "color:#fff;background:#ff7043;font-weight:700", "color:#ff7043;background:#fff");

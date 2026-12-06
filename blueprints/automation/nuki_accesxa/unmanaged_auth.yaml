@@ -1,5 +1,5 @@
 blueprint:
-  name: Nuki Accès XA – Nouvelle autorisation hors intégration / New authorization outside the integration
+  name: Nuki Accès XA – [🔑 Tous types / All types] Nouvelle autorisation hors intégration / New authorization outside the integration
   description: >-
     Vous prévient lorsqu'une autorisation (compte de l'appli, code Keypad, télécommande, badge) est créée en dehors de Nuki Accès XA — typiquement depuis l'application Nuki. Aucun code n'est inclus. Le nom n'apparaît que s'il est présent dans l'événement (option « Afficher les noms des autorisations »).
 

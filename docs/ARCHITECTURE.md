@@ -66,7 +66,7 @@ catégories du Marketplace (`categories`) non renseignées faute de liste de ré
 
 Le type est choisi **par logement**, dès le début du config flow (et à l'ajout d'un logement dans les options) :
 
-| | Résidence principale | Résidence en location |
+| | Maison principale | Location |
 |---|---|---|
 | Source de réservations | aucune | calendrier HA (recommandé) et/ou URL iCal |
 | Codes voyageurs | non | un code par séjour (`NA-VOY-`) |
@@ -74,6 +74,20 @@ Le type est choisi **par logement**, dès le début du config flow (et à l'ajou
 | Emplacement | `zone.home` par défaut | adresse et coordonnées par logement |
 
 Pour des types différents selon la serrure, créer un logement par serrure.
+
+### Maison principale : modules et règles
+
+- `household.py` (pur, sans Home Assistant) : groupes (`family`, `carers`, `friends`, `services`, `other`), créneaux, passages fusionnés (< 10 min),
+  présence, visites du jour / de la semaine, visite manquée, passage hors créneau. `household_ha.py` relie ces règles à Home Assistant :
+  `household()` (vue de la carte), `access_plan()` (planning des accès), suivi des entités `person`, alertes facultatives.
+- **Rattachement** : une maison ne montre que les profils créés chez elle et les accès existants adoptés dont l'autorisation est sur sa
+  serrure (`attached_here` : `property_id` explicite, sinon seulement si la serrure n'est utilisée que par cette maison).
+- **Présence** : famille = état de l'entité `person` ; les autres = estimation d'après le dernier passage (Nuki ne signale pas la sortie).
+- **Séparation des types** : `hygiene.RENTAL_ONLY` / `PRIMARY_ONLY` listent les identifiants uniques propres à chaque type ; au
+  chargement et au changement de type, les entités de l'autre type sont retirées du registre. Le modèle de l'appareil indique
+  « Maison principale » ou « Location ». Les cartes affichent un badge (maison avec cœur, vert / valise, orange).
+- **Données exposées** : `overview.properties[].household` (maison principale seulement) et `nuki_accesxa/access_plan` ; aucune ne contient un
+  code (l'œil passe par `reveal_code`, réservé aux administrateurs et soumis à l'option).
 
 ## 3. Modèle de données
 

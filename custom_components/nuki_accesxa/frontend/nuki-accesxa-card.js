@@ -17,6 +17,18 @@ const NAC_I18N = {
     open_for: "ouverte depuis {n} min", locked_open: "ouverte et verrouillée", doorsensor_critical: "batterie détecteur",
     profiles: "Intervenants", last_pass: "Dernier passage", no_pass: "aucun passage", suspend: "Suspendre", resume: "Activer", map: "Carte", no_profiles: "Aucun intervenant", every_day: "tous les jours",
     pst: { active: "Actif", pending: "En attente", scheduled: "Planifié", suspended: "Suspendu", expired: "Expiré" },
+    hh: {
+      title: "Maison", family: "Famille", carers: "Soignants", friends: "Amis", services: "Services", other: "Autres",
+      home_n: "{n} à la maison", nobody: "Personne à la maison", unknown: "Présence inconnue",
+      on_site_done: "Passé", upcoming: "À venir", present: "À la maison", away: "Absent", on_site: "Sur place (estimé)", off_site: "Pas sur place",
+      last_visit: "Dernier passage", never: "jamais", visits: "Visites : {d} aujourd'hui · {w} sur 7 j",
+      slots: "Prévu aujourd'hui", no_slot: "Pas de créneau aujourd'hui", missed: "Visite non constatée", outside: "Passage hors créneau",
+      last_opening: "Dernière ouverture par", suspend: "Suspendre", resume: "Reprendre", extend: "Prolonger", until: "jusqu'au",
+      badge_primary: "Maison principale", badge_rental: "Location", today_plan: "Visites prévues aujourd'hui", today_none: "Aucune visite prévue aujourd'hui", manage: "Gérer", pending: "Accès existants à rattacher à cette maison",
+      empty: "Aucun profil n'est rattaché à cette maison. Ajoutez un profil (Options de l'intégration) ou rattachez un accès existant ci-dessous.",
+      note: "« Sur place » est une estimation d'après le dernier passage au Keypad ou à l'empreinte : Nuki ne signale pas la sortie.",
+      details: "Détails des profils et des accès existants", existing: "Accès existant", d: "j",
+    },
     kind: { cleaning: "Ménage", doctor: "Médecin", nurse: "Infirmière", guardian: "Gardien", friends: "Amis", family: "Famille", custom: "Personnalisé" },
     wd: { mon: "Lun", tue: "Mar", wed: "Mer", thu: "Jeu", fri: "Ven", sat: "Sam", sun: "Dim" },
     st: { planned: "Planifié", active: "Actif", deleted: "Supprimé", pending: "En attente", none: "Aucun" },
@@ -53,7 +65,7 @@ const NAC_I18N = {
       dlg_enable_t: "Réactiver cette autorisation ?", dlg_enable: "« {n} » pourra de nouveau ouvrir la porte.",
       guest: "séjour voyageur", dlg_confirm: "Confirmer", from: "du", until: "au", between: "de", to: "à",
     },
-    ed: { show_auth_tab: "Onglet Autorisations (administrateurs)", title: "Titre", property: "Logement", lock: "Serrure", auto: "Automatique", show_buttons: "Boutons de commande", show_stay: "Séjour", show_activity: "Journal d'activité", show_profiles: "Intervenants", show_imported: "Accès Nuki existants (profils importés)", show_map: "Section carte (repliable)", show_battery: "Batterie et état", activity_count: "Entrées d'activité", accent_color: "Couleur d'accent", language: "Langue" },
+    ed: { show_auth_tab: "Onglet Autorisations (administrateurs)", title: "Titre", property: "Logement", lock: "Serrure", auto: "Automatique", show_buttons: "Boutons de commande", show_stay: "Séjour", show_activity: "Journal d'activité", show_profiles: "Intervenants", show_household: "Vue de la maison (famille et visiteurs)", show_imported: "Accès Nuki existants (profils importés)", show_map: "Section carte (repliable)", show_battery: "Batterie et état", activity_count: "Entrées d'activité", accent_color: "Couleur d'accent", language: "Langue" },
   },
   en: {
     title: "Nuki Accès XA", online: "Online", offline: "Offline", battery: "Battery", keypad: "Keypad",
@@ -69,6 +81,18 @@ const NAC_I18N = {
     open_for: "open for {n} min", locked_open: "open while locked", doorsensor_critical: "door sensor battery",
     profiles: "Visitors & services", last_pass: "Last passage", no_pass: "no passage yet", suspend: "Suspend", resume: "Resume", map: "Map", no_profiles: "No access profile", every_day: "every day",
     pst: { active: "Active", pending: "Pending", scheduled: "Scheduled", suspended: "Suspended", expired: "Expired" },
+    hh: {
+      title: "Household", family: "Family", carers: "Carers", friends: "Friends", services: "Services", other: "Other",
+      home_n: "{n} at home", nobody: "Nobody at home", unknown: "Presence unknown",
+      on_site_done: "Seen", upcoming: "Upcoming", present: "At home", away: "Away", on_site: "On site (estimated)", off_site: "Not on site",
+      last_visit: "Last passage", never: "never", visits: "Visits: {d} today · {w} in 7 d",
+      slots: "Planned today", no_slot: "No slot today", missed: "Visit not seen", outside: "Passage outside the slot",
+      last_opening: "Last opened by", suspend: "Suspend", resume: "Resume", extend: "Extend", until: "until",
+      badge_primary: "Primary home", badge_rental: "Rental", today_plan: "Visits planned today", today_none: "No visit planned today", manage: "Manage", pending: "Existing access to attach to this home",
+      empty: "No profile is attached to this home. Add a profile (integration options) or attach an existing access below.",
+      note: "\"On site\" is an estimate from the last Keypad or fingerprint passage: Nuki does not report leaving.",
+      details: "Profile and existing access details", existing: "Existing access", d: "d",
+    },
     kind: { cleaning: "Cleaning", doctor: "Doctor", nurse: "Nurse", guardian: "Caretaker", friends: "Friends", family: "Family", custom: "Custom" },
     wd: { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" },
     st: { planned: "Planned", active: "Active", deleted: "Deleted", pending: "Pending", none: "None" },
@@ -105,7 +129,7 @@ const NAC_I18N = {
       dlg_enable_t: "Re-enable this authorization?", dlg_enable: "\"{n}\" will be able to open the door again.",
       guest: "guest stay", dlg_confirm: "Confirm", from: "from", until: "until", between: "from", to: "to",
     },
-    ed: { show_auth_tab: "Authorizations tab (administrators)", title: "Title", property: "Property", lock: "Lock", auto: "Automatic", show_buttons: "Control buttons", show_stay: "Stay", show_activity: "Activity log", show_profiles: "Visitors & services", show_imported: "Existing Nuki access (imported profiles)", show_map: "Map section (collapsible)", show_battery: "Battery and status", activity_count: "Activity entries", accent_color: "Accent color", language: "Language" },
+    ed: { show_auth_tab: "Authorizations tab (administrators)", title: "Title", property: "Property", lock: "Lock", auto: "Automatic", show_buttons: "Control buttons", show_stay: "Stay", show_activity: "Activity log", show_profiles: "Visitors & services", show_household: "Household view (family and visitors)", show_imported: "Existing Nuki access (imported profiles)", show_map: "Map section (collapsible)", show_battery: "Battery and status", activity_count: "Activity entries", accent_color: "Accent color", language: "Language" },
   },
 };
 const NAC_ICON = {
@@ -133,7 +157,7 @@ class NukiAccesXaCard extends HTMLElement {
     this._flt = { cat: "all", origin: "all", status: "all", q: "" };
   }
   setConfig(config) {
-    this._config = { show_auth_tab: true, show_buttons: true, show_stay: true, show_activity: true, show_battery: true, show_profiles: true, show_imported: true, show_map: true, activity_count: 5, ...config };
+    this._config = { show_auth_tab: true, show_buttons: true, show_stay: true, show_activity: true, show_battery: true, show_profiles: true, show_household: true, show_imported: true, show_map: true, activity_count: 5, ...config };
     this._render();
   }
   set hass(hass) {
@@ -223,6 +247,47 @@ class NukiAccesXaCard extends HTMLElement {
     const dates = p.date_from || p.date_to ? ` · ${p.date_from ? this._fmt(p.date_from, false) : "…"} → ${p.date_to ? this._fmt(p.date_to, false) : "…"}` : "";
     return `${days} · ${p.time_from}–${p.time_until}${dates}`;
   }
+  async _extend(propId, profileId, days) {
+    if (this._busy) return;
+    this._busy = true; this._render();
+    try {
+      await this._hass.callService("nuki_accesxa", "extend_profile_access", { property_id: propId, profile_id: profileId, days });
+      [1500, 6000, 18000].forEach((ms) => setTimeout(() => this._load(), ms));
+    } catch (e) { this._error = e?.message || String(e); }
+    this._busy = false; this._load();
+  }
+  _householdHtml(t, prop, admin) {
+    const H = t.hh, hh = prop.household;
+    if (!hh) return "";
+    const icon = { cleaning: "mdi:broom", doctor: "mdi:stethoscope", nurse: "mdi:medical-bag", guardian: "mdi:shield-home", friends: "mdi:account-group", family: "mdi:human-family", custom: "mdi:account-key" };
+    const fam = hh.family || { persons: [], count: 0, someone_home: null };
+    let h = `<div class="sec-t">${H.title}</div><div class="hh-sum">`;
+    h += fam.someone_home == null ? `<span class="chip"><ha-icon icon="mdi:home-account"></ha-icon>${H.unknown}</span>`
+      : `<span class="chip ${fam.count ? "ok" : ""}"><ha-icon icon="mdi:home-account"></ha-icon>${fam.count ? nacEsc(H.home_n.replace("{n}", fam.count)) + (fam.names.length ? " · " + nacEsc(fam.names.join(", ")) : "") : H.nobody}</span>`;
+    h += `</div>`;
+    const lo = hh.last_opening;
+    h += `<div class="row"><span>${H.last_opening}</span><span>${lo ? `<b>${nacEsc(lo.who)}</b> · ${nacEsc(this._fmt(lo.when))}` : H.never}</span></div>`;
+    if (!hh.groups.length) return h + `<div class="muted">${H.empty}</div>`;
+    const today = hh.groups.flatMap((g) => g.entries.flatMap((e) => (e.slots_today || []).map((x) => ({ ...x, e, g: g.id })))).sort((a, b) => a.from.localeCompare(b.from));
+    h += `<div class="sec-t">${H.today_plan}</div>` + (today.length ? `<div class="tplan">${today.map((x) => `<div class="row"><span><ha-icon icon="${icon[x.e.kind] || icon.custom}"></ha-icon> <b>${nacEsc(x.from)}–${nacEsc(x.until)}</b> ${nacEsc(x.e.label)}</span><span class="chip ${x.e.missed ? "bad" : x.e.visits_today ? "ok" : ""}">${x.e.missed ? H.missed : x.e.visits_today ? H.on_site_done : H.upcoming}</span></div>`).join("")}</div>` : `<div class="muted">${H.today_none}</div>`);
+    h += hh.groups.map((g) => `<div class="hgrp"><div class="gt"><ha-icon icon="${g.id === "family" ? "mdi:human-family" : g.id === "carers" ? "mdi:stethoscope" : g.id === "friends" ? "mdi:account-group" : g.id === "services" ? "mdi:broom" : "mdi:account-key"}"></ha-icon>${nacEsc(H[g.id] || g.id)} <span class="chip">${g.present}/${g.total}</span>${g.missed ? `<span class="chip bad">${g.missed} ${nacEsc(H.missed.toLowerCase())}</span>` : ""}</div>
+      ${g.entries.map((e) => {
+        const st = e.presence === "person" ? (e.present ? H.present : H.away) : (e.present ? H.on_site : H.off_site);
+        const slots = e.slots_today.length ? e.slots_today.map((x) => `${x.from}–${x.until}`).join(", ") : H.no_slot;
+        const canAct = admin && e.source === "profile";
+        const pid = String(e.id).split(":")[0];
+        return `<div class="hm ${e.present ? "" : "off"}"><div class="ph"><span class="pt"><ha-icon icon="${icon[e.kind] || icon.custom}"></ha-icon><b>${nacEsc(e.label)}</b> <span class="muted">${nacEsc(t.kind[e.kind] || e.kind)}</span></span>
+          <span class="chip ${e.present ? "ok" : ""}">${nacEsc(st)}</span></div>
+          <div class="muted">${H.last_visit} : ${e.last_visit ? nacEsc(this._fmt(e.last_visit)) : H.never} · ${nacEsc(H.visits.replace("{d}", e.visits_today).replace("{w}", e.visits_week))}</div>
+          ${e.source !== "person" ? `<div class="muted">${H.slots} : ${nacEsc(slots)}${e.date_to ? " · " + H.until + " " + nacEsc(this._fmt(e.date_to, false)) : ""}</div>` : ""}
+          ${e.missed || e.outside_today ? `<div class="chips">${e.missed ? `<span class="chip bad"><ha-icon icon="mdi:calendar-remove"></ha-icon>${H.missed}</span>` : ""}${e.outside_today ? `<span class="chip warn"><ha-icon icon="mdi:clock-alert-outline"></ha-icon>${H.outside}</span>` : ""}</div>` : ""}
+          ${e.has_code && e.auth_id && this._canReveal(admin, this._data?.reveal_allowed) ? `<div class="row"><span>${t.code}</span>${this._eyeHtml(t, "auth", e.auth_id, "")}</div>` : ""}
+          ${admin && e.source === "imported" ? `<div class="pbtn"><button class="sec" data-act="adopt" data-id="${nacEsc(e.auth_id)}" ${this._busy ? "disabled" : ""}><ha-icon icon="mdi:account-arrow-right"></ha-icon> ${t.imp.edit}</button><button class="sec" data-act="adopt_release" data-id="${nacEsc(e.auth_id)}" ${this._busy ? "disabled" : ""}>${t.imp.release}</button><button class="sec" data-act="tab" data-tab="auth"><ha-icon icon="mdi:account-key"></ha-icon> ${H.manage}</button></div>` : ""}
+          ${canAct ? `<div class="pbtn"><button class="sec" data-act="profile" data-prop="${nacEsc(prop.id)}" data-pid="${nacEsc(pid)}" data-enable="${e.enabled ? "0" : "1"}" ${this._busy ? "disabled" : ""}><ha-icon icon="${e.enabled ? "mdi:pause-circle-outline" : "mdi:play-circle-outline"}"></ha-icon> ${e.enabled ? H.suspend : H.resume}</button>
+            ${e.kind === "friends" || e.date_to ? [1, 7].map((n) => `<button class="sec" data-act="extend" data-prop="${nacEsc(prop.id)}" data-pid="${nacEsc(pid)}" data-days="${n}" ${this._busy ? "disabled" : ""}><ha-icon icon="mdi:calendar-plus"></ha-icon> ${H.extend} +${n} ${H.d}</button>`).join("") : ""}</div>` : ""}</div>`;
+      }).join("")}</div>`).join("");
+    return h + `<div class="muted">${H.note}</div>`;
+  }
   _profilesHtml(t, prop, admin) {
     const list = prop.profiles || [];
     const imported = this._config.show_imported !== false ? (prop.imported || []) : [];
@@ -264,8 +329,15 @@ class NukiAccesXaCard extends HTMLElement {
         ${r.has_code && this._canReveal(admin, this._data?.reveal_allowed) ? `<div class="row"><span>${t.code}</span>${this._eyeHtml(t, "auth", r.auth_id, "")}</div>` : ""}
         ${admin ? `<div class="pbtn"><button class="sec" data-act="adopt" data-id="${nacEsc(r.auth_id)}" ${this._busy ? "disabled" : ""}><ha-icon icon="mdi:account-arrow-right"></ha-icon> ${r.adopted ? I.edit : I.adopt}</button>${r.adopted ? `<button class="sec" data-act="adopt_release" data-id="${nacEsc(r.auth_id)}" ${this._busy ? "disabled" : ""}>${I.release}</button>` : ""}</div>` : ""}</div>`;
     }).join("") + `</div>`;
-    if (admin && this._adopt) {
-      const r = imported.find((x) => x.auth_id === this._adopt.id);
+    h += this._adoptDialog(t, prop, imported, admin);
+    return h;
+  }
+  _adoptDialog(t, prop, imported, admin) {
+    const I = t.imp;
+    if (!(admin && this._adopt)) return "";
+    let h = "";
+    {
+      const r = [...(prop.imported || []), ...imported].find((x) => x.auth_id === this._adopt.id);
       if (r) {
         const persons = Object.keys(this._hass?.states || {}).filter((e) => e.startsWith("person.")).sort();
         const kinds = ["family", "cleaning", "friends", "doctor", "nurse", "guardian", "custom"];
@@ -352,7 +424,9 @@ class NukiAccesXaCard extends HTMLElement {
   _render() {
     if (!this._config) return;
     const t = NAC_I18N[nacLang(this._hass, this._config)];
-    const accent = nacEsc(this._config.accent_color || "var(--primary-color)");
+    const _p = this._data ? this._pick().prop : null;
+    const typeColor = _p && _p.residence_type === "primary" ? "#2e7d32" : "#ef6c00";
+    const accent = nacEsc(this._config.accent_color || (_p ? typeColor : "var(--primary-color)"));
     const style = `<style>
       :host{display:block}
       ha-card{padding:16px;--nac-accent:${accent}}
@@ -396,6 +470,11 @@ class NukiAccesXaCard extends HTMLElement {
       .pt{display:flex;align-items:center;gap:6px;min-width:0}
       .prof button{align-self:flex-start;margin-top:4px;padding:6px 12px;font-size:.85rem}
       .pbtn{display:flex;gap:8px;flex-wrap:wrap}
+      .hh-sum{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+      .hgrp{margin-top:10px}.hgrp>.gt{display:flex;align-items:center;gap:6px;font-weight:600;margin-bottom:6px}
+      .hm{background:var(--secondary-background-color);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:4px;margin-bottom:8px}
+      .hm.off{opacity:.75}
+      details.hdet{margin-top:12px}details.hdet>summary{cursor:pointer;color:var(--secondary-text-color);font-size:.9rem}
       .imp-t{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
       .fld{display:flex;flex-direction:column;gap:4px;margin-top:12px;font-size:.85rem}
       .fld select{padding:8px;border-radius:8px;border:1px solid var(--divider-color);background:var(--secondary-background-color);color:var(--primary-text-color);font:inherit}
@@ -417,6 +496,8 @@ class NukiAccesXaCard extends HTMLElement {
       .au .acts{display:flex;gap:6px;margin-top:4px}
       .au .acts button{padding:6px 12px;font-size:.85rem}
       button.danger{background:var(--error-color,#db4437);color:#fff}
+      .tbadge{color:#fff;font-weight:600}.tbadge.tp{background:#2e7d32}.tbadge.tr{background:#ef6c00}
+      ha-card{border-top:4px solid var(--nac-accent)}
       .note{font-size:.8rem;color:var(--secondary-text-color);padding:6px 0}
       .overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:9;padding:16px}
       .dlg{background:var(--card-background-color,#fff);color:var(--primary-text-color);border-radius:16px;padding:20px;max-width:420px;width:100%;box-shadow:0 8px 32px rgba(0,0,0,.4)}
@@ -449,7 +530,9 @@ class NukiAccesXaCard extends HTMLElement {
     const online = lock.snapshot?.online;
     const wh = this._data?.webhook, ws = wh?.status;
     const whChip = ws && ws !== "disabled" && t.wh[ws] ? `<span class="chip ${ws === "active" || ws === "manual" ? "ok" : ws === "registered" ? "" : "warn"}" title="${nacEsc(wh.last_event ? this._fmt(wh.last_event) : "")}"><ha-icon icon="mdi:${ws === "active" || ws === "manual" ? "lightning-bolt" : "webhook"}"></ha-icon>${t.wh[ws]}</span>` : "";
-    return `${whChip}<span class="chip ${online ? "ok" : "bad"}"><ha-icon icon="mdi:${online ? "cloud-check-outline" : "cloud-off-outline"}"></ha-icon>${online ? t.online : t.offline}</span>`;
+    const _pr = this._pick().prop, prim = _pr && _pr.residence_type === "primary";
+    const badge = _pr ? `<span class="chip tbadge ${prim ? "tp" : "tr"}" title="${nacEsc(prim ? t.hh.badge_primary : t.hh.badge_rental)}"><ha-icon icon="${prim ? "mdi:home-heart" : "mdi:bag-suitcase"}"></ha-icon>${nacEsc(prim ? t.hh.badge_primary : t.hh.badge_rental)}</span>` : "";
+    return `${badge}${whChip}<span class="chip ${online ? "ok" : "bad"}"><ha-icon icon="mdi:${online ? "cloud-check-outline" : "cloud-off-outline"}"></ha-icon>${online ? t.online : t.offline}</span>`;
   }
   _body(t, prop, lockId, lock) {
     const c = this._config, s = lock.snapshot || {}, admin = this._data.is_admin;
@@ -499,7 +582,16 @@ class NukiAccesXaCard extends HTMLElement {
         </div>`;
       }
     }
-    if (c.show_profiles !== false && prop && (prop.profiles?.length || (c.show_imported !== false && prop.imported?.length) || prop.residence_type === "primary")) h += this._profilesHtml(t, prop, admin);
+    const household = prop && prop.residence_type === "primary" && prop.household && c.show_household !== false;
+    if (household) h += this._householdHtml(t, prop, admin);
+    if (household) {
+      // Maison principale : les profils créés et les accès adoptés sont dans leurs groupes ; seuls les accès à rattacher restent, repliés.
+      const here = new Set((prop.household.groups || []).flatMap((g) => g.entries.map((e) => e.auth_id).filter(Boolean)));
+      const pending = c.show_imported !== false ? (prop.imported || []).filter((r) => !(r.adopted && here.has(r.auth_id))) : [];
+      h += pending.length ? `<details class="hdet"><summary>${t.hh.pending} (${pending.length})</summary>${this._importedHtml(t, prop, pending, admin)}</details>` : this._adoptDialog(t, prop, [], admin);
+    } else if (c.show_profiles !== false && prop && (prop.profiles?.length || (c.show_imported !== false && prop.imported?.length) || prop.residence_type === "primary")) {
+      h += this._profilesHtml(t, prop, admin);
+    }
     if (c.show_map !== false) h += this._mapHtml(t, prop);
     if (lock.auths) {
       const a = lock.auths;
@@ -652,6 +744,7 @@ class NukiAccesXaCard extends HTMLElement {
       else if (a === "adopt_release") this._doAdopt(b.dataset.id, "", "", null);
       else if (a === "adopt_yes") this._doAdopt(this._adopt.id, this._adopt.kind, this._adopt.person, this._pick().prop?.id);
       else if (a === "profile") this._toggleProfile(b.dataset.prop, b.dataset.pid, b.dataset.enable === "1");
+      else if (a === "extend") this._extend(b.dataset.prop, b.dataset.pid, Number(b.dataset.days));
       else this._action(a);
     }
   }
@@ -688,7 +781,7 @@ class NukiAccesXaCardEditor extends HTMLElement {
       { type: "grid", name: "", schema: [
         { name: "show_battery", selector: { boolean: {} } }, { name: "show_buttons", selector: { boolean: {} } },
         { name: "show_stay", selector: { boolean: {} } }, { name: "show_activity", selector: { boolean: {} } },
-        { name: "show_profiles", selector: { boolean: {} } }, { name: "show_imported", selector: { boolean: {} } }, { name: "show_map", selector: { boolean: {} } },
+        { name: "show_profiles", selector: { boolean: {} } }, { name: "show_household", selector: { boolean: {} } }, { name: "show_imported", selector: { boolean: {} } }, { name: "show_map", selector: { boolean: {} } },
         { name: "show_auth_tab", selector: { boolean: {} } } ] },
       { name: "activity_count", selector: { number: { min: 1, max: 15, mode: "box" } } },
       { name: "accent_color", selector: { text: {} } },
@@ -707,7 +800,7 @@ class NukiAccesXaCardEditor extends HTMLElement {
     this._form.hass = this._hass;
     this._form.computeLabel = (s) => t[s.name] || s.name;
     this._form.schema = schema;
-    this._form.data = { show_auth_tab: true, show_battery: true, show_buttons: true, show_stay: true, show_activity: true, show_profiles: true, show_imported: true, show_map: true, activity_count: 5, property: "", lock: "", language: "", ...this._config };
+    this._form.data = { show_auth_tab: true, show_battery: true, show_buttons: true, show_stay: true, show_activity: true, show_profiles: true, show_household: true, show_imported: true, show_map: true, activity_count: 5, property: "", lock: "", language: "", ...this._config };
   }
 }
 

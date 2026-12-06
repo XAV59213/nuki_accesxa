@@ -10,7 +10,7 @@
       },
       "property": {
         "title": "Logement",
-        "description": "Une location demande un calendrier Home Assistant (ou une URL iCal). Une résidence principale n'en demande pas. L'adresse et l'emplacement sont optionnels et servent aux messages d'accueil.",
+        "description": "Une location demande un calendrier Home Assistant (ou une URL iCal). Une maison principale n'en demande pas. L'adresse et l'emplacement sont optionnels et servent aux messages d'accueil.",
         "data": {
           "name": "Nom du logement",
           "smartlock_ids": "Serrures",
@@ -26,7 +26,7 @@
         },
         "data_description": {
           "address": "Optionnelle. Sert aux liens Google Maps / Waze / Apple Plans.",
-          "location": "Par défaut la maison de Home Assistant pour une résidence principale ; à renseigner pour chaque location."
+          "location": "Par défaut la maison de Home Assistant pour une maison principale ; à renseigner pour chaque location."
         }
       },
       "more": {
@@ -52,8 +52,8 @@
         }
       },
       "residence": {
-        "title": "Type de logement",
-        "description": "À choisir par logement (un logement par serrure si les types diffèrent). Une résidence principale utilise des profils d'accès récurrents ; une location gère aussi les séjours des voyageurs depuis les calendriers.",
+        "title": "Quel type de logement ?",
+        "description": "À choisir en premier, car les deux types ne fonctionnent pas pareil (vous pourrez en changer plus tard : Options → Changer le type d'un logement).\n\n🏠 Maison principale : la famille et les visiteurs. Présence de la famille, dernière ouverture, groupes (Famille, Soignants, Amis, Services), planning des accès, alertes facultatives. Aucun calendrier nécessaire.\n\n🧳 Location : séjours de voyageurs depuis un calendrier ou une URL iCal, un code Keypad par séjour, arrivées et départs, ménage entre deux séjours.",
         "data": {
           "residence_type": "Type de logement"
         }
@@ -112,6 +112,7 @@
         "menu_options": {
           "add_property": "Ajouter un logement",
           "edit_property": "Modifier un logement",
+          "change_type": "Changer le type d'un logement (location ↔ maison principale)",
           "remove_property": "Supprimer un logement",
           "settings": "Réglages généraux",
           "add_profile": "Ajouter un profil d'accès",
@@ -122,8 +123,8 @@
         }
       },
       "add_property": {
-        "title": "Type de logement",
-        "description": "À choisir par logement (un logement par serrure si les types diffèrent). Une résidence principale utilise des profils d'accès récurrents ; une location gère aussi les séjours des voyageurs depuis les calendriers.",
+        "title": "Quel type de logement ?",
+        "description": "À choisir en premier, car les deux types ne fonctionnent pas pareil (vous pourrez en changer plus tard : Options → Changer le type d'un logement).\n\n🏠 Maison principale : la famille et les visiteurs. Présence de la famille, dernière ouverture, groupes (Famille, Soignants, Amis, Services), planning des accès, alertes facultatives. Aucun calendrier nécessaire.\n\n🧳 Location : séjours de voyageurs depuis un calendrier ou une URL iCal, un code Keypad par séjour, arrivées et départs, ménage entre deux séjours.",
         "data": {
           "residence_type": "Type de logement"
         }
@@ -147,12 +148,16 @@
           "margin_after_min": "Marge après le départ (min)",
           "create_days_before": "Créer le code N jours avant l'arrivée",
           "address": "Adresse (pour les messages d'accueil)",
-          "location": "Emplacement"
+          "location": "Emplacement",
+          "family_members": "Membres de la famille sans code Keypad (personnes)",
+          "household_notify": "Alertes de la maison (aucune par défaut)"
         },
-        "description": "Une location demande un calendrier Home Assistant (ou une URL iCal). Une résidence principale n'en demande pas. L'adresse et l'emplacement sont optionnels et servent aux messages d'accueil.",
+        "description": "Une location demande un calendrier Home Assistant (ou une URL iCal). Une maison principale n'en demande pas. L'adresse et l'emplacement sont optionnels et servent aux messages d'accueil.",
         "data_description": {
           "address": "Optionnelle. Sert aux liens Google Maps / Waze / Apple Plans.",
-          "location": "Par défaut la maison de Home Assistant pour une résidence principale ; à renseigner pour chaque location."
+          "location": "Par défaut la maison de Home Assistant pour une maison principale ; à renseigner pour chaque location.",
+          "family_members": "Facultatif. Personnes comptées dans « Personnes à la maison » en plus de celles liées à un profil Famille ou à un accès existant.",
+          "household_notify": "Choisissez les alertes reçues sur votre service de notification. Les arrivées des visiteurs suivent le réglage « Prévenir » de chaque profil."
         }
       },
       "remove_property": {
@@ -210,12 +215,16 @@
           "margin_after_min": "Marge après le départ (min)",
           "create_days_before": "Créer le code N jours avant l'arrivée",
           "address": "Adresse (pour les messages d'accueil)",
-          "location": "Emplacement"
+          "location": "Emplacement",
+          "family_members": "Membres de la famille sans code Keypad (personnes)",
+          "household_notify": "Alertes de la maison (aucune par défaut)"
         },
-        "description": "Une location demande un calendrier Home Assistant (ou une URL iCal). Une résidence principale n'en demande pas. L'adresse et l'emplacement sont optionnels et servent aux messages d'accueil.",
+        "description": "Une location demande un calendrier Home Assistant (ou une URL iCal). Une maison principale n'en demande pas. L'adresse et l'emplacement sont optionnels et servent aux messages d'accueil.",
         "data_description": {
           "address": "Optionnelle. Sert aux liens Google Maps / Waze / Apple Plans.",
-          "location": "Par défaut la maison de Home Assistant pour une résidence principale ; à renseigner pour chaque location."
+          "location": "Par défaut la maison de Home Assistant pour une maison principale ; à renseigner pour chaque location.",
+          "family_members": "Facultatif. Personnes comptées dans « Personnes à la maison » en plus de celles liées à un profil Famille ou à un accès existant.",
+          "household_notify": "Choisissez les alertes reçues sur votre service de notification. Les arrivées des visiteurs suivent le réglage « Prévenir » de chaque profil."
         }
       },
       "add_profile": {
@@ -337,6 +346,28 @@
           "attach_calendar_apply": "Rattacher cette source",
           "attach_calendar_source": "Modifier la source"
         }
+      },
+      "change_type": {
+        "title": "Changer le type de logement",
+        "description": "Faites passer un logement de location (séjours de voyageurs) à maison principale (famille et visiteurs), ou l'inverse. Vos profils d'accès, accès existants et codes Nuki sont conservés.",
+        "data": {
+          "property": "Logement"
+        }
+      },
+      "change_type_form": {
+        "title": "Nouveau type — {property}",
+        "description": "Type actuel : {current}.",
+        "data": {
+          "residence_type": "Nouveau type"
+        }
+      },
+      "change_type_confirm": {
+        "title": "Passer {property} en : {to}",
+        "description": "{effects}\n\nChoisissez « Changer le type » pour appliquer ; l'intégration se recharge et crée ou retire les entités concernées.",
+        "menu_options": {
+          "change_type_apply": "Changer le type",
+          "init": "Annuler"
+        }
       }
     },
     "error": {
@@ -349,7 +380,8 @@
       "turnover_profile_required": "Choisissez le profil ménage.",
       "lock_shared": "Un autre logement utilise déjà l'une de ces serrures. Plusieurs logements sur une même serrure sont possibles (chacun garde ses propres codes), mais ne déclarez jamais deux fois le même séjour. Validez à nouveau pour confirmer.",
       "calendar_unreachable": "Source injoignable ou illisible : vérifiez le calendrier ou l'URL.",
-      "already_attached": "Cette source est déjà rattachée au logement."
+      "already_attached": "Cette source est déjà rattachée au logement.",
+      "same_type": "Ce logement a déjà ce type."
     },
     "abort": {
       "no_property": "Ajoutez d'abord un logement.",
@@ -361,6 +393,9 @@
     "calendar": {
       "reservations": {
         "name": "Réservations"
+      },
+      "access_plan": {
+        "name": "Planning des accès"
       }
     },
     "binary_sensor": {
@@ -384,6 +419,12 @@
       },
       "continuous_mode": {
         "name": "Mode continu"
+      },
+      "someone_home": {
+        "name": "Quelqu'un à la maison"
+      },
+      "member_presence": {
+        "name": "{person} à la maison"
       }
     },
     "sensor": {
@@ -539,6 +580,15 @@
           "scheduled": "Planifié",
           "expired": "Expiré"
         }
+      },
+      "family_presence": {
+        "name": "Personnes à la maison"
+      },
+      "last_opened_by": {
+        "name": "Dernière ouverture par"
+      },
+      "last_opened_at": {
+        "name": "Dernière ouverture"
       }
     },
     "switch": {
@@ -1041,6 +1091,24 @@
           "description": "Identifiant de serrure (facultatif)."
         }
       }
+    },
+    "extend_profile_access": {
+      "name": "Prolonger l'accès d'un profil",
+      "description": "Repousse de N jours la date de fin d'un profil (par exemple l'accès d'un ami). Part d'aujourd'hui si la date de fin est passée ou vide. Réservé aux administrateurs.",
+      "fields": {
+        "property_id": {
+          "name": "Logement",
+          "description": "Identifiant du logement (forme courte de son nom)."
+        },
+        "profile_id": {
+          "name": "Profil",
+          "description": "Identifiant du profil."
+        },
+        "days": {
+          "name": "Jours",
+          "description": "Nombre de jours à ajouter (1 à 90)."
+        }
+      }
     }
   },
   "issues": {
@@ -1239,8 +1307,8 @@
     },
     "residence_type": {
       "options": {
-        "primary": "Résidence principale (profils d'accès récurrents)",
-        "rental": "Résidence en location (séjours des voyageurs)"
+        "primary": "🏠 Maison principale — famille et visiteurs",
+        "rental": "🧳 Location — séjours de voyageurs"
       }
     },
     "opener_action": {
@@ -1250,6 +1318,13 @@
         "electric_strike": "Ouvrir (gâche électrique)",
         "activate_cm": "Mode continu activé",
         "deactivate_cm": "Mode continu désactivé"
+      }
+    },
+    "household_notify": {
+      "options": {
+        "family_presence": "Arrivées et départs de la famille",
+        "out_of_hours": "Passage d'un visiteur hors du créneau prévu",
+        "missed_visit": "Visite attendue non constatée (médecin, infirmier, ménage, gardien)"
       }
     }
   }

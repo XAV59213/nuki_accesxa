@@ -17,6 +17,27 @@ MESSAGES: dict[str, dict[str, str]] = {
         "code_created": "Code Keypad créé pour {name} (séjour du {date}).",
         "profile_pass": "{who} : passage à {time} ({name}).",
         "profile_pass_member": "Accès {name} : passage enregistré à {time}.",
+        "family_arrived": "{who} est arrivé(e) à {name}.",
+        "family_left": "{who} est parti(e) de {name}.",
+        "family_empty": "Plus personne à la maison ({name}).",
+        "out_of_hours": "{who} : passage à {time} hors du créneau prévu ({name}).",
+        "missed_visit": "Visite non constatée : {who} était attendu(e) de {start} à {end} ({name}).",
+        "who_existing": "Accès existant",
+        "model_primary": "Maison principale",
+        "model_rental": "Location",
+        "type_effects_primary": (
+            "Les entités de séjours (Arrivée réelle, Prochaine arrivée, Réservations, Séjour en cours, Occupation et Occupé) "
+            "seront retirées ; vous obtiendrez la présence de la famille, la dernière ouverture et la vue des visiteurs. "
+            "Le calendrier et l'URL iCal sont conservés (inutilisés) pour pouvoir revenir en arrière. "
+            "{guests} Les profils d'accès et les accès existants ne changent pas."),
+        "type_effects_rental": (
+            "Les entités de présence de la famille seront retirées ; vous obtiendrez les séjours, l'occupation voyageur et "
+            "les codes par réservation. Ajoutez ensuite un calendrier ou une URL iCal (Options → Rattacher un calendrier). "
+            "Les profils d'accès et les accès existants ne changent pas."),
+        "type_rental": "Location (séjours de voyageurs)",
+        "type_primary": "Maison principale (famille et visiteurs)",
+        "type_guests": "{count} code(s) de séjour géré(s) seront supprimés au prochain cycle.",
+        "type_no_guests": "Aucun code de séjour géré n'est en cours.",
         "door_left_open": "Porte ouverte depuis {minutes} min sur la serrure …{lock}.",
         "door_locked_open": "Porte ouverte alors que la serrure …{lock} est verrouillée.",
         "arrival": "Arrivée au logement {name}.",
@@ -38,6 +59,27 @@ MESSAGES: dict[str, dict[str, str]] = {
         "code_created": "Keypad code created for {name} (stay starting {date}).",
         "profile_pass": "{who}: passage at {time} ({name}).",
         "profile_pass_member": "Access {name}: passage recorded at {time}.",
+        "family_arrived": "{who} arrived at {name}.",
+        "family_left": "{who} left {name}.",
+        "family_empty": "Nobody is home any more ({name}).",
+        "out_of_hours": "{who}: passage at {time} outside the planned slot ({name}).",
+        "missed_visit": "No visit seen: {who} was expected from {start} to {end} ({name}).",
+        "who_existing": "Existing access",
+        "model_primary": "Primary home",
+        "model_rental": "Rental",
+        "type_effects_primary": (
+            "The stay entities (Actual arrival, Next arrival, Reservations, Current stay, Occupancy and Occupied) "
+            "will be removed; you get family presence, the last opening and the visitors view instead. "
+            "The calendar and the iCal URL are kept (unused) so you can switch back. "
+            "{guests} Access profiles and existing access are unchanged."),
+        "type_effects_rental": (
+            "The family presence entities will be removed; you get stays, guest occupancy and per-reservation codes. "
+            "Then add a calendar or an iCal URL (Options → Attach a calendar). "
+            "Access profiles and existing access are unchanged."),
+        "type_rental": "Rental (guest stays)",
+        "type_primary": "Primary home (family and visitors)",
+        "type_guests": "{count} managed stay code(s) will be deleted on the next cycle.",
+        "type_no_guests": "No managed stay code is active.",
         "door_left_open": "Door open for {minutes} min on lock …{lock}.",
         "door_locked_open": "Door opened while lock …{lock} is locked.",
         "arrival": "Arrival at {name}.",

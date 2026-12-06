@@ -50,7 +50,7 @@ The other devices of the account are supported too: Smart Lock 1/2/3/4/5, Smart 
 
 | Area | What it does |
 |---|---|
-| Two property types | **Main residence** (access profiles only) or **Rental property** (stays + profiles), chosen per property |
+| Two property types | **Primary home** (family, carers, friends, services: presence, last opening, access plan) or **Rental** (stays + profiles), chosen per property, changeable later without orphan entities |
 | Guest codes | One 6-digit Keypad code per stay, created a few days ahead, valid from arrival to departure (with margins), deleted afterwards |
 | Access profiles | Cleaning, doctor, nurse, caretaker, friends, family, custom: days, time windows, dates, HA calendar |
 | Family | One code **per member** (`person` entities), assigned **locally only**, optional mobile notification |
@@ -79,7 +79,7 @@ The other devices of the account are supported too: Smart Lock 1/2/3/4/5, Smart 
 ## Setup
 
 1. Paste the token. The integration lists your locks.
-2. **Property type**: *Main residence* or *Rental property*. Give it a name, choose the lock(s), then (rental) the source
+2. **Property type**: *Primary home* or *Rental*. Give it a name, choose the lock(s), then (rental) the source
    calendar. Address and location are optional.
 3. Add more properties or access profiles, then finish.
 
@@ -131,11 +131,11 @@ Home Assistant can read calendars, so the integration takes the calendar of your
 
 Events named "Not available", "Blocked", "Indisponible" or "Bloqué" are ignored (blocked days, not stays).
 
-## Scenario 1 — Main residence
+## Scenario 1 — Primary home
 
 You live in the property, no bookings: only **profiles** are used.
 
-1. Add the property as a *Main residence* (the location is `zone.home`).
+1. Add the property as a *Primary home* (the location is `zone.home`).
 2. Create profiles (options → *Add an access profile*):
    - **Cleaning**: Tuesday and Friday, 09:00–12:00;
    - **Nurse**: every day, 07:00–08:00;
@@ -143,15 +143,65 @@ You live in the property, no bookings: only **profiles** are used.
 3. The code is only active within its window. A passage is notified and recorded in the history.
 4. On holiday? A switch *suspends* the profile without losing its code; it comes back with one click.
 
-## Scenario 2 — Rental property
+## Scenario 2 — Rental
 
-1. Add the property as a *Rental property* with its calendar, the default check-in/check-out times (16:00 / 10:00), the
+1. Add the property as a *Rental* with its calendar, the default check-in/check-out times (16:00 / 10:00), the
    margins (30 min before/after) and the number of days before arrival to create the code (2).
 2. Fill in the property's **address** and **coordinates** for the welcome message.
 3. Each stay generates a code; at arrival the `nuki_accesxa_arrival` event is fired, at the first opening with the code
    `nuki_accesxa_guest_arrived` (actual arrival), at departure `nuki_accesxa_departure`, and the code is deleted.
 4. Add a **Cleaning** profile *driven by a calendar*: it is only active during the events of that calendar (for example
    the cleaning slot between two stays).
+
+## Primary home: family, carers, friends and services
+
+A **primary home** has no stays, guests or bookings. Instead the integration shows **who is at home**, **who came by** and **what is
+planned today** for the profiles attached to this home: **Family**, **Carers** (doctor, nurse), **Friends**, **Services** (cleaning,
+caretaker) and **Other** (custom). The two types are clearly distinct:
+
+| | 🏠 Primary home | 🧳 Rental |
+|---|---|---|
+| Card badge, device model | house with heart, green, “Primary home” | suitcase, orange, “Rental” |
+| Property entities | Family presence, Someone home, Last opened by / at, one presence per member, Access plan | Occupancy, Next arrival, Actual arrival, Current stay, Occupied, Reservations |
+| Main card | groups (Family, Carers, Friends, Services), visits planned today, existing accesses to attach | current or next stay, stay code |
+| Calendar | **Access plan** (month and week) | **Stays** as bands |
+| Optional notifications | member arrives / leaves, passage outside the slot, missed visit | arrivals, departures, cleaning |
+| Blueprints | *Primary home* tag | *Rental* tag; *All types* for the others |
+
+![Primary home — demonstration data](docs/images/maison-principale-light.png)
+
+**Who counts as “at home”.** A family member linked to a `person` entity is home when that entity is `home`. For the others (nurse,
+cleaning, friends…) Nuki does not report leaving: “on site” is an **estimate** from the last Keypad or fingerprint passage, bounded by
+the end of the slot. No code and no Nuki name ever appears.
+
+**What the card follows.** It is driven by the profiles **attached to the selected home**: profiles created here and existing accesses
+that were **adopted** (see *Existing accesses imported as profiles*), not those of another home sharing the lock. An empty group is
+hidden; adding, removing or attaching a profile updates the card without a reload. Each profile shows its presence, last passage,
+today's slots, the week's visits, the code eye (administrator, option on) and quick actions: suspend / resume the code, extend an
+access by 1 or 7 days (`extend_profile_access`). Existing accesses not yet attached stay in a collapsed “to attach” list.
+
+### Changing a property's type
+
+*Settings → Devices & services → Nuki Accès XA → Configure → **Change a property's type (rental ↔ primary home)***, choose the property,
+then **Primary home** (or **Rental**) and confirm. When a property is created, the type is asked **first**, with an explanation of each
+choice.
+
+- Entities specific to the old type are **removed from the registry** (no orphans); those of the new type are created.
+- Rental → primary home: bookings are no longer read; guest codes managed by the integration are deleted on the next cycle (the
+  confirmation says so). Calendars and times are kept if you switch back to *Rental*.
+- Primary home → rental: profiles stay; then set a calendar or an iCal URL.
+
+The **Family members without a Keypad code** field (`person` entities) feeds presence; **Home alerts** optionally enables member arrival / departure,
+passage outside the slot and missed visit (everything is **off by default**). Each profile keeps its own passage-notification option.
+
+### Access plan
+
+For a primary home the calendar card shows the **Access plan** instead of stays: recurring slots of the attached profiles (coloured by
+group), **actual passages** from the log, **missed** visits (✗) and **out-of-slot** passages (⚠). **Month** and **week** views;
+`mode: auto` (default), `stays` or `plan`. The `calendar` entity *Access plan* exposes the same slots to Home Assistant. Nuki enforces
+slots server-side, so an out-of-slot passage is rare (e.g. a badly configured adopted access).
+
+![Access plan — demonstration data](docs/images/planning-acces-light.png)
 
 ## Access profiles
 
@@ -286,10 +336,12 @@ activity_count: 5
 ```
 
 ```yaml
-# Calendar: stays as bands, profile slots in another colour
+# Calendar: stays as bands (rental) or Access plan (primary home)
 type: custom:nuki-accesxa-calendar-card
+mode: auto                    # auto | stays | plan
+property: ma_maison           # primary home: which one to show (optional)
 entities:
-  - calendar.reservations_exemple   # the property's calendar entity
+  - calendar.reservations_exemple   # rental: the property's calendar entity
 show_profiles: true
 show_occupancy: true
 ```
@@ -374,8 +426,11 @@ authorization concerned (`actor_name`, empty for a non-administrator).
 
 | Entity | Where | Role |
 |---|---|---|
-| `calendar` Reservations | property | stays (and profile slots) |
-| `sensor` Occupancy, Next arrival, Actual arrival, Current stay | property | rental state |
+| `calendar` Reservations | **rental** property | stays (and profile slots) |
+| `sensor` Occupancy, Next arrival, Actual arrival, Current stay | **rental** property | rental state |
+| `calendar` Access plan | **primary home** | recurring slots of the attached profiles (never stays) |
+| `sensor` Family presence; `binary_sensor` Someone home, one presence per member | **primary home** | number and list of people at home (`person` entities) |
+| `sensor` Last opened by, Last opened at | **primary home** | profile or person (never a code) and time of the last passage |
 | `binary_sensor` Occupied | property | depending on the *occupancy mode* option: after the **actual arrival** (default) or during the calendar window |
 | `sensor` Access *\<profile\>* | profile | `active`, `pending`, `scheduled`, `suspended`, `expired` |
 | `switch` *\<profile\>* | profile | enable / suspend |
@@ -409,6 +464,8 @@ authorization concerned (`actor_name`, empty for a non-administrator).
 | `nuki_accesxa_door_locked_open` | door open while the lock is locked | door and lock state |
 | `nuki_accesxa_fob_used` | remote used | id, last use, linked profile; the name only if the display option is on |
 | `nuki_accesxa_ring` | doorbell detected by an Opener | device, time, `suppressed` (ring muted), properties |
+| `nuki_accesxa_family_presence` | a member arrives / leaves (primary home) | property, person, `arrived` / `left`, `someone_home`; no code, no Nuki name |
+| `nuki_accesxa_household_alert` | missed visit or out-of-slot passage (primary home) | `type`, property, profile, slot; no code, no Nuki name |
 
 `location` contains `address`, `latitude`, `longitude` and `links` (`google_maps`, `waze`, `apple_maps`). Events **never**
 contain the code.
@@ -425,6 +482,7 @@ contain the code.
 | `create_profile` / `update_profile` / `delete_profile` | manage profiles |
 | `set_profile_enabled` | enable or suspend a profile |
 | `list_profiles` / `get_profile_history` | local read |
+| `extend_profile_access` | extend a profile's end date by N days (primary home, administrator) |
 | `adopt_authorization` | attach (or release) an existing Nuki access to a profile type / an HA person, **locally only** |
 | `link_fob` | link (or unlink) a remote to a profile, **locally only** |
 | `lock_action` | lock / unlock / open (**explicit**, `smartlock.action`); refused for an Opener |
@@ -437,8 +495,8 @@ Services that read or write a code are **reserved for administrators**.
 
 ## Blueprints
 
-Nine automation blueprints are provided in [`blueprints/automation/nuki_accesxa/`](blueprints/automation/nuki_accesxa)
-(HACS does not install blueprints: import them by their address). Names, descriptions and inputs are bilingual, and each
+Eleven automation blueprints are provided in [`blueprints/automation/nuki_accesxa/`](blueprints/automation/nuki_accesxa)
+(HACS does not install blueprints: import them by their address). Each name carries a tag: **🏠 Primary home**, **🧳 Rental** or **🔑 All types**. Names, descriptions and inputs are bilingual, and each
 one has a *Message language* input (French by default).
 
 | Blueprint | Role | Import |
@@ -446,6 +504,8 @@ one has a *Message language* input (French by default).
 | Low battery | notifies when the lock or Keypad battery is critical, then reminds every N days | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Flow_battery.yaml) |
 | Welcome message | builds the message (code, address, Google Maps / Waze / Apple Maps links) when the code is created, at arrival or **between two stays for the cleaner**, and hands it to **your** send action | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Fwelcome_message.yaml) |
 | Access end reminder | notifies N days before the end date of an access profile | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Fprofile_expiry_reminder.yaml) |
+| Family member arrives or leaves | notification when a person arrives or leaves, and when nobody is home any more | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Ffamily_presence.yaml) |
+| Missed visit or out-of-slot passage | notifies when a doctor, nurse, cleaner or caretaker did not come, or an access is used outside its slot | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Fhousehold_alert.yaml) |
 | Refused Keypad attempts | alerts after N refused codes, fingerprints or badges within a window (adjustable threshold and duration) | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Finvalid_code.yaml) |
 | New authorization outside the integration | notifies when an account, a code or a badge is created from the Nuki app | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Funmanaged_auth.yaml) |
 | Door left open | notifies when the door stays open longer than the threshold (5 min by default, adjustable) | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Fdoor_left_open.yaml) |

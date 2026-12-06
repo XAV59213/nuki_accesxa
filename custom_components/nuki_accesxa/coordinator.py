@@ -22,7 +22,7 @@ from .activity import code_status
 from .alerts import ATTEMPT_KEEP, count_in_window, crossed_threshold, invalid_method, last_method, merge_attempts, new_unmanaged_auths, unmanaged_event_payload
 from .authz import AuthzError, UnmanagedAuthError, build_update_payload, is_managed, require_confirmation, summarize_auths, summarize_users
 from .cleaning import current_window as turnover_current, parse_settings as parse_turnover, turnover_windows
-from .codes import generate_code, managed_name, parse_managed_name, reservation_key
+from .codes import KIND_CODES, generate_code, managed_name, parse_managed_name, reservation_key
 from .imported import (
     auth_id_of, build_imported, drop_protected, imported_id, imported_uses, is_duplicate, normalize_adoption,
     protected_ids,
@@ -48,6 +48,9 @@ from .const import (
     ACCOUNT_USERS_REFRESH_MINUTES, CONF_MANAGE_EXISTING, CONF_INVALID_THRESHOLD, CONF_INVALID_WINDOW,
     DEFAULT_INVALID_THRESHOLD, DEFAULT_INVALID_WINDOW, EXISTING_CHANGES_MAX, EXISTING_CHANGES_WINDOW,
     CONF_PROFILE_DEVICES, CONF_TURNOVER, CONF_SHOW_IMPORTED, IMPORTED_HISTORY_MAX, CONF_ALLOW_REVEAL,
+)
+from .household_ha import (
+    async_check_missed, async_extend_profile, async_start_family_watch, household as household_view, note_pass,
 )
 from .ical import Reservation
 from .location import location_info
@@ -171,7 +174,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
             code = code[0] if code else None
         if code is None and auth.get("name"):
             for stored_key, value in self._stored["codes"].items():
-                if managed_name(self.prefix, stored_key.split(":", 1)[-1]) == auth["name"]:
+                if any(managed_name(self.prefix, stored_key.split(":", 1)[-1], kind) == auth["name"] for kind in KIND_CODES):
                     code = value
                     break
         if code is None:
@@ -266,6 +269,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
             self.hass, self._async_tick, timedelta(minutes=1)
         )
         self.entry.async_on_unload(self._unsub_tick)
+        async_start_family_watch(self)
 
     async def _save(self) -> None:
         await self._store.async_save(self._stored)
@@ -286,6 +290,8 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
 
     # ------------------------------------------------------------ sources
     async def _fetch_reservations(self, prop: dict[str, Any]) -> list[Reservation]:
+        if self.residence_type(prop) == RESIDENCE_PRIMARY:
+            return []  # une résidence principale n'a pas de séjours (les sources éventuelles restent inutilisées)
         return await async_fetch_reservations(self.hass, prop)
 
     # ------------------------------------------------------------ mise à jour
@@ -698,8 +704,10 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
                 return
             last[skey] = when
             hist = self._stored.setdefault("profile_history", [])
+            outside = note_pass(self, prop, slot.profile, ev.date, self.person_name(slot.person) or slot.profile.label) \
+                if self.residence_type(prop) == RESIDENCE_PRIMARY and not silent else False
             hist.append({
-                "date": when, "property_id": pid, "profile_id": slot.profile.id, "key": slot.key,
+                "date": when, "property_id": pid, "profile_id": slot.profile.id, "key": slot.key, "outside": outside,
                 "kind": slot.profile.kind, "member": slot.person, "action": ev.action,
                 "method": "fingerprint" if ev.source == "fingerprint" else "keypad_code",
                 "source": ev.source, "actor_type": ev.actor_type, "turnover": slot.profile.turnover,
@@ -723,6 +731,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
                 "kind": slot.profile.kind, "label": slot.profile.label, "member": slot.person, "member_name": self.person_name(slot.person),
                 "date": when, "action": ev.action, "method": "fingerprint" if ev.source == "fingerprint" else "keypad_code",
                 "source": ev.source, "location": self.location_of(prop), "turnover": slot.profile.turnover,
+                "outside_slot": outside,
             })
             if slot.profile.notify:
                 self._notify(tr(self.lang, "profile_pass", who=who, time=f"{dt_util.as_local(ev.date):%H:%M}", name=prop[CONF_PROP_NAME]))
@@ -1116,6 +1125,17 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
     async def async_set_profile_enabled(self, property_id: str, profile_id: str, enabled: bool) -> None:
         await self.async_upsert_profile(property_id, {"enabled": enabled}, profile_id)
 
+    async def async_extend_profile(self, property_id: str, profile_id: str, days: int) -> str:
+        """Prolonge un profil de ``days`` jours (nouvelle date de fin, ISO)."""
+        return await async_extend_profile(self, property_id, profile_id, days)
+
+    def household(self, property_id: str) -> dict[str, Any]:
+        """Vue « maison principale » : famille, visiteurs par groupe, dernière ouverture (aucun code)."""
+        prop = self.prop_by_id(property_id)
+        if prop is None:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="unknown_property")
+        return household_view(self, prop)
+
     def access_info(self, property_id: str, *, key: str | None = None, profile_id: str | None = None, person: str | None = None) -> dict[str, Any]:
         """Code (si présent) + adresse + liens pour un message d'accueil. Réservé aux administrateurs."""
         prop = self.prop_by_id(property_id)
@@ -1150,6 +1170,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
         if not self.data:
             return
         now = dt_util.utcnow()
+        await async_check_missed(self, now)
         first = not self._stored.get("init")
         changed = first
         for state in self.data.values():

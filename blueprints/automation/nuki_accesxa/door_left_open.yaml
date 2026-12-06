@@ -1,5 +1,5 @@
 blueprint:
-  name: Nuki Accès XA – Porte restée ouverte / Door left open
+  name: Nuki Accès XA – [🔑 Tous types / All types] Porte restée ouverte / Door left open
   description: >-
     Vous prévient lorsque la porte reste ouverte plus longtemps que le seuil (défini dans les options de l'intégration, 5 minutes par défaut). L'événement nuki_accesxa_door_left_open n'est émis qu'une fois par période d'ouverture. Aucun code ni nom de voyageur n'y figure.
 

@@ -371,6 +371,25 @@ set_profile_enabled:
       required: true
       selector:
         boolean:
+extend_profile_access:
+  fields:
+    property_id:
+      required: true
+      selector:
+        text:
+    profile_id:
+      required: true
+      selector:
+        text:
+    days:
+      required: true
+      default: 1
+      selector:
+        number:
+          min: 1
+          max: 90
+          mode: box
+          unit_of_measurement: d
 list_profiles:
 get_profile_history:
   fields:

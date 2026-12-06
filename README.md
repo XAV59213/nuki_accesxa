@@ -50,7 +50,7 @@ Les autres appareils du compte sont pris en charge : serrures Smart Lock 1/2/3/4
 
 | Domaine | Ce que ça fait |
 |---|---|
-| Deux types de logement | **Résidence principale** (profils d'accès uniquement) ou **Résidence en location** (séjours + profils), choisi par logement |
+| Deux types de logement | **Maison principale** (famille, soignants, amis, services : présence, dernière ouverture, planning des accès) ou **Location** (séjours + profils), choisi par logement, changeable plus tard sans entité orpheline |
 | Codes voyageurs | Un code Keypad à 6 chiffres par séjour, créé quelques jours avant, valide de l'arrivée au départ (avec marges), supprimé après |
 | Profils d'accès | Ménage, médecin, infirmière, gardien, amis, famille, personnalisé : jours, plages horaires, dates, calendrier HA |
 | Famille | Un code **par membre** (entités `person`), attribution **locale uniquement**, notification mobile facultative |
@@ -79,7 +79,7 @@ Les autres appareils du compte sont pris en charge : serrures Smart Lock 1/2/3/4
 ## Configuration
 
 1. Collez le jeton. L'intégration liste vos serrures.
-2. **Type de logement** : *Résidence principale* ou *Résidence en location*. Donnez un nom, choisissez la ou les serrures,
+2. **Type de logement** : *Maison principale* ou *Location*. Donnez un nom, choisissez la ou les serrures,
    puis (location) le calendrier source. L'adresse et l'emplacement sont facultatifs.
 3. Ajoutez d'autres logements ou des profils d'accès, puis terminez.
 
@@ -131,11 +131,11 @@ Home Assistant sait lire les agendas ; l'intégration prend donc le calendrier d
 
 Les événements nommés « Not available », « Blocked », « Indisponible », « Bloqué » sont ignorés (jours bloqués, pas des séjours).
 
-## Scénario 1 — Résidence principale
+## Scénario 1 — Maison principale
 
 Vous habitez le logement, aucune réservation : seuls les **profils** servent.
 
-1. Ajoutez le logement en *Résidence principale* (l'emplacement est `zone.home`).
+1. Ajoutez le logement en *Maison principale* (l'emplacement est `zone.home`).
 2. Créez des profils (options → *Ajouter un profil d'accès*) :
    - **Ménage** : mardi et vendredi, 09:00–12:00 ;
    - **Infirmière** : tous les jours, 07:00–08:00 ;
@@ -143,15 +143,68 @@ Vous habitez le logement, aucune réservation : seuls les **profils** servent.
 3. Le code n'est actif que dans la plage. Un passage est notifié et inscrit à l'historique.
 4. En vacances ? Un interrupteur *suspend* le profil sans perdre son code ; il se réactive d'un clic.
 
-## Scénario 2 — Résidence en location
+## Scénario 2 — Location
 
-1. Ajoutez le logement en *Résidence en location* avec son calendrier, les heures d'arrivée/départ par défaut (16:00 / 10:00),
+1. Ajoutez le logement en *Location* avec son calendrier, les heures d'arrivée/départ par défaut (16:00 / 10:00),
    les marges (30 min avant/après) et le nombre de jours avant l'arrivée pour créer le code (2).
 2. Renseignez l'**adresse** et les **coordonnées** du logement pour le message d'accueil.
 3. Chaque séjour génère un code ; à l'arrivée l'événement `nuki_accesxa_arrival` part, à la première ouverture avec le code
    `nuki_accesxa_guest_arrived` (arrivée réelle), au départ `nuki_accesxa_departure`, et le code est supprimé.
 4. Ajoutez un profil **Ménage** *piloté par un calendrier* : il n'est actif que pendant les événements de ce calendrier
    (par exemple le créneau de ménage entre deux séjours).
+
+## Maison principale : famille, soignants, amis et services
+
+Une **maison principale** n'a ni séjour, ni voyageur, ni réservation. L'intégration montre à la place **qui est à la maison**, **qui est
+passé** et **ce qui est prévu aujourd'hui**, pour les profils rattachés à cette maison : **Famille**, **Soignants** (médecin,
+infirmier·ère), **Amis**, **Services** (ménage, gardien) et **Autres** (personnalisé). Les deux types sont bien distincts :
+
+| | 🏠 Maison principale | 🧳 Location |
+|---|---|---|
+| Badge de la carte, modèle de l'appareil | maison avec cœur, vert, « Maison principale » | valise, orange, « Location » |
+| Entités du logement | Présence famille, Quelqu'un à la maison, Dernière ouverture par / à, une présence par membre, Planning des accès | Occupation, Prochaine arrivée, Arrivée réelle, Séjour en cours, Occupé, Réservations |
+| Carte principale | groupes (Famille, Soignants, Amis, Services), visites prévues aujourd'hui, accès existants à rattacher | séjour en cours ou prochain, code du séjour |
+| Calendrier | **Planning des accès** (mois et semaine) | **Séjours** en bandes |
+| Notifications facultatives | arrivée / départ d'un membre, passage hors créneau, visite manquée | arrivées, départs, ménage |
+| Blueprints | étiquette *Maison principale* | étiquette *Location* ; *Tous types* pour les autres |
+
+![Maison principale — données fictives](docs/images/maison-principale-light.png)
+
+**Qui compte comme « à la maison ».** Un membre de la famille lié à une entité `person` est à la maison quand cette entité est
+`home`. Pour les autres (infirmière, ménage, amis…), Nuki ne signale pas la sortie : « sur place » est une **estimation** déduite
+du dernier passage au Keypad ou à l'empreinte, bornée par la fin du créneau. Aucun code et aucun nom Nuki n'apparaissent.
+
+**Ce que la carte suit.** Elle est pilotée par les profils **rattachés à la maison choisie** : profils créés ici et accès existants
+**adoptés** (voir *Accès existants importés*), pas ceux d'une autre maison qui partage la serrure. Un groupe vide est masqué ; ajouter,
+retirer ou rattacher un profil met la carte à jour sans recharger. Chaque profil montre sa présence, son dernier passage, ses
+créneaux du jour, les visites de la semaine, l'œil du code (administrateur, option activée) et les actions rapides : suspendre /
+reprendre le code, prolonger un accès de 1 ou 7 jours (`extend_profile_access`). Les accès existants non rattachés restent dans une
+liste repliée « à rattacher ».
+
+### Changer le type d'un logement
+
+*Paramètres → Appareils et services → Nuki Accès XA → Configurer → **Changer le type d'un logement (location ↔ maison principale)***,
+choisir le logement, puis **Maison principale** (ou **Location**) et confirmer. À la création d'un logement, le type est demandé
+**en premier**, avec une explication de chaque choix.
+
+- Les entités propres à l'ancien type sont **supprimées du registre** (aucune entité orpheline) ; celles du nouveau sont créées.
+- Location → maison principale : les réservations ne sont plus lues ; les codes voyageurs gérés par l'intégration sont supprimés au
+  cycle suivant (la confirmation le rappelle). Les calendriers et les heures sont conservés si vous revenez à *Location*.
+- Maison principale → location : les profils restent ; renseignez ensuite un calendrier ou une URL iCal.
+
+Le champ **Membres de la famille sans code Keypad** (entités `person`) alimente la présence ; **Alertes de la maison** active, si vous le voulez,
+l'arrivée / le départ d'un membre, le passage hors créneau et la visite manquée (tout est **désactivé par défaut**). Chaque profil
+garde sa propre option de notification de passage.
+
+### Planning des accès
+
+La carte calendrier affiche, pour une maison principale, le **Planning des accès** à la place des séjours : créneaux récurrents des
+profils rattachés (colorés par groupe), **passages réels** tirés du journal, visites **manquées** (✗) et passages **hors créneau** (⚠).
+Vues **mois** et **semaine** ; réglage `mode: auto` (par défaut), `stays` ou `plan`. L'entité `calendar` *Planning des accès* expose les
+mêmes créneaux à Home Assistant. Nuki applique les créneaux côté serveur : un passage hors créneau est donc rare (accès adopté mal
+configuré, par exemple).
+
+![Planning des accès — données fictives](docs/images/planning-acces-light.png)
 
 ## Profils d'accès
 
@@ -286,10 +339,12 @@ activity_count: 5
 ```
 
 ```yaml
-# Calendrier : séjours en bandes, créneaux des profils dans une autre couleur
+# Calendrier : séjours en bandes (location) ou Planning des accès (maison principale)
 type: custom:nuki-accesxa-calendar-card
+mode: auto                    # auto | stays | plan
+property: ma_maison           # maison principale : laquelle afficher (facultatif)
 entities:
-  - calendar.reservations_exemple   # entité calendrier du logement
+  - calendar.reservations_exemple   # location : entité calendrier du logement
 show_profiles: true
 show_occupancy: true
 ```
@@ -377,8 +432,11 @@ attribue à l'autorisation concernée (`actor_name`, vide pour un non-administra
 
 | Entité | Où | Rôle |
 |---|---|---|
-| `calendar` Réservations | logement | séjours (et créneaux des profils) |
-| `sensor` Occupation, Prochaine arrivée, Arrivée réelle, Séjour en cours | logement | état de la location |
+| `calendar` Réservations | logement en **location** | séjours (et créneaux des profils) |
+| `sensor` Occupation, Prochaine arrivée, Arrivée réelle, Séjour en cours | logement en **location** | état de la location |
+| `calendar` Planning des accès | **maison principale** | créneaux récurrents des profils rattachés (jamais de séjour) |
+| `sensor` Présence famille ; `binary_sensor` Quelqu'un à la maison, une présence par membre | **maison principale** | nombre et liste des personnes à la maison (entités `person`) |
+| `sensor` Dernière ouverture par, Dernière ouverture à | **maison principale** | profil ou personne (jamais un code) et heure du dernier passage |
 | `binary_sensor` Occupé | logement | selon l'option *mode d'occupation* : après l'**arrivée réelle** (par défaut) ou pendant la fenêtre du calendrier |
 | `sensor` Accès *\<profil\>* | profil | `active`, `pending`, `scheduled`, `suspended`, `expired` |
 | `switch` *\<profil\>* | profil | activer / suspendre |
@@ -412,6 +470,8 @@ attribue à l'autorisation concernée (`actor_name`, vide pour un non-administra
 | `nuki_accesxa_door_locked_open` | porte ouverte alors que la serrure est verrouillée | état de la porte et de la serrure |
 | `nuki_accesxa_fob_used` | télécommande utilisée | identifiant, dernier usage, profil lié ; le nom seulement si l'option d'affichage est active |
 | `nuki_accesxa_ring` | sonnerie détectée par un Opener | appareil, heure, `suppressed` (sonnerie coupée), logements |
+| `nuki_accesxa_family_presence` | un membre arrive / part (maison principale) | logement, personne, `arrived` / `left`, `someone_home` ; ni code, ni nom Nuki |
+| `nuki_accesxa_household_alert` | visite manquée ou passage hors créneau (maison principale) | `type`, logement, profil, créneau ; ni code, ni nom Nuki |
 
 `location` contient `address`, `latitude`, `longitude` et `links` (`google_maps`, `waze`, `apple_maps`). Les événements ne contiennent
 **jamais** le code.
@@ -428,6 +488,7 @@ attribue à l'autorisation concernée (`actor_name`, vide pour un non-administra
 | `create_profile` / `update_profile` / `delete_profile` | gérer les profils |
 | `set_profile_enabled` | activer ou suspendre un profil |
 | `list_profiles` / `get_profile_history` | lecture locale |
+| `extend_profile_access` | prolonger de N jours la date de fin d'un profil (maison principale, administrateur) |
 | `adopt_authorization` | rattacher (ou libérer) un accès Nuki existant à un type de profil / une personne HA, **en local seulement** |
 | `link_fob` | lier (ou détacher) une télécommande à un profil, **en local seulement** |
 | `lock_action` | verrouiller / déverrouiller / ouvrir (**explicite**, `smartlock.action`) ; refusé pour un Opener |
@@ -440,8 +501,8 @@ Les services qui lisent ou écrivent un code sont **réservés aux administrateu
 
 ## Blueprints
 
-Neuf blueprints d'automatisation sont fournis dans [`blueprints/automation/nuki_accesxa/`](blueprints/automation/nuki_accesxa)
-(HACS n'installe pas les blueprints : importez-les par leur adresse). Noms, descriptions et entrées sont bilingues, et chacun
+Onze blueprints d'automatisation sont fournis dans [`blueprints/automation/nuki_accesxa/`](blueprints/automation/nuki_accesxa)
+(HACS n'installe pas les blueprints : importez-les par leur adresse). Chaque nom porte une étiquette : **🏠 Maison principale**, **🧳 Location** ou **🔑 Tous types**. Noms, descriptions et entrées sont bilingues, et chacun
 propose une entrée *Langue du message* (français par défaut).
 
 | Blueprint | Rôle | Importer |
@@ -449,6 +510,8 @@ propose une entrée *Langue du message* (français par défaut).
 | Batterie faible | prévient quand la batterie de la serrure ou du Keypad est critique, puis rappelle tous les N jours | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Flow_battery.yaml) |
 | Message d'accueil | compose le message (code, adresse, liens Google Maps / Waze / Plans) à la création du code, à l'arrivée ou **entre deux séjours pour l'agent d'entretien**, et le passe à **votre** action d'envoi | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Fwelcome_message.yaml) |
 | Rappel de fin d'accès | prévient N jours avant la date de fin d'un profil d'accès | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Fprofile_expiry_reminder.yaml) |
+| Arrivée ou départ d'un membre de la famille | notification quand une personne arrive ou part, et quand plus personne n'est à la maison | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Ffamily_presence.yaml) |
+| Visite manquée ou passage hors créneau | prévient quand un médecin, un infirmier, le ménage ou le gardien n'est pas venu, ou qu'un accès sert hors créneau | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Fhousehold_alert.yaml) |
 | Tentatives Keypad refusées | alerte après N codes, empreintes ou badges refusés dans une fenêtre (seuil et durée réglables) | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Finvalid_code.yaml) |
 | Nouvelle autorisation hors intégration | prévient quand un compte, un code ou un badge est créé depuis l'application Nuki | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Funmanaged_auth.yaml) |
 | Porte restée ouverte | prévient quand la porte reste ouverte plus longtemps que le seuil (5 min par défaut, réglable) | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Fdoor_left_open.yaml) |

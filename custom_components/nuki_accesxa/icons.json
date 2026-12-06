@@ -68,6 +68,9 @@
     },
     "adopt_authorization": {
       "service": "mdi:account-arrow-right"
+    },
+    "extend_profile_access": {
+      "service": "mdi:calendar-expand-horizontal"
     }
   },
   "entity": {
@@ -183,6 +186,15 @@
           "scheduled": "mdi:account-clock",
           "expired": "mdi:account-cancel"
         }
+      },
+      "family_presence": {
+        "default": "mdi:home-account"
+      },
+      "last_opened_by": {
+        "default": "mdi:door-open"
+      },
+      "last_opened_at": {
+        "default": "mdi:clock-check-outline"
       }
     },
     "binary_sensor": {
@@ -213,6 +225,18 @@
       },
       "continuous_mode": {
         "default": "mdi:door-sliding-open"
+      },
+      "someone_home": {
+        "default": "mdi:home-account",
+        "state": {
+          "off": "mdi:home-outline"
+        }
+      },
+      "member_presence": {
+        "default": "mdi:account-check",
+        "state": {
+          "off": "mdi:account-arrow-right"
+        }
       }
     },
     "switch": {
@@ -232,6 +256,11 @@
     "button": {
       "opener_electric_strike": {
         "default": "mdi:door-open"
+      }
+    },
+    "calendar": {
+      "access_plan": {
+        "default": "mdi:calendar-clock"
       }
     }
   }

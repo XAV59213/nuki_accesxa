@@ -1,5 +1,5 @@
 blueprint:
-  name: Nuki Accès XA – Message d'accueil avec carte et liens / Welcome message with map and links
+  name: Nuki Accès XA – [🧳 Location / Rental] Message d'accueil avec carte et liens / Welcome message with map and links
   description: >-
     🇫🇷 Prépare un message d'accueil (code, adresse, liens Google Maps / Waze / Plans) pour le voyageur,
     à la création du code ou à l'arrivée. Le message est transmis à l'action de votre choix

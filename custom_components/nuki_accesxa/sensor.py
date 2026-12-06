@@ -17,9 +17,10 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_LOCKS, CONF_PROP_ID, CONF_PROP_NAME, DOMAIN, KEYPAD_CODE_LIMIT, NAME, RESIDENCE_RENTAL
+from .const import CONF_LOCKS, CONF_PROP_ID, CONF_PROP_NAME, DOMAIN, KEYPAD_CODE_LIMIT, NAME, RESIDENCE_PRIMARY, RESIDENCE_RENTAL
 from .data import NukiConfigEntry
 from .entity import LockEntityBase, PropertyEntity
+from .household_ha import household as household_view
 from .lock_coordinator import LockState, NukiLockCoordinator
 from .nuki_map import DOOR_STATES, LOCK_STATES, MODES, OPENER_STATES, SERVER_STATES
 from .summary import lock_sentence
@@ -38,10 +39,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: NukiConfigEntry, async_a
     entities: list[SensorEntity] = []
     for p in main.properties:
         pid, name = p[CONF_PROP_ID], p[CONF_PROP_NAME]
-        entities += [
-            OccupancySensor(main, pid, name), NextArrivalSensor(main, pid, name),
-            ActualArrivalSensor(main, pid, name), CurrentStaySensor(main, pid, name),
-        ]
+        if main.residence_type(p) == RESIDENCE_PRIMARY:  # famille et visiteurs : pas de séjours ni d'occupation voyageur
+            entities += [
+                FamilyPresenceSensor(main, pid, name), LastOpenedBySensor(main, pid, name), LastOpenedAtSensor(main, pid, name),
+            ]
+        else:
+            entities += [
+                OccupancySensor(main, pid, name), NextArrivalSensor(main, pid, name),
+                ActualArrivalSensor(main, pid, name), CurrentStaySensor(main, pid, name),
+            ]
         entities += [KeypadCountSensor(main, pid, name, str(lock)) for lock in p.get(CONF_LOCKS, [])]
     for lock_id in main.lock_ids():
         entities += [LockSensor(locks, lock_id, d) for d in LOCK_SENSORS]
@@ -112,6 +118,81 @@ def _setup_imported_sensors(entry: NukiConfigEntry, locks: NukiLockCoordinator, 
 
 
 # ------------------------------------------------------------------ logement
+class _HouseholdEntity(PropertyEntity, SensorEntity):
+    """Base des capteurs de la maison principale : vue calculée par le coordinateur (aucun code)."""
+
+    def _view(self) -> dict[str, Any]:
+        prop = self.coordinator.prop_by_id(self._property_id)
+        if prop is None:
+            return {}
+        return household_view(self.coordinator, prop)
+
+
+class FamilyPresenceSensor(_HouseholdEntity):
+    """Personnes à la maison : nombre ; attributs : liste (noms locaux), dernière ouverture, visites du jour."""
+
+    _attr_translation_key = "family_presence"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _unrecorded_attributes = frozenset({"members"})
+
+    def __init__(self, coordinator: Any, property_id: str, name: str) -> None:
+        super().__init__(coordinator, property_id, name)
+        self._attr_unique_id = f"{property_id}_family_presence"
+
+    @property
+    def native_value(self) -> int | None:
+        fam = self._view().get("family") or {}
+        return fam["count"] if fam.get("someone_home") is not None else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        view = self._view()
+        fam = view.get("family") or {"persons": [], "names": []}
+        last = view.get("last_opening") or {}
+        groups = {g["id"]: {"present": g["present"], "total": g["total"], "missed": g["missed"]} for g in view.get("groups", [])}
+        return {
+            "persons_home": fam["names"],
+            "members": [{"person": p["entity"], "name": p["name"], "home": p["home"]} for p in fam["persons"]],
+            "last_opened_by": last.get("who"), "last_opened_at": last.get("when"),
+            "groups": groups, "missed_visits": view.get("missed", 0), "outside_slot_today": view.get("outside_today", 0),
+        }
+
+
+class LastOpenedBySensor(_HouseholdEntity):
+    """Dernière ouverture par (profil ou personne) ; jamais un code."""
+
+    _attr_translation_key = "last_opened_by"
+
+    def __init__(self, coordinator: Any, property_id: str, name: str) -> None:
+        super().__init__(coordinator, property_id, name)
+        self._attr_unique_id = f"{property_id}_last_opened_by"
+
+    @property
+    def native_value(self) -> str | None:
+        return (self._view().get("last_opening") or {}).get("who")
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        last = self._view().get("last_opening") or {}
+        return {k: last.get(k) for k in ("kind", "group", "method", "when") if last.get(k)}
+
+
+class LastOpenedAtSensor(_HouseholdEntity):
+    """Heure de la dernière ouverture par code, empreinte ou télécommande."""
+
+    _attr_translation_key = "last_opened_at"
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    def __init__(self, coordinator: Any, property_id: str, name: str) -> None:
+        super().__init__(coordinator, property_id, name)
+        self._attr_unique_id = f"{property_id}_last_opened_at"
+
+    @property
+    def native_value(self) -> datetime | None:
+        when = (self._view().get("last_opening") or {}).get("when")
+        return dt_util.parse_datetime(when) if when else None
+
+
 class OccupancySensor(PropertyEntity, SensorEntity):
     _attr_translation_key = "occupancy"
     _attr_device_class = SensorDeviceClass.ENUM

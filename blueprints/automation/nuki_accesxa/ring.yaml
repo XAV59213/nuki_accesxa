@@ -1,5 +1,5 @@
 blueprint:
-  name: Nuki Accès XA – Sonnerie (Nuki Opener) / Doorbell ring (Nuki Opener)
+  name: Nuki Accès XA – [🔑 Tous types / All types] Sonnerie (Nuki Opener) / Doorbell ring (Nuki Opener)
   description: >-
     Réagit à une sonnerie détectée par un Nuki Opener (événement nuki_accesxa_ring, lu dans le journal Nuki Web : quasi temps réel avec les webhooks, sinon au rythme du sondage). Variables : `message`, `suppressed` (sonnerie coupée par la suppression de sonnerie de l'Opener) et `trigger.event.data`.
 

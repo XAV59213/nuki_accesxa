@@ -1,5 +1,5 @@
 blueprint:
-  name: Nuki Accès XA – Rappel avant la fin d'un accès / Reminder before an access ends
+  name: Nuki Accès XA – [🏠 Maison principale / Primary home] Rappel avant la fin d'un accès / Reminder before an access ends
   description: >-
     Vous prévient N jours avant la date de fin d'un profil d'accès (ménage, infirmière, famille…), pour prolonger ou laisser expirer le code Keypad. Aucun code ni nom n'est utilisé.
 
