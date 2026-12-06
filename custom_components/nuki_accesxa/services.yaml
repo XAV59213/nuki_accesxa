@@ -361,3 +361,20 @@ get_profile_history:
           min: 1
           max: 200
           mode: box
+
+link_fob:
+  fields:
+    auth_id:
+      required: true
+      selector:
+        text:
+    property_id:
+      required: true
+      selector:
+        text:
+    profile_id:
+      selector:
+        text:
+    smartlock_id:
+      selector:
+        text:

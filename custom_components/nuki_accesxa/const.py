@@ -27,6 +27,8 @@ CONF_INVALID_THRESHOLD: Final = "invalid_code_threshold"
 CONF_INVALID_WINDOW: Final = "invalid_code_window_minutes"
 DEFAULT_INVALID_THRESHOLD: Final = 3
 DEFAULT_INVALID_WINDOW: Final = 10
+CONF_DOOR_OPEN_MINUTES: Final = "door_open_minutes"
+DEFAULT_DOOR_OPEN_MINUTES: Final = 5
 EXISTING_CHANGES_MAX: Final = 5  # modifications d'autorisations existantes par heure (garde-fou)
 EXISTING_CHANGES_WINDOW: Final = 3600
 ACCOUNT_USERS_REFRESH_MINUTES: Final = 60
@@ -84,6 +86,9 @@ EVENT_PROFILE_ACCESS: Final = "nuki_accesxa_profile_access"
 EVENT_CODE_CREATED: Final = "nuki_accesxa_code_created"
 EVENT_INVALID_CODE: Final = "nuki_accesxa_invalid_code"
 EVENT_UNMANAGED_AUTH: Final = "nuki_accesxa_unmanaged_auth_created"
+EVENT_FOB_USED: Final = "nuki_accesxa_fob_used"
+EVENT_DOOR_LEFT_OPEN: Final = "nuki_accesxa_door_left_open"
+EVENT_DOOR_LOCKED_OPEN: Final = "nuki_accesxa_door_locked_open"
 
 # Services
 SERVICE_REFRESH: Final = "refresh"
@@ -105,6 +110,7 @@ SERVICE_DELETE_PROFILE: Final = "delete_profile"
 SERVICE_SET_PROFILE_ENABLED: Final = "set_profile_enabled"
 SERVICE_LIST_PROFILES: Final = "list_profiles"
 SERVICE_PROFILE_HISTORY: Final = "get_profile_history"
+SERVICE_LINK_FOB: Final = "link_fob"
 
 CARD_URL_BASE: Final = "/nuki_accesxa_static"
 CARD_FILES: Final = ("nuki-accesxa-map-lib.js", "nuki-accesxa-card.js", "nuki-accesxa-calendar-card.js", "nuki-accesxa-map-card.js", "nuki-accesxa-history-card.js")

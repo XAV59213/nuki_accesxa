@@ -1,0 +1,39 @@
+blueprint:
+  name: Nuki Accès XA – Télécommande utilisée
+  description: >-
+    Déclenche une scène, une arrivée ou une notification lorsqu'une télécommande
+    Nuki Fob est utilisée. L'usage est détecté principalement par l'avancement
+    de lastActiveDate (le journal Nuki n'indique souvent pas l'identifiant du
+    Fob). L'appairage d'une télécommande se fait sur la serrure, pas par l'API.
+    Le nom n'apparaît que si l'option d'affichage des noms est active.
+  domain: automation
+  author: XAV59213
+  homeassistant:
+    min_version: 2026.8.0
+  source_url: https://github.com/XAV59213/nuki_accesxa/blob/main/blueprints/automation/nuki_accesxa/fob_used.yaml
+  input:
+    notify_action:
+      name: Actions à exécuter
+      description: >-
+        Scène, script ou notification. La variable `message` contient un texte
+        prêt à envoyer ; `trigger.event.data` porte l'identifiant, le profil
+        lié (s'il y en a un) et l'heure.
+      selector:
+        action: {}
+
+mode: queued
+max_exceeded: silent
+
+triggers:
+  - trigger: event
+    event_type: nuki_accesxa_fob_used
+
+actions:
+  - variables:
+      message: >-
+        Télécommande utilisée sur la serrure …{{ trigger.event.data.smartlock_id | string | slice(-4) }}.
+        {% if trigger.event.data.name %}Nom : {{ trigger.event.data.name }}.{% endif %}
+        {% if trigger.event.data.profile_id %}Profil lié : {{ trigger.event.data.profile_id }}.{% endif %}
+  - alias: Exécuter
+    choose: []
+    default: !input notify_action

@@ -172,14 +172,16 @@
           "show_auth_names": "Show authorization names to administrators",
           "manage_existing_auths": "Allow enabling, disabling and deleting existing authorizations (app accounts, fobs, manual codes)",
           "invalid_code_threshold": "Alert after this many refused Keypad attempts",
-          "invalid_code_window_minutes": "Window for refused attempts (minutes)"
+          "invalid_code_window_minutes": "Window for refused attempts (minutes)",
+          "door_open_minutes": "Alert when the door has been open for (minutes)"
         },
         "description": "Intervals respect Nuki's rate limits (backoff on HTTP 429). The lock entity is off by default: your lock may already be driven by Matter.",
         "data_description": {
           "manage_existing_auths": "Off by default. Authorizations not created by this integration are only listed. When on, each change still needs a confirmation (card dialog / confirm_unmanaged) and is limited to 5 per hour.",
           "show_auth_names": "Names of app accounts, fingerprints and manual codes stay inside Home Assistant (never sent anywhere). Codes themselves are never shown.",
           "invalid_code_threshold": "A repair issue and a notification are raised when this many invalid Keypad codes, fingerprints or NFC tags are refused within the window. Each attempt also fires nuki_accesxa_invalid_code (never includes the code itself).",
-          "invalid_code_window_minutes": "Rolling window used to count refused attempts (1–60 minutes)."
+          "invalid_code_window_minutes": "Rolling window used to count refused attempts (1–60 minutes).",
+          "door_open_minutes": "Fires nuki_accesxa_door_left_open once per open period after this many minutes (default 5). Polling speeds up to the arrival interval while the door is open. The unusual state “door open while the lock is locked” fires nuki_accesxa_door_locked_open immediately."
         }
       },
       "add_property_form": {
@@ -301,6 +303,15 @@
       },
       "keypad_battery_critical": {
         "name": "Keypad battery critical"
+      },
+      "door": {
+        "name": "Door"
+      },
+      "doorsensor_battery_critical": {
+        "name": "Door sensor battery critical"
+      },
+      "door_locked_open": {
+        "name": "Door open while locked"
       }
     },
     "sensor": {
@@ -422,10 +433,19 @@
         "name": "Fingerprints"
       },
       "auth_badges": {
-        "name": "Fobs and NFC tags"
+        "name": "NFC tags"
       },
       "assist_summary": {
         "name": "Summary (Assist)"
+      },
+      "door_opened_at": {
+        "name": "Door opened at"
+      },
+      "auth_fobs": {
+        "name": "Fobs"
+      },
+      "fob": {
+        "name": "Fob {label}"
       }
     },
     "switch": {
@@ -845,6 +865,28 @@
           "description": "Maximum number of entries."
         }
       }
+    },
+    "link_fob": {
+      "name": "Link a fob to a profile",
+      "description": "Associates a Nuki Fob with an access profile (family, etc.) in Home Assistant only. Pairing a fob is done on the lock, not through the API. Leave profile_id empty to remove the link. No data is sent to Nuki.",
+      "fields": {
+        "auth_id": {
+          "name": "Fob",
+          "description": "Authorization identifier of the fob (type 2)."
+        },
+        "property_id": {
+          "name": "Property",
+          "description": "Property that holds the profile."
+        },
+        "profile_id": {
+          "name": "Profile",
+          "description": "Profile to link. Empty to unlink."
+        },
+        "smartlock_id": {
+          "name": "Lock",
+          "description": "Optional lock identifier."
+        }
+      }
     }
   },
   "issues": {
@@ -875,6 +917,14 @@
     "unmanaged_auth_created": {
       "title": "New authorization on lock …{lock} was not created by this integration",
       "description": "A new {category} authorization ({type}) appeared on the lock. It was created in the Nuki app or elsewhere, not by Nuki Accès XA. Open the Authorizations tab to review it. This integration has not changed it."
+    },
+    "door_left_open": {
+      "title": "Door left open on lock …{lock}",
+      "description": "The door has been open for {minutes} minutes. Close it or check the door sensor. Install the « door left open » blueprint if you want a notification."
+    },
+    "door_locked_open": {
+      "title": "Door open while lock …{lock} is locked",
+      "description": "The door sensor reports open although the lock is locked. This is unusual: the door may have been forced, or the sensor may need calibration. Install the matching blueprint if you want a notification."
     }
   },
   "exceptions": {
@@ -946,6 +996,9 @@
     },
     "too_many_changes": {
       "message": "Too many changes to existing authorizations (maximum {max} per hour). Try again later."
+    },
+    "unknown_profile": {
+      "message": "Unknown access profile."
     }
   },
   "selector": {

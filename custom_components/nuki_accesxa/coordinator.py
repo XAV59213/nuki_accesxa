@@ -23,6 +23,9 @@ from .activity import code_status
 from .alerts import ATTEMPT_KEEP, count_in_window, crossed_threshold, invalid_method, last_method, merge_attempts, new_unmanaged_auths, unmanaged_event_payload
 from .authz import UnmanagedAuthError, build_update_payload, is_managed, require_confirmation, summarize_auths, summarize_users
 from .codes import generate_code, managed_name, parse_managed_name, reservation_key
+from .door import (
+    DOOR_HISTORY_MAX, FOB_HISTORY_MAX, fob_uses, infer_opened_at, is_locked_open, left_open_due,
+)
 from .const import (
     CONF_CALENDAR_ENTITIES, CONF_CHECKIN, CONF_CHECKOUT, CONF_CREATE_DAYS,
     CONF_ICAL_URLS, CONF_IGNORE_PATTERNS, CONF_LOCKS, CONF_MARGIN_AFTER,
@@ -32,6 +35,8 @@ from .const import (
     DEFAULT_IGNORE_PATTERNS, DEFAULT_MARGIN_AFTER, DEFAULT_MARGIN_BEFORE,
     CONF_SHOW_AUTH_NAMES, DEFAULT_PREFIX, DEFAULT_SCAN_INTERVAL, DOMAIN, EVENT_ARRIVAL, EVENT_DEPARTURE,
     EVENT_GUEST_ARRIVED, EVENT_PROFILE_ACCESS, EVENT_CODE_CREATED, EVENT_INVALID_CODE, EVENT_UNMANAGED_AUTH,
+    EVENT_FOB_USED, EVENT_DOOR_LEFT_OPEN, EVENT_DOOR_LOCKED_OPEN,
+    CONF_DOOR_OPEN_MINUTES, DEFAULT_DOOR_OPEN_MINUTES,
     CONF_PROFILES, CONF_ADDRESS, CONF_LOCATION,
     CONF_RESIDENCE_TYPE, RESIDENCE_RENTAL, RESIDENCE_PRIMARY, PROFILE_HISTORY_MAX,
     AUTH_PROPAGATION_INTERVAL, AUTH_PROPAGATION_TIMEOUT, KEYPAD_CODE_LIMIT,
@@ -405,10 +410,14 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
         for lock, auths in auths_by_lock.items():
             state.auth_summaries[lock] = summarize_auths(auths, settings.prefix, show_names=self.show_auth_names, now=now)
             self.auth_index[lock] = {
-                str(a["id"]): {"type": a.get("type"), "name": a.get("name")} for a in auths if a.get("id")
+                str(a["id"]): {"type": a.get("type"), "name": a.get("name"),
+                               "lastActiveDate": a.get("lastActiveDate"), "lockCount": a.get("lockCount"),
+                               "enabled": a.get("enabled")}
+                for a in auths if a.get("id")
             }
             self._auth_links[lock] = [{"accountUserId": a["accountUserId"]} for a in auths if a.get("accountUserId") is not None]
             self._track_unmanaged(lock, auths)
+            self._track_fobs(lock, auths)
         for res in state.reservations:
             key = reservation_key(settings.property_id, res.uid)
             name = managed_name(settings.prefix, key)
@@ -673,7 +682,207 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
                 break
         return out
 
+
+    def door_opened_at(self, lock_id: str) -> str | None:
+        rec = (self._stored.get("door") or {}).get(str(lock_id)) or {}
+        return rec.get("opened_at")
+
+    def fob_link(self, auth_id: str) -> dict[str, Any] | None:
+        """Liaison locale d'une télécommande à un profil (jamais envoyée à Nuki)."""
+        raw = (self._stored.get("fob_links") or {}).get(str(auth_id))
+        if not raw:
+            return None
+        prop = self.prop_by_id(raw.get("property_id"))
+        prof = next((p for p in self.profiles_of(prop) if p.id == raw.get("profile_id")), None) if prop else None
+        return {**raw, "label": prof.label if prof else None}
+
+    async def async_link_fob(self, auth_id: str, property_id: str, profile_id: str | None) -> None:
+        """Associe (ou détache) une télécommande à un profil, en mémoire locale seulement."""
+        auth_id = str(auth_id)
+        typ = None
+        for idx in self.auth_index.values():
+            if auth_id in idx:
+                typ = idx[auth_id].get("type")
+                break
+        if typ is not None and typ != 2:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="invalid_input",
+                                     translation_placeholders={"reason": "not a fob"})
+        links = self._stored.setdefault("fob_links", {})
+        if not profile_id:
+            links.pop(auth_id, None)
+        else:
+            prop = self.prop_by_id(property_id)
+            if prop is None:
+                raise HomeAssistantError(translation_domain=DOMAIN, translation_key="unknown_property")
+            if not any(p.id == profile_id for p in self.profiles_of(prop)):
+                raise HomeAssistantError(translation_domain=DOMAIN, translation_key="unknown_profile")
+            links[auth_id] = {"property_id": property_id, "profile_id": profile_id}
+        await self._save()
+        self.async_update_listeners()
+
+    async def async_track_door(self, lock_id: str, snapshot: dict[str, Any], recent: list[Any]) -> None:
+        """Suit l'ouverture de la porte : alerte « restée ouverte » et « ouverte alors que verrouillée »."""
+        if not snapshot.get("door_sensor_paired"):
+            return
+        now = dt_util.utcnow()
+        minutes = max(1, int(self.entry.options.get(CONF_DOOR_OPEN_MINUTES, DEFAULT_DOOR_OPEN_MINUTES)))
+        store = self._stored.setdefault("door", {})
+        rec = dict(store.get(lock_id) or {})
+        opened_at = infer_opened_at(snapshot.get("door_state"), now, recent, rec.get("opened_at"))
+        if snapshot.get("door_state") != "opened":
+            if rec.get("opened_at") or rec.get("left_open_alerted") or rec.get("locked_open_alerted"):
+                store[lock_id] = {"opened_at": None, "left_open_alerted": False, "locked_open_alerted": False}
+                self._clear_issue_now(f"dooropen_{lock_id}")
+                self._clear_issue_now(f"doorlock_{lock_id}")
+                await self._save()
+                self.async_update_listeners()
+            return
+        rec["opened_at"] = opened_at.isoformat() if opened_at else now.isoformat()
+        props = [p[CONF_PROP_ID] for p in self.properties_of_lock(lock_id)]
+        if left_open_due(opened_at, now, timedelta(minutes=minutes), bool(rec.get("left_open_alerted"))):
+            rec["left_open_alerted"] = True
+            open_minutes = max(minutes, int((now - opened_at).total_seconds() // 60)) if opened_at else minutes
+            payload = {
+                "smartlock_id": lock_id, "properties": props,
+                "opened_at": rec["opened_at"], "open_minutes": open_minutes, "threshold_minutes": minutes,
+            }
+            self.hass.bus.async_fire(EVENT_DOOR_LEFT_OPEN, payload)
+            self._raise_issue(
+                f"dooropen_{lock_id}", "door_left_open",
+                {"lock": lock_id[-4:], "minutes": str(open_minutes)},
+            )
+            self._notify(f"Porte ouverte depuis {open_minutes} min sur la serrure …{lock_id[-4:]}.")
+        if is_locked_open(snapshot.get("lock_state"), snapshot.get("door_state")):
+            if not rec.get("locked_open_alerted"):
+                rec["locked_open_alerted"] = True
+                self.hass.bus.async_fire(EVENT_DOOR_LOCKED_OPEN, {
+                    "smartlock_id": lock_id, "properties": props,
+                    "lock_state": snapshot.get("lock_state"), "door_state": snapshot.get("door_state"),
+                    "opened_at": rec["opened_at"],
+                })
+                self._raise_issue(
+                    f"doorlock_{lock_id}", "door_locked_open",
+                    {"lock": lock_id[-4:]},
+                )
+                self._notify(f"Porte ouverte alors que la serrure …{lock_id[-4:]} est verrouillée.")
+        else:
+            rec["locked_open_alerted"] = False
+            self._clear_issue_now(f"doorlock_{lock_id}")
+        store[lock_id] = rec
+        await self._save()
+        self.async_update_listeners()
+
+    async def async_note_door_events(self, lock_id: str, events: list[Any]) -> None:
+        """Ajoute les événements de porte du journal Nuki à l'historique local (après le premier cycle)."""
+        hist = self._stored.setdefault("door_history", [])
+        props = [p[CONF_PROP_ID] for p in self.properties_of_lock(lock_id)]
+        changed = False
+        for ev in events:
+            if getattr(ev, "category", None) != "door":
+                continue
+            hist.append({
+                "date": ev.date.isoformat(), "smartlock_id": lock_id, "property_ids": props,
+                "action": ev.action, "channel": "door", "method": "door",
+                "actor_type": ev.actor_type, "label": ev.action,
+            })
+            changed = True
+        if not changed:
+            return
+        del hist[:-DOOR_HISTORY_MAX]
+        await self._save()
+
+    def _track_fobs(self, lock_id: str, auths: list[dict[str, Any]]) -> None:
+        """Détecte un appui Fob via l'avancement de lastActiveDate (le journal n'a souvent pas d'authId)."""
+        store = self._stored.setdefault("fob_last", {})
+        previous = dict(store.get(lock_id) or {})
+        uses, current, first = fob_uses(previous, auths)
+        store[lock_id] = current
+        if first or not uses:
+            return
+        self._emit_fob_uses(lock_id, uses)
+
+    async def async_note_fob_log(self, lock_id: str, events: list[Any]) -> None:
+        """Si le journal porte un authId de télécommande, enregistre le passage (rare)."""
+        index = self.auth_index.get(lock_id) or {}
+        uses: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        for ev in events:
+            if ev.actor_type != "fob" or not ev.success or not ev.auth_id or ev.auth_id in seen:
+                continue
+            seen.add(ev.auth_id)
+            meta = index.get(ev.auth_id) or {}
+            uses.append({
+                "id": ev.auth_id, "type": 2, "name": meta.get("name"),
+                "lastActiveDate": ev.date.isoformat(), "lockCount": meta.get("lockCount"),
+                "enabled": meta.get("enabled"),
+            })
+        if uses:
+            self._emit_fob_uses(lock_id, uses)
+            await self._save()
+
+    def _emit_fob_uses(self, lock_id: str, uses: list[dict[str, Any]]) -> None:
+        props = [p[CONF_PROP_ID] for p in self.properties_of_lock(lock_id)]
+        hist = self._stored.setdefault("fob_history", [])
+        fired = self._stored.setdefault("fob_fired", {})
+        for a in uses:
+            aid = str(a.get("id"))
+            last = a.get("lastActiveDate")
+            if last and fired.get(aid) == last:
+                continue
+            if last:
+                fired[aid] = last
+            link = self.fob_link(aid)
+            payload = {
+                "smartlock_id": lock_id, "auth_id": aid, "properties": props,
+                "last_active": a.get("lastActiveDate"), "lock_count": a.get("lockCount"),
+                "enabled": a.get("enabled"),
+                "profile_id": (link or {}).get("profile_id"),
+                "property_id": (link or {}).get("property_id"),
+            }
+            if self.show_auth_names and a.get("name"):
+                payload["name"] = str(a["name"])[:64]
+            self.hass.bus.async_fire(EVENT_FOB_USED, payload)
+            entry = {
+                "date": a.get("lastActiveDate") or dt_util.utcnow().isoformat(),
+                "smartlock_id": lock_id, "property_ids": props, "property_id": (link or {}).get("property_id"),
+                "auth_id": aid, "channel": "fob", "method": "fob", "actor_type": "fob",
+                "profile_id": (link or {}).get("profile_id"), "label": (link or {}).get("label"),
+                "action": "fob_used",
+            }
+            if self.show_auth_names and a.get("name"):
+                entry["member_name"] = str(a["name"])[:64]
+            hist.append(entry)
+        del hist[:-FOB_HISTORY_MAX]
+
+    def activity_journal(
+        self, property_id: str | None = None, profile_id: str | None = None, limit: int = 50,
+        *, include_door: bool = True, include_fob: bool = True,
+    ) -> list[dict[str, Any]]:
+        """Historique local fusionné : passages des profils, porte et télécommandes."""
+        items: list[dict[str, Any]] = []
+        for h in self.profile_history(property_id, limit=PROFILE_HISTORY_MAX):
+            if profile_id and h.get("profile_id") != profile_id:
+                continue
+            items.append({**h, "channel": h.get("channel") or "profile"})
+        if include_door and not profile_id:
+            for h in reversed(self._stored.get("door_history", [])):
+                ids = h.get("property_ids") or []
+                if property_id and property_id not in ids:
+                    continue
+                items.append(h)
+        if include_fob:
+            for h in reversed(self._stored.get("fob_history", [])):
+                ids = h.get("property_ids") or []
+                if property_id and property_id not in ids and h.get("property_id") != property_id:
+                    continue
+                if profile_id and h.get("profile_id") != profile_id:
+                    continue
+                items.append(h)
+        items.sort(key=lambda e: e.get("date") or "", reverse=True)
+        return items[:limit]
+
     # --- CRUD (options de l'entrée ; rechargement seulement si des entités doivent changer) ---
+
     async def _write_profiles(self, property_id: str, profiles: list[Profile], *, reload: bool = True) -> None:
         props = []
         for p in self.properties:

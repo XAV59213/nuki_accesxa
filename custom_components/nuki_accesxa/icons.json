@@ -56,6 +56,9 @@
     },
     "get_profile_history": {
       "service": "mdi:history"
+    },
+    "link_fob": {
+      "service": "mdi:remote"
     }
   },
   "entity": {
@@ -99,7 +102,12 @@
         "state": {
           "opened": "mdi:door-open",
           "closed": "mdi:door-closed",
-          "unavailable": "mdi:door-closed-lock"
+          "unavailable": "mdi:door-closed-lock",
+          "deactivated": "mdi:door-closed-lock",
+          "unknown": "mdi:door",
+          "calibrating": "mdi:door-closed-lock",
+          "uncalibrated": "mdi:door-closed-lock",
+          "removed": "mdi:door-closed-lock"
         }
       },
       "mode": {
@@ -138,6 +146,15 @@
           "suspended": "mdi:account-off",
           "expired": "mdi:account-cancel"
         }
+      },
+      "door_opened_at": {
+        "default": "mdi:timer-outline"
+      },
+      "auth_fobs": {
+        "default": "mdi:remote"
+      },
+      "fob": {
+        "default": "mdi:remote"
       }
     },
     "binary_sensor": {
@@ -149,6 +166,19 @@
       },
       "keypad_battery_critical": {
         "default": "mdi:dialpad"
+      },
+      "door": {
+        "default": "mdi:door",
+        "state": {
+          "on": "mdi:door-open",
+          "off": "mdi:door-closed"
+        }
+      },
+      "doorsensor_battery_critical": {
+        "default": "mdi:battery-alert"
+      },
+      "door_locked_open": {
+        "default": "mdi:door-open"
       }
     },
     "switch": {

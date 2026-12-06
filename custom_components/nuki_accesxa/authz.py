@@ -24,14 +24,14 @@ def is_managed(prefix: str, auth: dict[str, Any]) -> bool:
 
 # Catégories d'affichage (cartes, capteurs). Les empreintes ne sont pas des autorisations : l'API
 # les expose uniquement comme propriété ``fingerprints`` d'un code Keypad (type 13) — on les compte à part.
-CATEGORIES = ("app", "keypad_code", "fingerprint", "badge", "other")
-AUTH_CATEGORY = {0: "app", 13: "keypad_code", 2: "badge", 5: "badge"}  # 5 : observé (NFC Keypad 2), absent du Swagger
+CATEGORIES = ("app", "keypad_code", "fingerprint", "fob", "badge", "other")
+AUTH_CATEGORY = {0: "app", 13: "keypad_code", 2: "fob", 5: "badge"}  # 5 : observé (NFC Keypad 2), absent du Swagger
 WEEKDAY_ORDER = (("mon", 64), ("tue", 32), ("wed", 16), ("thu", 8), ("fri", 4), ("sat", 2), ("sun", 1))
 STATUSES = ("active", "disabled", "scheduled", "expired")
 
 
 def category_of(auth: dict[str, Any]) -> str:
-    """Catégorie d'une autorisation brute : app | keypad_code | badge | other."""
+    """Catégorie d'une autorisation brute : app | keypad_code | fob | badge | other."""
     return AUTH_CATEGORY.get(auth.get("type"), "other")
 
 

@@ -56,6 +56,9 @@ UNLOCKING_ACTIONS = frozenset({1, 3, 4, 5})  # ouvrent la porte
 # Observé : type 5 (accessoire Keypad 2 NFC / clé NFC), absent du Swagger.
 AUTH_TYPES = {0: "app", 1: "bridge", 2: "fob", 3: "keypad", 5: "keypad_nfc", 13: "keypad_code", 14: "z_key", 15: "virtual"}
 AUTH_TYPE_KEYPAD_CODE = 13
+AUTH_TYPE_FOB = 2
+FOB_ACTIONS = {0: "none", 1: "unlock", 2: "lock", 3: "lock_n_go", 4: "intelligent"}
+
 
 # --- Actions (POST /smartlock/{id}/action) ---------------------------------
 ACTION_CODES = {"unlock": 1, "lock": 2, "unlatch": 3, "lock_n_go": 4, "lock_n_go_unlatch": 5}
@@ -109,6 +112,11 @@ def hardware_version(lock: dict[str, Any]) -> str | None:
     return f"{v >> 8}.{v & 255}" if v > 0 else None
 
 
+def door_sensor_paired_state(code: Any) -> bool:
+    """Détecteur présent (accessoire ou intégré) : ``doorState`` n'est ni 0 (absent) ni 240 (retiré) ni 255."""
+    return code not in (None, 0, 240, 255)
+
+
 def lock_snapshot(lock: dict[str, Any]) -> dict[str, Any]:
     """Résumé normalisé et sans donnée personnelle d'un ``GET /smartlock/{id}``."""
     st = lock.get("state") if isinstance(lock.get("state"), dict) else {}
@@ -142,6 +150,13 @@ def lock_snapshot(lock: dict[str, Any]) -> dict[str, Any]:
         "hardware": hardware_version(lock),
         "keypad_paired": bool(cfg.get("keypadPaired") or cfg.get("keypad2Paired")),
         "keypad2_paired": bool(cfg.get("keypad2Paired")),
+        "fob_paired": bool(cfg.get("fobPaired")),
+        "fob_action_1": name_of(FOB_ACTIONS, cfg.get("fobAction1"), None),
+        "fob_action_2": name_of(FOB_ACTIONS, cfg.get("fobAction2"), None),
+        "fob_action_3": name_of(FOB_ACTIONS, cfg.get("fobAction3"), None),
+        "auto_lock": (lock.get("advancedConfig") or {}).get("autoLock") if isinstance(lock.get("advancedConfig"), dict) else None,
+        "auto_lock_timeout": (lock.get("advancedConfig") or {}).get("autoLockTimeout") if isinstance(lock.get("advancedConfig"), dict) else None,
         "matter_state": cfg.get("matterState"),
         "updated": lock.get("updateDate"),
+        "door_sensor_paired": door_sensor_paired_state(st.get("doorState")),
     }

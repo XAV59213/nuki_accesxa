@@ -11,7 +11,7 @@ from homeassistant.components.sensor import (
     SensorDeviceClass, SensorEntity, SensorEntityDescription, SensorStateClass,
 )
 from homeassistant.const import EntityCategory, PERCENTAGE
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -47,11 +47,39 @@ async def async_setup_entry(hass: HomeAssistant, entry: NukiConfigEntry, async_a
         entities.append(AuthorizationsSensor(locks, main, lock_id))
         entities += [AuthCategorySensor(locks, main, lock_id, d) for d in AUTH_CATEGORY_SENSORS]
         entities.append(AssistSummarySensor(locks, main, lock_id))
+        entities.append(DoorOpenedAtSensor(locks, main, lock_id))
         entities += [LockJsonSensor(locks, lock_id, d) for d in LOCK_JSON_SENSORS]
     for p in main.properties:
         entities += [ProfileStatusSensor(main, p[CONF_PROP_ID], p[CONF_PROP_NAME], prof.id, prof.label) for prof in main.profiles_of(p)]
     entities.append(AccountSensor(locks, entry.entry_id))
     async_add_entities(entities)
+    _setup_fob_sensors(entry, locks, async_add_entities)
+
+
+def _setup_fob_sensors(entry: NukiConfigEntry, locks: NukiLockCoordinator, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
+    """Un capteur par télécommande déjà connue ; les nouvelles apparaissent au cycle suivant."""
+    main = entry.runtime_data.main
+    known: set[str] = set()
+
+    @callback
+    def _discover() -> None:
+        new: list[FobSensor] = []
+        for state in (main.data or {}).values():
+            for lock_id, summary in state.auth_summaries.items():
+                for item in summary.get("items") or []:
+                    if item.get("category") != "fob" or not item.get("id"):
+                        continue
+                    uid = f"lock_{lock_id}_fob_{item['id']}"
+                    if uid in known:
+                        continue
+                    known.add(uid)
+                    label = item.get("name") or f"Fob …{str(item['id'])[-4:]}"
+                    new.append(FobSensor(locks, main, lock_id, str(item["id"]), str(label)))
+        if new:
+            async_add_entities(new)
+
+    _discover()
+    entry.async_on_unload(main.async_add_listener(_discover))
 
 
 # ------------------------------------------------------------------ logement
@@ -202,7 +230,8 @@ LOCK_SENSORS: tuple[LockSensorDescription, ...] = (
     LockSensorDescription(key="lock_state", translation_key="lock_state", device_class=SensorDeviceClass.ENUM,
                           options=_LOCK_STATE_OPTIONS, value_fn=lambda s: s.snapshot.get("lock_state")),
     LockSensorDescription(key="door_state", translation_key="door_state", device_class=SensorDeviceClass.ENUM,
-                          options=_DOOR_OPTIONS, value_fn=lambda s: s.snapshot.get("door_state")),
+                          options=_DOOR_OPTIONS, entity_category=EntityCategory.DIAGNOSTIC,
+                          value_fn=lambda s: s.snapshot.get("door_state") if s.snapshot.get("door_sensor_paired") else None),
     LockSensorDescription(key="battery", device_class=SensorDeviceClass.BATTERY, native_unit_of_measurement=PERCENTAGE,
                           state_class=SensorStateClass.MEASUREMENT, value_fn=lambda s: s.snapshot.get("battery_pct")),
     LockSensorDescription(key="mode", translation_key="mode", device_class=SensorDeviceClass.ENUM, options=_MODE_OPTIONS,
@@ -314,6 +343,7 @@ AUTH_CATEGORY_SENSORS: tuple[AuthCategoryDescription, ...] = (
     AuthCategoryDescription(key="auth_app", translation_key="auth_app", category="app", icon="mdi:cellphone-key"),
     AuthCategoryDescription(key="auth_keypad_codes", translation_key="auth_keypad_codes", category="keypad_code", icon="mdi:dialpad"),
     AuthCategoryDescription(key="auth_fingerprints", translation_key="auth_fingerprints", category="fingerprint", icon="mdi:fingerprint"),
+    AuthCategoryDescription(key="auth_fobs", translation_key="auth_fobs", category="fob", icon="mdi:remote"),
     AuthCategoryDescription(key="auth_badges", translation_key="auth_badges", category="badge", icon="mdi:nfc-variant"),
 )
 
@@ -436,4 +466,86 @@ class ProfileStatusSensor(PropertyEntity, SensorEntity):
             "time_from": v["time_from"], "time_until": v["time_until"], "date_from": v["date_from"],
             "date_to": v["date_to"], "last_pass": v["last_pass"], "profile_id": v["id"],
             "members": [{"entity": m["entity"], "name": m["name"], "status": m["status"], "last_pass": m["last_pass"]} for m in v["members"]],
+        }
+
+
+class DoorOpenedAtSensor(LockEntityBase, SensorEntity):
+    """Début de l'ouverture courante de la porte (détecteur appairé)."""
+
+    _attr_translation_key = "door_opened_at"
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    def __init__(self, coordinator: NukiLockCoordinator, main: Any, lock_id: str) -> None:
+        super().__init__(coordinator, lock_id)
+        self._main = main
+        self._attr_unique_id = f"lock_{lock_id}_door_opened_at"
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(self._main.async_add_listener(self.async_write_ha_state))
+
+    @property
+    def available(self) -> bool:
+        st = self.lock_state
+        return super().available and st is not None and bool(st.snapshot.get("door_sensor_paired"))
+
+    @property
+    def native_value(self) -> datetime | None:
+        raw = self._main.door_opened_at(self._lock_id)
+        return dt_util.parse_datetime(raw) if raw else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        raw = self._main.door_opened_at(self._lock_id)
+        if not raw:
+            return None
+        start = dt_util.parse_datetime(raw)
+        now = dt_util.utcnow()
+        if start is None:
+            return None
+        minutes = max(0, int((now - start).total_seconds() // 60))
+        return {"open_minutes": minutes}
+
+
+class FobSensor(_AuthSummaryEntity):
+    """Une télécommande Nuki Fob : dernier usage, activation, liaisons (pas de batterie dans l'API)."""
+
+    _attr_translation_key = "fob"
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _unrecorded_attributes = frozenset({"auth_id"})
+
+    def __init__(self, coordinator: NukiLockCoordinator, main: Any, lock_id: str, auth_id: str, label: str) -> None:
+        super().__init__(coordinator, main, lock_id)
+        self._auth_id = auth_id
+        self._attr_unique_id = f"lock_{lock_id}_fob_{auth_id}"
+        self._attr_translation_placeholders = {"label": label}
+
+    def _item(self) -> dict[str, Any] | None:
+        s = self._summary()
+        if not s:
+            return None
+        return next((i for i in s["items"] if str(i.get("id")) == self._auth_id), None)
+
+    @property
+    def available(self) -> bool:
+        return super().available and self._item() is not None
+
+    @property
+    def native_value(self) -> datetime | None:
+        item = self._item()
+        raw = item.get("last_active") if item else None
+        return dt_util.parse_datetime(raw) if raw else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        item = self._item()
+        if not item:
+            return None
+        link = self._main.fob_link(self._auth_id)
+        return {
+            "enabled": item.get("enabled"), "status": item.get("status"),
+            "lock_count": item.get("lock_count"), "origin": item.get("origin"),
+            "profile_id": (link or {}).get("profile_id"),
+            "property_id": (link or {}).get("property_id"),
+            "profile_label": (link or {}).get("label"),
         }

@@ -67,6 +67,10 @@ def _door_open(s: LockState) -> bool | None:
     return {"opened": True, "closed": False}.get(s.snapshot.get("door_state", ""))
 
 
+def _door_paired(s: LockState) -> bool:
+    return bool(s.snapshot.get("door_sensor_paired"))
+
+
 LOCK_BINARY_SENSORS: tuple[LockBinaryDescription, ...] = (
     LockBinaryDescription(key="online", device_class=BinarySensorDeviceClass.CONNECTIVITY,
                           entity_category=EntityCategory.DIAGNOSTIC, value_fn=lambda s: s.snapshot.get("online")),
@@ -76,10 +80,18 @@ LOCK_BINARY_SENSORS: tuple[LockBinaryDescription, ...] = (
                           device_class=BinarySensorDeviceClass.BATTERY, entity_category=EntityCategory.DIAGNOSTIC,
                           value_fn=lambda s: s.snapshot.get("keypad_battery_critical"),
                           available_fn=lambda s: bool(s.snapshot.get("keypad_paired"))),
+    LockBinaryDescription(key="doorsensor_battery_critical", translation_key="doorsensor_battery_critical",
+                          device_class=BinarySensorDeviceClass.BATTERY, entity_category=EntityCategory.DIAGNOSTIC,
+                          value_fn=lambda s: s.snapshot.get("doorsensor_battery_critical"),
+                          available_fn=_door_paired),
     LockBinaryDescription(key="battery_charging", device_class=BinarySensorDeviceClass.BATTERY_CHARGING,
                           entity_category=EntityCategory.DIAGNOSTIC, value_fn=lambda s: s.snapshot.get("battery_charging")),
-    LockBinaryDescription(key="door", device_class=BinarySensorDeviceClass.DOOR, value_fn=_door_open,
-                          entity_registry_enabled_default=False),
+    LockBinaryDescription(key="door", translation_key="door", device_class=BinarySensorDeviceClass.DOOR,
+                          value_fn=_door_open, available_fn=_door_paired),
+    LockBinaryDescription(key="door_locked_open", translation_key="door_locked_open",
+                          device_class=BinarySensorDeviceClass.PROBLEM, entity_category=EntityCategory.DIAGNOSTIC,
+                          value_fn=lambda s: s.snapshot.get("door_state") == "opened" and s.snapshot.get("lock_state") == "locked",
+                          available_fn=_door_paired),
 )
 
 

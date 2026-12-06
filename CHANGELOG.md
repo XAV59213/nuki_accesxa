@@ -2,6 +2,32 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 
+## [Unreleased]
+
+### Ajouté
+- **Détecteur de porte** (accessoire Nuki Door Sensor ou intégré au Smart Lock Pro 5) : `binary_sensor` porte
+  (`device_class: door`, activé par défaut), capteur diagnostic de l'état détaillé, capteur « porte ouverte depuis »,
+  `binary_sensor` batterie du détecteur critique, `binary_sensor` diagnostic « porte ouverte alors que verrouillée ».
+  Événements `nuki_accesxa_door_left_open` (une fois par période d'ouverture, seuil réglable, 5 min par défaut) et
+  `nuki_accesxa_door_locked_open`, problèmes de réparation, blueprints correspondants. Tant que la porte est ouverte,
+  le sondage passe à l'intervalle d'arrivée. Les événements de porte (ouverte, fermée, restée ouverte) figurent dans le
+  journal de la carte principale et dans la carte historique (icône porte, couleur d'alerte si ouverte / ouverte et
+  verrouillée).
+- **Télécommande Nuki Fob** (type 2) : catégorie distincte des badges NFC, capteur de comptage, capteur par télécommande
+  (dernier usage, activée, profil lié), icône `mdi:remote` dans l'onglet Autorisations. Événement `nuki_accesxa_fob_used`
+  et blueprint (scène ou arrivée). Service `link_fob` pour lier une télécommande à un profil, **en local seulement**.
+  Les appuis connus apparaissent dans le journal et l'historique.
+
+### Précisé
+- L'API Web n'a ni ressource « door sensor » ni appairage de Fob (à faire sur la serrure). Pas de batterie de Fob.
+  Pas d'écriture de sensibilité, d'activation du détecteur ou du délai « porte restée ouverte » (seuls `autoLock` et
+  `fobAction1/2/3` restent accessibles via `set_lock_config`). Un `trigger` 2 sans `authId` est un *bouton*, pas une
+  télécommande. L'ouverture de porte sans déverrouillage correspondant n'est pas alertée (souvent une sortie normale) :
+  seul l'état « ouverte et verrouillée » l'est. Sur une installation déjà présente, le `binary_sensor` porte resté
+  désactivé dans le registre des entités n'est pas réactivé automatiquement.
+
+## [0.4.0] — 2026-12-06
+
 ## [0.4.0] — 2026-12-06
 
 ### Ajouté

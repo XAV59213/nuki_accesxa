@@ -88,8 +88,15 @@ def ws_overview(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
             st = (lock_coord.data or {}).get(lock_id)
             summaries = [s.auth_summaries[lock_id] for s in (main.data or {}).values() if lock_id in s.auth_summaries]
             summary = summaries[0] if summaries else None
+            opened = main.door_opened_at(lock_id)
+            open_minutes = None
+            if opened:
+                start = dt_util.parse_datetime(opened)
+                if start is not None:
+                    open_minutes = max(0, int((dt_util.utcnow() - start).total_seconds() // 60))
             locks[lock_id] = {
                 "snapshot": st.snapshot if st else {}, "optimistic": bool(st and st.optimistic),
+                "door_opened_at": opened, "door_open_minutes": open_minutes,
                 "recent": [_recent(e, connection.user.is_admin) for e in (st.recent[:15] if st else [])],
                 "auths": ({"total": summary["total"], "by_type": summary["by_type"], "managed": summary["managed"],
                            "by_category": summary["by_category"], "existing": summary["existing"],
@@ -192,7 +199,15 @@ def ws_authorizations(hass: HomeAssistant, connection: websocket_api.ActiveConne
             summary = next((st.auth_summaries[lock_id] for st in (main.data or {}).values() if lock_id in st.auth_summaries), None)
             if summary is None:
                 continue
-            items = [{**i, "status": auth_status(i, now)} for i in summary["items"]]
+            items = []
+            for i in summary["items"]:
+                row = {**i, "status": auth_status(i, now)}
+                if i.get("category") == "fob":
+                    link = main.fob_link(str(i.get("id") or ""))
+                    if link:
+                        row["profile_id"] = link.get("profile_id")
+                        row["profile_label"] = link.get("label")
+                items.append(row)
             out[lock_id] = {
                 "total": summary["total"], "by_category": summary["by_category"], "by_type": summary["by_type"],
                 "managed": summary["managed"], "existing": summary["existing"], "limit": KEYPAD_CODE_LIMIT,
@@ -206,10 +221,12 @@ def ws_authorizations(hass: HomeAssistant, connection: websocket_api.ActiveConne
     vol.Optional("property_id"): str,
     vol.Optional("profile_id"): str,
     vol.Optional("limit", default=100): vol.All(int, vol.Range(min=1, max=200)),
+    vol.Optional("include_door", default=True): bool,
+    vol.Optional("include_fob", default=True): bool,
 })
 @callback
 def ws_profile_history(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """Passages des profils d'accès (historique local) : date, type, méthode (code / empreinte), sans aucun code."""
+    """Historique local : passages des profils, porte et télécommandes (sans aucun code)."""
     limit = msg["limit"]
     events: list[dict[str, Any]] = []
     profiles: list[dict[str, Any]] = []
@@ -221,8 +238,9 @@ def ws_profile_history(hass: HomeAssistant, connection: websocket_api.ActiveConn
             for p in main.profiles_of(prop):
                 profiles.append({"id": p.id, "label": p.label, "kind": p.kind,
                                  "property_id": prop[CONF_PROP_ID], "property_name": prop[CONF_PROP_NAME]})
-        events += main.profile_history(msg.get("property_id"), limit=PROFILE_HISTORY_MAX)
-    if msg.get("profile_id"):
-        events = [e for e in events if e.get("profile_id") == msg["profile_id"]]
-    events.sort(key=lambda e: e["date"], reverse=True)
+        events += main.activity_journal(
+            msg.get("property_id"), profile_id=msg.get("profile_id"), limit=PROFILE_HISTORY_MAX,
+            include_door=msg.get("include_door", True), include_fob=msg.get("include_fob", True),
+        )
+    events.sort(key=lambda e: e.get("date") or "", reverse=True)
     connection.send_result(msg["id"], {"events": events[:limit], "profiles": profiles})

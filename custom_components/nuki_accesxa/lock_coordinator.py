@@ -1,7 +1,7 @@
 """Coordinateur des serrures : état, batterie, journal d'activité, arrivée réelle.
 
 Cadence : 5 min par défaut, 1 min autour de l'heure d'arrivée d'un séjour sans arrivée
-réelle ; backoff exponentiel (×2, plafonné à 30 min) sur 429. Par cycle et par serrure :
+réelle ou tant que la porte est ouverte ; backoff exponentiel (×2, plafonné à 30 min) sur 429. Par cycle et par serrure :
 ``GET /smartlock/{id}`` + ``GET /smartlock/{id}/log`` (+ pages supplémentaires si > 50
 nouvelles entrées). Aucun nom, aucun PIN n'est conservé ni publié.
 """
@@ -82,7 +82,7 @@ class NukiLockCoordinator(DataUpdateCoordinator[dict[str, LockState]]):
             arrival=timedelta(minutes=max(1, o.get(CONF_ARRIVAL_INTERVAL, DEFAULT_ARRIVAL_INTERVAL))),
         )
 
-    def _target_interval(self) -> timedelta:
+    def _target_interval(self, data: dict[str, LockState] | None = None) -> timedelta:
         p = self.poll_settings()
         now = dt_util.utcnow()
         near = False
@@ -92,6 +92,11 @@ class NukiLockCoordinator(DataUpdateCoordinator[dict[str, LockState]]):
                 continue
             arrived = set(state.real_arrivals)
             if near_arrival(now, state.reservations, arrived, state.property_id, p):
+                near = True
+                break
+        for st in (data if data is not None else (self.data or {})).values():
+            snap = st.snapshot or {}
+            if snap.get("door_sensor_paired") and snap.get("door_state") == "opened":
                 near = True
                 break
         return next_interval(p.arrival if near else p.base, self._backoff)
@@ -116,7 +121,7 @@ class NukiLockCoordinator(DataUpdateCoordinator[dict[str, LockState]]):
             raise UpdateFailed(translation_domain=DOMAIN, translation_key="api_error",
                                translation_placeholders={"status": str(err.status)}) from err
         self._backoff = 0
-        self.update_interval = self._target_interval()
+        self.update_interval = self._target_interval(data)
         return data
 
     async def _maybe_account(self) -> None:
@@ -139,6 +144,7 @@ class NukiLockCoordinator(DataUpdateCoordinator[dict[str, LockState]]):
             recent=list(previous.recent) if previous else [],
         )
         await self._update_log(lock_id, st)
+        await self.main.async_track_door(lock_id, st.snapshot, self._recent.get(lock_id, []))
         return st
 
     async def _update_log(self, lock_id: str, st: LockState) -> None:
@@ -173,6 +179,8 @@ class NukiLockCoordinator(DataUpdateCoordinator[dict[str, LockState]]):
         for ev in events:
             await self.main.async_note_profile_pass(lock_id, ev, silent=False)
         await self.main.async_note_invalid_attempts(lock_id, events)
+        await self.main.async_note_door_events(lock_id, events)
+        await self.main.async_note_fob_log(lock_id, events)
         props = [p[CONF_PROP_ID] for p in self.main.properties_of_lock(lock_id)]
         for ev in events:
             if is_relevant(ev):

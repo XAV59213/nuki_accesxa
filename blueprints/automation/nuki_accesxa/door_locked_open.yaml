@@ -1,0 +1,34 @@
+blueprint:
+  name: Nuki Accès XA – Porte ouverte alors que verrouillée
+  description: >-
+    Vous prévient lorsque le détecteur de porte signale une porte ouverte
+    alors que la serrure est verrouillée (état inhabituel : porte forcée
+    ou détecteur à recaler). L'événement nuki_accesxa_door_locked_open
+    n'est émis qu'une fois tant que cet état dure. Aucun code n'y figure.
+  domain: automation
+  author: XAV59213
+  homeassistant:
+    min_version: 2026.8.0
+  source_url: https://github.com/XAV59213/nuki_accesxa/blob/main/blueprints/automation/nuki_accesxa/door_locked_open.yaml
+  input:
+    notify_action:
+      name: Notification à envoyer
+      description: Actions exécutées (la variable `message` contient le texte).
+      selector:
+        action: {}
+
+mode: queued
+max_exceeded: silent
+
+triggers:
+  - trigger: event
+    event_type: nuki_accesxa_door_locked_open
+
+actions:
+  - variables:
+      message: >-
+        Porte ouverte alors que la serrure …{{ trigger.event.data.smartlock_id | string | slice(-4) }}
+        est verrouillée. Vérifiez la porte ou le calibrage du détecteur.
+  - alias: Notifier
+    choose: []
+    default: !input notify_action

@@ -23,6 +23,8 @@ def test_snapshot_has_no_personal_fields_and_is_defensive():
            "config": {"keypad2Paired": True, "latitude": 1.0, "longitude": 2.0}}
     s = lock_snapshot(raw)
     assert s["lock_state"] == "locked" and s["battery_pct"] == 80 and s["online"] and s["keypad_paired"] and s["keypad2_paired"]
+    assert s["door_state"] == "closed" and s["door_sensor_paired"] is True
+    assert s["fob_paired"] is False
     assert "latitude" not in s and "longitude" not in s
     assert lock_snapshot({})["lock_state"] in ("unknown", "undefined", "uncalibrated")
 

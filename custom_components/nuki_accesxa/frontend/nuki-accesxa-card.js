@@ -14,6 +14,7 @@ const NAC_I18N = {
     accesses: "Accès", keypad_codes: "Codes Keypad", activity: "Activité récente", no_activity: "Aucune activité récente",
     loading: "Chargement…", error: "Erreur", not_found: "Logement ou serrure introuvable", not_yet: "pas encore",
     door: "Porte", lock_state: "Serrure", optimistic: "confirmation en cours…", admin_only: "Réservé aux administrateurs",
+    open_for: "ouverte depuis {n} min", locked_open: "ouverte et verrouillée", doorsensor_critical: "batterie détecteur",
     profiles: "Intervenants", last_pass: "Dernier passage", no_pass: "aucun passage", suspend: "Suspendre", resume: "Activer", map: "Carte", no_profiles: "Aucun intervenant", every_day: "tous les jours",
     pst: { active: "Actif", pending: "En attente", scheduled: "Planifié", suspended: "Suspendu", expired: "Expiré" },
     kind: { cleaning: "Ménage", doctor: "Médecin", nurse: "Infirmière", guardian: "Gardien", friends: "Amis", family: "Famille", custom: "Personnalisé" },
@@ -21,14 +22,14 @@ const NAC_I18N = {
     st: { planned: "Planifié", active: "Actif", deleted: "Supprimé", pending: "En attente", none: "Aucun" },
     ls: { uncalibrated: "Non calibrée", locked: "Verrouillée", unlocking: "Déverrouillage…", unlocked: "Déverrouillée", locking: "Verrouillage…", unlatched: "Porte ouverte", unlocked_lock_n_go: "Déverrouillée (lock'n'go)", unlatching: "Ouverture…", error_wrong_code: "Code erroné", error_wrong_fingerprint: "Empreinte erronée", motor_blocked: "Moteur bloqué", undefined: "Indéfini", unknown: "Inconnu" },
     ds: { unavailable: "Indisponible", deactivated: "Désactivé", closed: "Fermée", opened: "Ouverte", unknown: "Inconnu", calibrating: "Calibrage", uncalibrated: "Non calibré", removed: "Retiré" },
-    ev: { lock: "Verrouillage", unlock: "Déverrouillage", unlatch: "Ouverture du loquet", lock_n_go: "Lock'n'Go", door_opened: "Porte ouverte", door_closed: "Porte fermée" },
-    actor: { fingerprint: "empreinte", profile_code: "code d'un intervenant", managed_code: "code d'un séjour", keypad_code: "code Keypad", app: "application", fob: "télécommande", keypad_nfc: "Keypad NFC", unknown: "inconnu", none: "" },
+    ev: { lock: "Verrouillage", unlock: "Déverrouillage", unlatch: "Ouverture du loquet", lock_n_go: "Lock'n'Go", door_opened: "Porte ouverte", door_closed: "Porte fermée", door_ajar: "Porte restée ouverte", door_status_mismatch: "État de porte incohérent", fob_used: "Télécommande" },
+    actor: { fingerprint: "empreinte", profile_code: "code d'un intervenant", managed_code: "code d'un séjour", keypad_code: "code Keypad", app: "application", fob: "télécommande", keypad_nfc: "Keypad NFC", button: "bouton", unknown: "inconnu", none: "" },
     by_type: { app: "Appli", bridge: "Bridge", fob: "Télécommande", keypad: "Keypad", keypad_nfc: "Keypad NFC", keypad_code: "Codes", z_key: "Z-Key", virtual: "Virtuel" },
     tab_main: "Vue d'ensemble", tab_auth: "Autorisations",
     au: {
       title: "Toutes les autorisations de la serrure", total: "au total", loading: "Chargement des autorisations…",
-      cat: { all: "Toutes les catégories", app: "Comptes de l'appli", keypad_code: "Codes Keypad", fingerprint: "Empreintes", badge: "Badges / télécommandes", other: "Autres" },
-      cat1: { app: "Compte de l'appli", keypad_code: "Code Keypad", badge: "Badge / télécommande", other: "Autre" },
+      cat: { all: "Toutes les catégories", app: "Comptes de l'appli", keypad_code: "Codes Keypad", fingerprint: "Empreintes", fob: "Télécommandes", badge: "Badges NFC", other: "Autres" },
+      cat1: { app: "Compte de l'appli", keypad_code: "Code Keypad", fob: "Télécommande", badge: "Badge NFC", other: "Autre" },
       origin: { all: "Toutes les origines", managed: "Nuki Accès XA", existing: "Existante" },
       status: { all: "Tous les états", active: "Actif", disabled: "Désactivé", scheduled: "Planifié", expired: "Expiré" },
       search: "Rechercher un nom…", last_use: "Dernier usage", never: "jamais", created: "Créé le", remote: "Accès à distance",
@@ -56,6 +57,7 @@ const NAC_I18N = {
     accesses: "Accesses", keypad_codes: "Keypad codes", activity: "Recent activity", no_activity: "No recent activity",
     loading: "Loading…", error: "Error", not_found: "Property or lock not found", not_yet: "not yet",
     door: "Door", lock_state: "Lock", optimistic: "confirming…", admin_only: "Administrators only",
+    open_for: "open for {n} min", locked_open: "open while locked", doorsensor_critical: "door sensor battery",
     profiles: "Visitors & services", last_pass: "Last passage", no_pass: "no passage yet", suspend: "Suspend", resume: "Resume", map: "Map", no_profiles: "No access profile", every_day: "every day",
     pst: { active: "Active", pending: "Pending", scheduled: "Scheduled", suspended: "Suspended", expired: "Expired" },
     kind: { cleaning: "Cleaning", doctor: "Doctor", nurse: "Nurse", guardian: "Caretaker", friends: "Friends", family: "Family", custom: "Custom" },
@@ -63,14 +65,14 @@ const NAC_I18N = {
     st: { planned: "Planned", active: "Active", deleted: "Deleted", pending: "Pending", none: "None" },
     ls: { uncalibrated: "Not calibrated", locked: "Locked", unlocking: "Unlocking…", unlocked: "Unlocked", locking: "Locking…", unlatched: "Door open", unlocked_lock_n_go: "Unlocked (lock'n'go)", unlatching: "Unlatching…", error_wrong_code: "Wrong code", error_wrong_fingerprint: "Wrong fingerprint", motor_blocked: "Motor blocked", undefined: "Undefined", unknown: "Unknown" },
     ds: { unavailable: "Unavailable", deactivated: "Deactivated", closed: "Closed", opened: "Open", unknown: "Unknown", calibrating: "Calibrating", uncalibrated: "Not calibrated", removed: "Removed" },
-    ev: { lock: "Locked", unlock: "Unlocked", unlatch: "Unlatched", lock_n_go: "Lock'n'Go", door_opened: "Door opened", door_closed: "Door closed" },
-    actor: { fingerprint: "fingerprint", profile_code: "access profile code", managed_code: "stay code", keypad_code: "Keypad code", app: "app", fob: "fob", keypad_nfc: "Keypad NFC", unknown: "unknown", none: "" },
+    ev: { lock: "Locked", unlock: "Unlocked", unlatch: "Unlatched", lock_n_go: "Lock'n'Go", door_opened: "Door opened", door_closed: "Door closed", door_ajar: "Door left open", door_status_mismatch: "Door state mismatch", fob_used: "Fob" },
+    actor: { fingerprint: "fingerprint", profile_code: "access profile code", managed_code: "stay code", keypad_code: "Keypad code", app: "app", fob: "fob", keypad_nfc: "Keypad NFC", button: "button", unknown: "unknown", none: "" },
     by_type: { app: "App", bridge: "Bridge", fob: "Fob", keypad: "Keypad", keypad_nfc: "Keypad NFC", keypad_code: "Codes", z_key: "Z-Key", virtual: "Virtual" },
     tab_main: "Overview", tab_auth: "Authorizations",
     au: {
       title: "All authorizations of the lock", total: "in total", loading: "Loading authorizations…",
-      cat: { all: "All categories", app: "App accounts", keypad_code: "Keypad codes", fingerprint: "Fingerprints", badge: "Fobs / badges", other: "Other" },
-      cat1: { app: "App account", keypad_code: "Keypad code", badge: "Fob / badge", other: "Other" },
+      cat: { all: "All categories", app: "App accounts", keypad_code: "Keypad codes", fingerprint: "Fingerprints", fob: "Fobs", badge: "NFC tags", other: "Other" },
+      cat1: { app: "App account", keypad_code: "Keypad code", fob: "Fob", badge: "NFC tag", other: "Other" },
       origin: { all: "All origins", managed: "Nuki Accès XA", existing: "Existing" },
       status: { all: "All states", active: "Active", disabled: "Disabled", scheduled: "Scheduled", expired: "Expired" },
       search: "Search a name…", last_use: "Last use", never: "never", created: "Created", remote: "Remote access",
@@ -242,6 +244,10 @@ class NukiAccesXaCard extends HTMLElement {
       .chip.warn{background:color-mix(in srgb,var(--warning-color,#ffa600) 22%,transparent);color:var(--warning-color,#ffa600)}
       .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:12px}
       .tile{background:var(--secondary-background-color);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:2px;min-width:0}
+      .tile.warn{outline:1px solid color-mix(in srgb,var(--warning-color,#ffa600) 55%,transparent)}
+      .tile.alert{outline:1px solid color-mix(in srgb,var(--error-color,#db4437) 70%,transparent)}
+      .tile.warn .vl{color:var(--warning-color,#ffa600)}
+      .tile.alert .vl{color:var(--error-color,#db4437)}
       .tile .lb{font-size:.72rem;color:var(--secondary-text-color);text-transform:uppercase;letter-spacing:.04em}
       .tile .vl{display:flex;align-items:center;gap:6px;font-size:1rem;font-weight:500}
       .bar{height:6px;border-radius:3px;background:var(--divider-color);overflow:hidden;margin-top:4px}
@@ -324,7 +330,7 @@ class NukiAccesXaCard extends HTMLElement {
       const pct = s.battery_pct, crit = s.battery_critical;
       h += `<div class="tiles">
         <div class="tile"><span class="lb">${t.lock_state}</span><span class="vl"><ha-icon icon="${NAC_ICON[ls] || "mdi:lock-question"}"></ha-icon>${nacEsc(t.ls[ls] || ls)}</span>${lock.optimistic ? `<span class="muted">${t.optimistic}</span>` : ""}</div>
-        <div class="tile"><span class="lb">${t.door}</span><span class="vl"><ha-icon icon="mdi:${s.door_state === "opened" ? "door-open" : "door-closed"}"></ha-icon>${nacEsc(t.ds[s.door_state] || s.door_state || "—")}</span></div>
+        <div class="tile ${s.door_state === "opened" && s.lock_state === "locked" ? "alert" : s.door_state === "opened" ? "warn" : ""}"><span class="lb">${t.door}</span><span class="vl"><ha-icon icon="mdi:${!s.door_sensor_paired ? "door-closed-lock" : s.door_state === "opened" ? "door-open" : s.door_state === "closed" ? "door-closed" : "door"}"></ha-icon>${nacEsc(s.door_sensor_paired === false ? (t.ds.unavailable) : (t.ds[s.door_state] || s.door_state || "—"))}</span>${s.door_state === "opened" && lock.door_open_minutes != null ? `<span class="muted">${nacEsc((t.open_for || "").replace("{n}", String(lock.door_open_minutes)))}</span>` : ""}${s.door_state === "opened" && s.lock_state === "locked" ? `<span class="chip bad">${t.locked_open}</span>` : ""}${s.doorsensor_battery_critical ? `<span class="chip bad">${t.doorsensor_critical}</span>` : ""}</div>
         <div class="tile"><span class="lb">${t.battery}</span><span class="vl">${pct ?? "—"}${pct != null ? " %" : ""}</span>${pct != null ? `<div class="bar"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></div>` : ""}
           <span class="chips">${crit ? `<span class="chip bad">${t.battery_critical}</span>` : ""}${s.battery_charging ? `<span class="chip ok">${t.charging}</span>` : ""}${s.keypad_paired && s.keypad_battery_critical ? `<span class="chip bad">${t.keypad_critical}</span>` : ""}</span></div>
       </div>`;
@@ -368,10 +374,12 @@ class NukiAccesXaCard extends HTMLElement {
     if (c.show_activity) {
       const items = (lock.recent || []).slice(0, Number(c.activity_count) || 5);
       h += `<div class="sec-t">${t.activity}</div>`;
+      const EV_ICON = { door_opened: "mdi:door-open", door_closed: "mdi:door-closed", door_ajar: "mdi:door-open", door_status_mismatch: "mdi:door", fob: "mdi:remote", fob_used: "mdi:remote", button: "mdi:gesture-tap-button" };
       h += items.length ? `<ul class="log">${items.map((e) => {
         const lbl = t.ev[e.action] || e.action;
         const who = (e.actor_name ? e.actor_name : "") || (t.actor[e.actor_type] ?? "");
-        return `<li><time>${this._fmt(e.date)}</time><span>${nacEsc(lbl)}${who ? ` · ${nacEsc(who)}` : ""}${e.source === "fingerprint" ? " · 🖐" : ""}${e.success === false ? " ⚠" : ""}</span></li>`;
+        const ico = EV_ICON[e.action] || EV_ICON[e.actor_type] || (e.category === "door" ? "mdi:door" : "");
+        return `<li><time>${this._fmt(e.date)}</time><span>${ico ? `<ha-icon icon="${ico}"></ha-icon> ` : ""}${nacEsc(lbl)}${who ? ` · ${nacEsc(who)}` : ""}${e.source === "fingerprint" ? " · 🖐" : ""}${e.success === false ? " ⚠" : ""}</span></li>`;
       }).join("")}</ul>` : `<div class="muted">${t.no_activity}</div>`;
     }
     return h;
@@ -401,7 +409,7 @@ class NukiAccesXaCard extends HTMLElement {
     });
   }
   _authRow(t, it, lockId, canManage) {
-    const ICON = { app: "mdi:cellphone-key", keypad_code: "mdi:dialpad", badge: "mdi:nfc-variant", other: "mdi:help-circle-outline" };
+    const ICON = { app: "mdi:cellphone-key", keypad_code: "mdi:dialpad", fob: "mdi:remote", badge: "mdi:nfc-variant", other: "mdi:help-circle-outline" };
     const scls = it.status === "active" ? "ok" : it.status === "disabled" || it.status === "expired" ? "bad" : "warn";
     const fp = it.fingerprints ? `<span class="chip" title="${nacEsc((it.fingerprint_names || []).join(", "))}"><ha-icon icon="mdi:fingerprint"></ha-icon>${it.fingerprints} ${t.au.fingerprints}</span>` : "";
     const names = it.fingerprint_names && it.fingerprint_names.length ? `<div class="muted">${t.au.fp_names} : ${nacEsc(it.fingerprint_names.join(", "))}</div>` : "";
@@ -413,7 +421,7 @@ class NukiAccesXaCard extends HTMLElement {
         <button class="danger" data-act="au_ask" data-kind="delete" data-id="${nacEsc(it.id)}" ${busy}><ha-icon icon="mdi:delete-outline"></ha-icon> ${t.au.delete}</button></div>`;
     return `<div class="au"><div class="ah"><span class="an"><ha-icon icon="${ICON[it.category] || ICON.other}"></ha-icon><b>${nacEsc(this._authName(t, it))}</b></span>
       <span class="chips"><span class="chip ${it.managed ? "" : "warn"}">${nacEsc(t.au.origin[it.origin])}</span><span class="chip ${scls}">${nacEsc(t.au.status[it.status] || it.status)}</span></span></div>
-      <div class="chips"><span class="chip">${nacEsc(t.au.cat1[it.category] || it.category)}</span>${fp}${it.remote_allowed ? `<span class="chip"><ha-icon icon="mdi:cloud-outline"></ha-icon>${t.au.remote}</span>` : ""}</div>
+      <div class="chips"><span class="chip">${nacEsc(t.au.cat1[it.category] || it.category)}</span>${fp}${it.profile_label ? `<span class="chip"><ha-icon icon="mdi:account-key"></ha-icon>${nacEsc(it.profile_label)}</span>` : ""}${it.remote_allowed ? `<span class="chip"><ha-icon icon="mdi:cloud-outline"></ha-icon>${t.au.remote}</span>` : ""}</div>
       ${names}
       <div class="muted">${t.au.last_use} : ${it.last_active ? nacEsc(this._fmt(it.last_active)) : t.au.never} · ${nacEsc(this._authSchedule(t, it))}</div>
       ${acts}</div>`;
@@ -440,7 +448,8 @@ class NukiAccesXaCard extends HTMLElement {
         <span class="chip"><ha-icon icon="mdi:cellphone-key"></ha-icon>${c.app} ${t.au.cat.app.toLowerCase()}</span>
         <span class="chip ${L.by_category.keypad_code >= L.limit - 10 ? "warn" : ""}"><ha-icon icon="mdi:dialpad"></ha-icon>${c.keypad_code}/${L.limit} ${t.au.cat.keypad_code.toLowerCase()}</span>
         <span class="chip"><ha-icon icon="mdi:fingerprint"></ha-icon>${c.fingerprint} ${t.au.cat.fingerprint.toLowerCase()}</span>
-        <span class="chip"><ha-icon icon="mdi:nfc-variant"></ha-icon>${c.badge} ${t.au.cat.badge.toLowerCase()}</span>
+        <span class="chip"><ha-icon icon="mdi:remote"></ha-icon>${c.fob || 0} ${t.au.cat.fob.toLowerCase()}</span>
+        <span class="chip"><ha-icon icon="mdi:nfc-variant"></ha-icon>${c.badge || 0} ${t.au.cat.badge.toLowerCase()}</span>
         ${c.other ? `<span class="chip">${c.other} ${t.au.cat.other.toLowerCase()}</span>` : ""}</div>
       <div class="note">${t.au.fp_note}</div>
       ${this._auth.can_manage_existing ? "" : `<div class="note">${t.au.readonly}</div>`}

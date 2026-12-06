@@ -12,8 +12,8 @@ exécutée sur une vraie serrure** : ces appels sont vérifiés contre un faux s
 
 | Opération | Statut | Où |
 |---|---|---|
-| `GET /smartlock` | ✅ | config flow, coordinateur serrures (état, batterie, Keypad 2) |
-| `GET /smartlock/{id}` | ✅ | coordinateur serrures, capteurs |
+| `GET /smartlock` | ✅ | config flow, coordinateur serrures (état, batterie, Keypad 2, détecteur de porte, Fob appairé) |
+| `GET /smartlock/{id}` | ✅ | coordinateur serrures, capteurs (dont `state.doorState`, `doorsensorBatteryCritical`, `config.fobPaired`) |
 | `POST /smartlock/{id}/action` | ✅ | service `lock_action`, entité `lock` optionnelle, cartes (portée `smartlock.action`) |
 | `POST /smartlock/{id}/action/{lock,unlock}` et variantes `advanced` | ⛔ | `/action` couvre ces cas avec options (`full_lock`, `force`) |
 | `POST /smartlock/{id}/sync` | ✅ | service `sync_lock` |
@@ -61,11 +61,39 @@ Contraintes observées et prises en compte :
 - Codes : 6 chiffres 1–9, ne commencent pas par `12`, ≤ 200 par serrure (seuil logiciel 190).
 - `allowedWeekDays` : masque (lundi 64 … dimanche 1) ; `allowedFromTime` / `allowedUntilTime` en minutes depuis minuit.
 
+
+### Détecteur de porte
+
+L'API Nuki Web n'a **pas de ressource « door sensor »**. Le Swagger expose `Smartlock.State.doorState` (0 indisponible / non
+appairé, 1 désactivé, 2 fermée, 3 ouverte, 4 inconnu, 5 calibrage, 16 non calibré, 240 retiré) et
+`doorsensorBatteryCritical`. Observé le 06/12/2026 en lecture seule sur une vraie serrure : `doorState` = 2 (fermée,
+détecteur **présent et appairé**), `doorsensorBatteryCritical` = faux. Dans 500 entrées de journal : ouvertures, fermetures
+et alertes « porte restée ouverte » (`action` 208, `ajarTimeout` lu dans le journal). L'API ne permet pas de distinguer un
+détecteur accessoire d'un détecteur intégré (Smart Lock Pro 5).
+
+Réglages : `autoLock` / `autoLockTimeout` se lisent et s'écrivent via `set_lock_config` (liste blanche déjà en place).
+Il n'existe **pas** dans l'API Web, pour cette serrure, de champ `doorSensorEnabled`, de sensibilité, de délai
+« porte restée ouverte » à écrire, ni de suppression de sonnette (le champ `doorbellSuppression` est réservé à l'Opener).
+L'intégration n'ajoute donc aucune écriture de configuration hors des services gardés existants.
+
+### Télécommande (Fob, type 2)
+
+Une télécommande est une autorisation de type 2 (`enabled`, `name`, `lastActiveDate`, `lockCount`, `remoteAllowed`,
+planning éventuel). L'API **n'expose pas la batterie** du Fob. **L'appairage se fait sur la serrure** (application Nuki),
+pas par l'API. `config.fobPaired` et `fobAction1/2/3` (0 aucun, 1 déverrouiller, 2 verrouiller, 3 lock'n'go, 4 intelligent)
+sont lisibles ; les actions du Fob se règlent via `set_lock_config`. Observé en lecture seule : `fobPaired` vrai, une
+télécommande, actions 4/1/2. Dans 500 entrées de journal, aucun `authId` de Fob : le journal porte souvent `trigger` 2
+(*button*) **sans** nom ni autorisation, ce qui ne permet pas de distinguer le bouton du corps de serrure et la
+télécommande. L'intégration détecte donc un usage principalement par l'avancement de `lastActiveDate` (et `lockCount`)
+entre deux cycles, et n'attribue `actor_type=fob` au journal que lorsque `authId` correspond à un type 2. Un appui
+`trigger` 2 sans autorisation est classé `button`. La liaison d'une télécommande à un profil (famille, etc.) est
+**locale** (`link_fob`), jamais envoyée à Nuki.
+
 ## Journal — `smartlock.log`
 
 | Opération | Statut | Où |
 |---|---|---|
-| `GET /smartlock/{id}/log` | ✅ | activité, arrivée réelle, passages des profils, **refus Keypad** (`state` 224/225/226 → événement `nuki_accesxa_invalid_code`, sans le code saisi) ; `get_activity_log` (pagination par `id`, 50 entrées par page) |
+| `GET /smartlock/{id}/log` | ✅ | activité, arrivée réelle, passages des profils, **refus Keypad** (`state` 224/225/226), **porte** (actions 240 ouverte, 241 fermée, 208 restée ouverte, 209 incohérence) ; `get_activity_log` (pagination par `id`, 50 entrées par page) |
 | `GET /smartlock/log` (toutes serrures) | ⛔ | une lecture par serrure suffit |
 
 ## Compte, notifications, intégrations

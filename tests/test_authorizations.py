@@ -43,7 +43,7 @@ def make_auths():
 def test_categories_and_counts():
     s = summarize_auths(make_auths(), PREFIX, now=NOW)
     assert s["total"] == 16
-    assert s["by_category"] == {"app": 8, "keypad_code": 6, "fingerprint": 6, "badge": 2, "other": 0}
+    assert s["by_category"] == {"app": 8, "keypad_code": 6, "fingerprint": 6, "fob": 1, "badge": 1, "other": 0}
     assert s["by_type"]["app"] == 8 and s["by_type"]["keypad_code"] == 6
     assert s["managed"] == 1 and s["existing"] == 15
     assert category_of({"type": 1}) == "other" and category_of({"type": 14}) == "other" and category_of({"type": 3}) == "other"

@@ -37,12 +37,13 @@ class ActivityEvent:
     trigger: str
     state: str
     source: str
-    actor_type: str  # managed_code | profile_code | keypad_code | fingerprint | app | fob | keypad_nfc | unknown | none
+    actor_type: str  # managed_code | profile_code | keypad_code | fingerprint | app | fob | keypad_nfc | button | unknown | none
     reservation_key: str | None
     success: bool
     profile_key: str | None = None  # clé du code d'un profil (jamais un nom)
     profile_kind: str | None = None
     actor_name: str | None = None  # nom de l'autorisation existante (local) ; jamais pour un code géré
+    auth_id: str | None = None  # identifiant d'autorisation (présent seulement si le journal Nuki le fournit)
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -60,6 +61,7 @@ class ActivityEvent:
             "profile_key": self.profile_key,
             "profile_kind": self.profile_kind,
             "actor_name": self.actor_name,
+            "auth_id": self.auth_id,
         }
 
     def __repr__(self) -> str:
@@ -98,6 +100,8 @@ def classify(
         actor = t if t in ("app", "fob", "keypad_code", "keypad_nfc") else "unknown"
     elif trigger_code == KEYPAD_TRIGGER or trigger_code == 253:
         actor = "keypad_code"
+    elif trigger_code == 2:
+        actor = "button"  # bouton du corps de serrure ou Fob : le journal n'a souvent pas d'authId
     elif entry.get("authId"):
         actor = "unknown"
     else:
@@ -108,6 +112,7 @@ def classify(
     if show_names and key is None and pkey is None:
         raw_name = (auth or {}).get("name") or entry.get("name")
         actor_name = str(raw_name)[:64] if raw_name else None
+    auth_id = str(entry["authId"]) if entry.get("authId") else None
     return ActivityEvent(
         log_id=str(log_id),
         date=date,
@@ -123,6 +128,7 @@ def classify(
         profile_key=pkey,
         profile_kind=pkind,
         actor_name=actor_name,
+        auth_id=auth_id,
     )
 
 

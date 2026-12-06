@@ -7,9 +7,10 @@ const NAH_I18N = {
     title: "Historique des accès", loading: "Chargement…", error: "Erreur", empty: "Aucun passage enregistré.",
     all_profiles: "Tous les profils", all_methods: "Toutes les méthodes", all_period: "Toutes les dates",
     today: "Aujourd'hui", week: "7 derniers jours", month: "30 derniers jours",
-    method: { keypad_code: "Code Keypad", fingerprint: "Empreinte", app: "Application", tap_to_unlock: "Tap to Unlock", unknown: "Inconnu" },
+    method: { keypad_code: "Code Keypad", fingerprint: "Empreinte", app: "Application", tap_to_unlock: "Tap to Unlock", fob: "Télécommande", door: "Porte", button: "Bouton", unknown: "Inconnu" },
     kind: { cleaning: "Ménage", doctor: "Médecin", nurse: "Infirmière", guardian: "Gardien", friends: "Amis", family: "Famille", custom: "Personnalisé" },
-    actor: { profile_code: "code d'un intervenant", fingerprint: "empreinte", keypad_code: "code Keypad", app: "application" },
+    actor: { profile_code: "code d'un intervenant", fingerprint: "empreinte", keypad_code: "code Keypad", app: "application", fob: "télécommande", button: "bouton" },
+    door_action: { door_opened: "Porte ouverte", door_closed: "Porte fermée", door_ajar: "Porte restée ouverte", door_status_mismatch: "État de porte incohérent", fob_used: "Télécommande" },
     no_member: "Intervenant", passages: "passage(s)", filter: "Filtres",
     ed: { title: "Titre", property: "Logement", profile: "Profil", language: "Langue", auto: "Automatique", limit: "Nombre de passages", all: "Tous" },
   },
@@ -17,9 +18,10 @@ const NAH_I18N = {
     title: "Access history", loading: "Loading…", error: "Error", empty: "No passage recorded.",
     all_profiles: "All profiles", all_methods: "All methods", all_period: "All dates",
     today: "Today", week: "Last 7 days", month: "Last 30 days",
-    method: { keypad_code: "Keypad code", fingerprint: "Fingerprint", app: "App", tap_to_unlock: "Tap to Unlock", unknown: "Unknown" },
+    method: { keypad_code: "Keypad code", fingerprint: "Fingerprint", app: "App", tap_to_unlock: "Tap to Unlock", fob: "Fob", door: "Door", button: "Button", unknown: "Unknown" },
     kind: { cleaning: "Cleaning", doctor: "Doctor", nurse: "Nurse", guardian: "Caretaker", friends: "Friends", family: "Family", custom: "Custom" },
-    actor: { profile_code: "access profile code", fingerprint: "fingerprint", keypad_code: "Keypad code", app: "app" },
+    actor: { profile_code: "access profile code", fingerprint: "fingerprint", keypad_code: "Keypad code", app: "app", fob: "fob", button: "button" },
+    door_action: { door_opened: "Door opened", door_closed: "Door closed", door_ajar: "Door left open", door_status_mismatch: "Door state mismatch", fob_used: "Fob" },
     no_member: "Visitor", passages: "passage(s)", filter: "Filters",
     ed: { title: "Title", property: "Property", profile: "Profile", language: "Language", auto: "Automatic", limit: "Number of passages", all: "All" },
   },
@@ -29,7 +31,7 @@ function nahLang(hass, cfg) {
   const l = (cfg && cfg.language) || (hass && (hass.locale?.language || hass.language)) || "en";
   return String(l).toLowerCase().startsWith("fr") ? "fr" : "en";
 }
-const NAH_ICON = { keypad_code: "mdi:dialpad", fingerprint: "mdi:fingerprint", app: "mdi:cellphone-key", tap_to_unlock: "mdi:gesture-tap", unknown: "mdi:help-circle-outline" };
+const NAH_ICON = { keypad_code: "mdi:dialpad", fingerprint: "mdi:fingerprint", app: "mdi:cellphone-key", tap_to_unlock: "mdi:gesture-tap", fob: "mdi:remote", door: "mdi:door", door_opened: "mdi:door-open", door_closed: "mdi:door-closed", door_ajar: "mdi:door-open", button: "mdi:gesture-tap-button", unknown: "mdi:help-circle-outline" };
 const NAH_KIND_ICON = { cleaning: "mdi:broom", doctor: "mdi:stethoscope", nurse: "mdi:medical-bag", guardian: "mdi:shield-home", friends: "mdi:account-group", family: "mdi:human-family", custom: "mdi:account-key" };
 
 class NukiAccesXaHistoryCard extends HTMLElement {
@@ -120,7 +122,7 @@ class NukiAccesXaHistoryCard extends HTMLElement {
     else if (!this._data) body = `<div class="err">${t.error}: ${nahEsc(this._error)}</div>`;
     else {
       const rows = this._filtered();
-      const methods = { all: t.all_methods, keypad_code: t.method.keypad_code, fingerprint: t.method.fingerprint, app: t.method.app };
+      const methods = { all: t.all_methods, keypad_code: t.method.keypad_code, fingerprint: t.method.fingerprint, app: t.method.app, fob: t.method.fob, door: t.method.door };
       const periods = { all: t.all_period, today: t.today, week: t.week, month: t.month };
       const opt = (obj, cur) => Object.entries(obj).map(([k, v]) => `<option value="${nahEsc(k)}" ${k === cur ? "selected" : ""}>${nahEsc(v)}</option>`).join("");
       body = `<div class="flt">
@@ -134,15 +136,16 @@ class NukiAccesXaHistoryCard extends HTMLElement {
         for (const e of rows) {
           const day = this._day(e.date, lang);
           if (day !== lastDay) { html += `<li class="day">${nahEsc(day)}</li>`; lastDay = day; }
-          const method = e.method || "keypad_code";
-          const who = e.member_name || e.label || t.no_member;
+          const method = e.method || (e.channel === "door" ? "door" : e.channel === "fob" ? "fob" : "keypad_code");
+          const who = e.channel === "door" ? ((t.door_action && t.door_action[e.action]) || e.action) : (e.member_name || e.label || t.no_member);
           const kind = t.kind[e.kind] || e.kind || "";
           const d = new Date(e.date);
           const hm = isNaN(d) ? "—" : d.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
-          const bits = [e.label, kind, e.property_name].filter((v, i, a) => v && v !== who && a.indexOf(v) === i);
+          const bits = [e.channel === "door" ? null : e.label, kind, e.property_name].filter((v, i, a) => v && v !== who && a.indexOf(v) === i);
+          const leading = NAH_ICON[e.action] || NAH_ICON[method] || (e.kind ? (NAH_KIND_ICON[e.kind] || NAH_KIND_ICON.custom) : NAH_ICON.unknown);
           html += `<li class="row">
             <span class="time">${nahEsc(hm)}</span>
-            <span class="who"><b><ha-icon icon="${NAH_KIND_ICON[e.kind] || NAH_KIND_ICON.custom}"></ha-icon> ${nahEsc(who)}</b>
+            <span class="who"><b><ha-icon icon="${leading}"></ha-icon> ${nahEsc(who)}</b>
               <span class="muted">${nahEsc(bits.join(" · "))}</span></span>
             <span class="chip meth"><ha-icon icon="${NAH_ICON[method] || NAH_ICON.unknown}"></ha-icon>${nahEsc(t.method[method] || method)}</span>
           </li>`;

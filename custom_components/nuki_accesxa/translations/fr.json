@@ -172,14 +172,16 @@
           "show_auth_names": "Afficher les noms des autorisations aux administrateurs",
           "manage_existing_auths": "Autoriser l'activation, la désactivation et la suppression des autorisations existantes (comptes de l'appli, télécommandes, codes manuels)",
           "invalid_code_threshold": "Alerte après ce nombre de tentatives refusées",
-          "invalid_code_window_minutes": "Fenêtre des tentatives refusées (minutes)"
+          "invalid_code_window_minutes": "Fenêtre des tentatives refusées (minutes)",
+          "door_open_minutes": "Alerte « porte ouverte » après (minutes)"
         },
         "description": "Les intervalles respectent les limites de débit de Nuki (backoff sur HTTP 429). L'entité serrure est désactivée par défaut : votre serrure est peut-être déjà pilotée par Matter.",
         "data_description": {
           "manage_existing_auths": "Désactivé par défaut. Les autorisations non créées par l'intégration sont alors seulement listées. Activé, chaque changement demande encore une confirmation (boîte de dialogue de la carte / confirm_unmanaged) et reste limité à 5 par heure.",
           "show_auth_names": "Les noms des comptes de l'appli, des empreintes et des codes manuels restent dans Home Assistant (jamais envoyés ailleurs). Les codes eux-mêmes ne sont jamais affichés.",
           "invalid_code_threshold": "Un problème et une notification sont créés lorsque ce nombre de codes Keypad, d'empreintes ou de badges NFC sont refusés dans la fenêtre. Chaque tentative émet aussi l'événement nuki_accesxa_invalid_code (jamais le code lui-même).",
-          "invalid_code_window_minutes": "Fenêtre glissante utilisée pour compter les tentatives refusées (1 à 60 minutes)."
+          "invalid_code_window_minutes": "Fenêtre glissante utilisée pour compter les tentatives refusées (1 à 60 minutes).",
+          "door_open_minutes": "Émet nuki_accesxa_door_left_open une fois par période d'ouverture, après ce nombre de minutes (5 par défaut). Tant que la porte est ouverte, le sondage passe à l'intervalle d'arrivée. L'état inhabituel « porte ouverte alors que la serrure est verrouillée » émet nuki_accesxa_door_locked_open tout de suite."
         }
       },
       "add_property_form": {
@@ -301,6 +303,15 @@
       },
       "keypad_battery_critical": {
         "name": "Batterie du Keypad critique"
+      },
+      "door": {
+        "name": "Porte"
+      },
+      "doorsensor_battery_critical": {
+        "name": "Batterie du détecteur de porte critique"
+      },
+      "door_locked_open": {
+        "name": "Porte ouverte alors que verrouillée"
       }
     },
     "sensor": {
@@ -422,10 +433,19 @@
         "name": "Empreintes"
       },
       "auth_badges": {
-        "name": "Télécommandes et badges NFC"
+        "name": "Badges NFC"
       },
       "assist_summary": {
         "name": "Résumé (Assist)"
+      },
+      "door_opened_at": {
+        "name": "Porte ouverte depuis"
+      },
+      "auth_fobs": {
+        "name": "Télécommandes"
+      },
+      "fob": {
+        "name": "Télécommande {label}"
       }
     },
     "switch": {
@@ -845,6 +865,28 @@
           "description": "Nombre maximal d'entrées."
         }
       }
+    },
+    "link_fob": {
+      "name": "Lier une télécommande à un profil",
+      "description": "Associe une télécommande Nuki Fob à un profil d'accès (famille, etc.) uniquement dans Home Assistant. L'appairage d'une télécommande se fait sur la serrure, pas par l'API. Laissez profile_id vide pour retirer la liaison. Rien n'est envoyé à Nuki.",
+      "fields": {
+        "auth_id": {
+          "name": "Télécommande",
+          "description": "Identifiant d'autorisation de la télécommande (type 2)."
+        },
+        "property_id": {
+          "name": "Logement",
+          "description": "Logement qui porte le profil."
+        },
+        "profile_id": {
+          "name": "Profil",
+          "description": "Profil à lier. Vide pour détacher."
+        },
+        "smartlock_id": {
+          "name": "Serrure",
+          "description": "Identifiant de serrure, optionnel."
+        }
+      }
     }
   },
   "issues": {
@@ -875,6 +917,14 @@
     "unmanaged_auth_created": {
       "title": "Nouvelle autorisation sur la serrure …{lock}, non créée par l'intégration",
       "description": "Une autorisation {category} ({type}) est apparue sur la serrure. Elle a été créée dans l'application Nuki ou ailleurs, pas par Nuki Accès XA. Ouvrez l'onglet Autorisations pour la vérifier. L'intégration n'y a pas touché."
+    },
+    "door_left_open": {
+      "title": "Porte restée ouverte sur la serrure …{lock}",
+      "description": "La porte est ouverte depuis {minutes} minutes. Fermez-la ou vérifiez le détecteur. Installez le blueprint « porte restée ouverte » pour une notification."
+    },
+    "door_locked_open": {
+      "title": "Porte ouverte alors que la serrure …{lock} est verrouillée",
+      "description": "Le détecteur signale une porte ouverte alors que la serrure est verrouillée. C'est inhabituel : la porte a pu être forcée, ou le détecteur a besoin d'un calibrage. Installez le blueprint correspondant pour une notification."
     }
   },
   "exceptions": {
@@ -946,6 +996,9 @@
     },
     "too_many_changes": {
       "message": "Trop de modifications d'autorisations existantes (maximum {max} par heure). Réessayez plus tard."
+    },
+    "unknown_profile": {
+      "message": "Profil d'accès inconnu."
     }
   },
   "selector": {

@@ -1,0 +1,35 @@
+blueprint:
+  name: Nuki Accès XA – Porte restée ouverte
+  description: >-
+    Vous prévient lorsque la porte reste ouverte plus longtemps que le seuil
+    (défini dans les options de l'intégration, 5 minutes par défaut).
+    L'événement nuki_accesxa_door_left_open n'est émis qu'une fois par période
+    d'ouverture. Aucun code ni nom de voyageur n'y figure.
+  domain: automation
+  author: XAV59213
+  homeassistant:
+    min_version: 2026.8.0
+  source_url: https://github.com/XAV59213/nuki_accesxa/blob/main/blueprints/automation/nuki_accesxa/door_left_open.yaml
+  input:
+    notify_action:
+      name: Notification à envoyer
+      description: Actions exécutées (la variable `message` contient le texte).
+      selector:
+        action: {}
+
+mode: queued
+max_exceeded: silent
+
+triggers:
+  - trigger: event
+    event_type: nuki_accesxa_door_left_open
+
+actions:
+  - variables:
+      message: >-
+        Porte ouverte depuis {{ trigger.event.data.open_minutes }} min
+        sur la serrure …{{ trigger.event.data.smartlock_id | string | slice(-4) }}
+        (seuil {{ trigger.event.data.threshold_minutes }} min).
+  - alias: Notifier
+    choose: []
+    default: !input notify_action

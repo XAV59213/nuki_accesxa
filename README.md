@@ -54,11 +54,11 @@ Les autres serrures du même compte sont visibles, mais seuls les **codes du Key
 | Suspension | Activer/suspendre/supprimer un profil depuis les options, un service, un interrupteur ou la carte |
 | Passages | Qui est passé, quand (profils) ; **arrivée réelle** d'un voyageur à la première ouverture ; historique local |
 | Adresse et carte | Adresse + coordonnées par logement (`zone.home` par défaut), liens Google Maps / Waze / Apple Plans, carte Leaflet |
-| Serrure | État, porte, batterie, Keypad, mode, connexion, firmware, journal d'activité ; entité `lock` **facultative** |
+| Serrure | État, porte (détecteur appairé), batterie, Keypad, télécommandes, mode, connexion, firmware, journal d'activité ; entité `lock` **facultative** |
 | API Nuki Web | Couverture complète par services : voir [docs/API_COVERAGE.md](docs/API_COVERAGE.md) |
-| Toutes les autorisations | Comptes de l'appli, codes Keypad, **empreintes** (comme propriété d'un code Keypad), badges/télécommandes et utilisateurs du compte Nuki Web, listés **en lecture seule** par défaut (onglet *Autorisations* de la carte) |
+| Toutes les autorisations | Comptes de l'appli, codes Keypad, **empreintes** (comme propriété d'un code Keypad), **télécommandes (Fob)** et badges NFC, utilisateurs du compte Nuki Web, listés **en lecture seule** par défaut (onglet *Autorisations* de la carte) |
 | Cartes Lovelace | Quatre cartes avec éditeur visuel : principale (onglet *Autorisations*), calendrier, carte géographique, historique des passages |
-| Blueprints | Batterie faible, message d'accueil, rappel de fin d'accès, tentatives Keypad refusées, nouvelle autorisation hors intégration |
+| Blueprints | Batterie faible, message d'accueil, rappel de fin d'accès, tentatives Keypad refusées, nouvelle autorisation hors intégration, porte restée ouverte, porte ouverte alors que verrouillée, télécommande utilisée |
 | Assist | Un capteur « Résumé (Assist) » avec une phrase prête à lire par la voix |
 | Sécurité | Jeton jamais journalisé, aucun nom de personne chez Nuki, diagnostics masqués, PIN lisible par un administrateur seulement |
 
@@ -194,7 +194,8 @@ expose pour la serrure :
 | Comptes de l'appli (type 0) | `GET /smartlock/{id}/auth` | nom, actif ou non, accès à distance, nombre d'utilisations, dernier usage, jours et horaires |
 | Codes Keypad (type 13) | idem | nom, actif, dates et horaires, dernier usage ; **le code lui-même n'est jamais affiché** |
 | Empreintes du Keypad 2 | propriété `fingerprints` d'un code Keypad | nombre et noms (locaux) ; voir la FAQ |
-| Télécommandes et badges NFC (types 2 et 5) | idem | nom, actif, dernier usage |
+| Télécommandes Fob (type 2) | idem | nom, actif, dernier usage, actions du Fob ; **pas de batterie** dans l'API ; appairage **sur la serrure** seulement |
+| Badges NFC (type 5) | idem | nom, actif, dernier usage |
 | Utilisateurs du compte Nuki Web | `GET /account/user` | nom (local), e-mail **masqué**, nombre d'accès liés |
 
 L'**onglet Autorisations** de la carte principale (visible des administrateurs) propose des filtres (catégorie, origine
@@ -219,11 +220,12 @@ attribue à l'autorisation concernée (`actor_name`, vide pour un non-administra
 | `sensor` Accès *\<profil\>* | profil | `active`, `pending`, `scheduled`, `suspended`, `expired` |
 | `switch` *\<profil\>* | profil | activer / suspendre |
 | `sensor` Codes Keypad | logement / serrure | nombre de codes utilisés (limite 200) |
-| `sensor` Autorisations (total) ; Comptes de l'appli, Codes Keypad (tous), Empreintes, Télécommandes et badges NFC | serrure | comptage par catégorie ; l'attribut `items` liste chaque autorisation (type, origine, état, dernier usage, planning, nombre d'empreintes) — **jamais le code** |
+| `sensor` Autorisations (total) ; Comptes de l'appli, Codes Keypad (tous), Empreintes, Télécommandes, Badges NFC | serrure | comptage par catégorie ; l'attribut `items` liste chaque autorisation (type, origine, état, dernier usage, planning, nombre d'empreintes) — **jamais le code** |
+| `sensor` Télécommande *\<libellé\>* | serrure | dernier usage d'un Fob ; attributs : activée, nombre d'ouvertures, profil lié (liaison locale) |
 | `sensor` Résumé (Assist) | serrure | phrase courte (« Serrure verrouillée, porte fermée, batterie 82 %… »), en français ou en anglais selon la langue de Home Assistant |
 | `switch` *\<autorisation existante\>* | serrure | **uniquement si** l'option *Autoriser … les autorisations existantes* est activée (éteinte par défaut) : activer / désactiver un compte de l'appli, une télécommande ou un code manuel |
-| `sensor` État de la serrure, de la porte, Batterie, Mode, Connexion Nuki Web, Dernière activité | serrure | état courant |
-| `binary_sensor` En ligne, Batterie critique, Batterie du Keypad critique, En charge, Porte | serrure | alertes |
+| `sensor` État de la serrure, État détaillé de la porte (diagnostic), Porte ouverte depuis, Batterie, Mode, Connexion Nuki Web, Dernière activité | serrure | état courant |
+| `binary_sensor` En ligne, Batterie critique, Batterie du Keypad critique, Batterie du détecteur de porte critique, En charge, Porte, Porte ouverte alors que verrouillée | serrure | alertes |
 | `sensor` Firmware, Matériel, Configuration, Autorisations, Compte Nuki Web | serrure / compte | diagnostic |
 | `lock` Serrure | serrure | **facultative** (option *entité lock*, éteinte par défaut), nécessite `smartlock.action` |
 
@@ -239,6 +241,9 @@ attribue à l'autorisation concernée (`actor_name`, vide pour un non-administra
 | `nuki_accesxa_activity` | entrée du journal Nuki | type, action, date, logements concernés |
 | `nuki_accesxa_invalid_code` | tentative Keypad refusée (code, empreinte ou badge) | nombre dans la fenêtre, méthodes, horodatages ; **jamais le code saisi** |
 | `nuki_accesxa_unmanaged_auth_created` | nouvelle autorisation hors intégration | type, catégorie ; le nom seulement si l'option d'affichage est active |
+| `nuki_accesxa_door_left_open` | porte ouverte plus longtemps que le seuil | durée, seuil, serrure ; une fois par période d'ouverture |
+| `nuki_accesxa_door_locked_open` | porte ouverte alors que la serrure est verrouillée | état de la porte et de la serrure |
+| `nuki_accesxa_fob_used` | télécommande utilisée | identifiant, dernier usage, profil lié ; le nom seulement si l'option d'affichage est active |
 
 `location` contient `address`, `latitude`, `longitude` et `links` (`google_maps`, `waze`, `apple_maps`). Les événements ne contiennent
 **jamais** le code.
@@ -254,6 +259,7 @@ attribue à l'autorisation concernée (`actor_name`, vide pour un non-administra
 | `create_profile` / `update_profile` / `delete_profile` | gérer les profils |
 | `set_profile_enabled` | activer ou suspendre un profil |
 | `list_profiles` / `get_profile_history` | lecture locale |
+| `link_fob` | lier (ou détacher) une télécommande à un profil, **en local seulement** |
 | `lock_action` | verrouiller / déverrouiller / ouvrir (**explicite**, `smartlock.action`) |
 | `get_activity_log` / `list_authorizations` | lectures Nuki |
 | `create_keypad_code` / `update_authorization` / `delete_authorization` | gestion directe des autorisations |
@@ -263,7 +269,7 @@ Les services qui lisent ou écrivent un code sont **réservés aux administrateu
 
 ## Blueprints
 
-Cinq blueprints d'automatisation sont fournis dans [`blueprints/automation/nuki_accesxa/`](blueprints/automation/nuki_accesxa)
+Huit blueprints d'automatisation sont fournis dans [`blueprints/automation/nuki_accesxa/`](blueprints/automation/nuki_accesxa)
 (HACS n'installe pas les blueprints : importez-les par leur adresse).
 
 | Blueprint | Rôle | Importer |
@@ -273,6 +279,9 @@ Cinq blueprints d'automatisation sont fournis dans [`blueprints/automation/nuki_
 | Rappel de fin d'accès | prévient N jours avant la date de fin d'un profil d'accès | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Fprofile_expiry_reminder.yaml) |
 | Tentatives Keypad refusées | alerte après N codes, empreintes ou badges refusés dans une fenêtre (seuil et durée réglables) | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Finvalid_code.yaml) |
 | Nouvelle autorisation hors intégration | prévient quand un compte, un code ou un badge est créé depuis l'application Nuki | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Funmanaged_auth.yaml) |
+| Porte restée ouverte | prévient quand la porte reste ouverte plus longtemps que le seuil (5 min par défaut, réglable) | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Fdoor_left_open.yaml) |
+| Porte ouverte alors que verrouillée | prévient d'un état inhabituel (porte forcée ou détecteur à recaler) | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Fdoor_locked_open.yaml) |
+| Télécommande utilisée | déclenche une scène, une arrivée ou une notification à l'usage d'un Fob | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Ffob_used.yaml) |
 
 ## Exemples d'automatisations
 
@@ -334,14 +343,17 @@ location:
 ![Cartes — thème clair](docs/images/cards-light.png)
 
 ![Onglet Autorisations — données fictives](docs/images/autorisations-light.png)
-*Onglet Autorisations (données de démonstration fictives) : comptes, codes, empreintes, badges, origine et état.*
+*Onglet Autorisations (données de démonstration fictives) : comptes, codes, empreintes, télécommandes, badges NFC, origine et état.*
 
 ![Cartes — thème sombre](docs/images/cards-dark.png)
 
 ![Carte des logements](docs/images/map-card.png)
 
 ![Historique des accès — données fictives](docs/images/historique-light.png)
-*Carte historique des passages (données de démonstration fictives) : date, intervenant, méthode (code ou empreinte).*
+*Carte historique des passages (données de démonstration fictives) : date, intervenant, méthode (code, empreinte, télécommande ou porte).*
+
+![Détecteur de porte — données fictives](docs/images/porte-light.png)
+*Carte principale (données de démonstration fictives) : porte ouverte depuis 8 min, alerte « ouverte et verrouillée ».*
 
 ## FAQ
 
@@ -352,7 +364,7 @@ Keypad sont gérés ; les autres sont **affichés** (onglet *Autorisations*) mai
 l'option de gestion des autorisations existantes et confirmez chaque action.
 
 **Je ne vois pas mes comptes de l'appli et mes empreintes.** Ils apparaissent dans l'onglet *Autorisations* de la carte et dans les capteurs
-*Comptes de l'appli*, *Codes Keypad (tous)*, *Empreintes* et *Télécommandes et badges NFC*. Si la liste est vide, vérifiez que le jeton a la portée
+*Comptes de l'appli*, *Codes Keypad (tous)*, *Empreintes*, *Télécommandes* et *Badges NFC*. Si la liste est vide, vérifiez que le jeton a la portée
 `smartlock.auth` ; pour les utilisateurs du compte, la portée `account` (sinon la liste d'utilisateurs reste vide, sans erreur).
 
 **Que montre l'API pour les empreintes ?** Uniquement la propriété `fingerprints` d'une autorisation de type *code Keypad* (13) : un objet
@@ -379,6 +391,11 @@ ayant la portée `smartlock.action`. C'est désactivé par défaut.
 **Comment être prévenu d'une série de codes refusés ?** L'événement `nuki_accesxa_invalid_code` part à chaque refus (code, empreinte ou badge, **jamais le code saisi**). Un problème de réparation et une notification apparaissent au franchissement du seuil (3 refus en 10 min par défaut, réglable dans les options). Importez aussi le blueprint *Tentatives Keypad refusées*.
 
 **Que se passe-t-il si quelqu'un crée un accès dans l'application Nuki ?** Au cycle suivant, l'événement `nuki_accesxa_unmanaged_auth_created` part, une notification persistante et un problème de réparation apparaissent, et le blueprint *Nouvelle autorisation hors intégration* peut vous prévenir. L'intégration n'y touche pas. Le premier cycle après l'installation (ou l'ajout d'une serrure) n'émet rien : il enregistre seulement les identifiants déjà présents.
+
+
+**Le détecteur de porte est-il géré ?** Oui, dès qu'il est appairé (accessoire *Nuki Door Sensor* ou détecteur intégré au Smart Lock Pro 5 : l'API ne distingue pas les deux). Vous avez un `binary_sensor` porte, un capteur d'état détaillé, l'heure de début d'ouverture, une alerte « porte ouverte depuis X min » (seuil dans les options, 5 min par défaut) et une alerte « porte ouverte alors que verrouillée ». Les réglages d'auto-verrouillage se font avec le service existant `set_lock_config`. L'API Web ne permet pas d'activer le détecteur, d'en régler la sensibilité ni le délai « porte restée ouverte ». Sur une installation déjà en place, le capteur porte était désactivé par défaut : réactivez-le dans le registre des entités si besoin.
+
+**Puis-je appairer une télécommande (Fob) depuis Home Assistant ?** Non : l'appairage se fait sur la serrure, dans l'application Nuki. Une fois appairée, la télécommande apparaît dans l'onglet *Autorisations* (icône télécommande), avec un capteur de dernier usage. L'API n'expose **pas** sa batterie. Un appui est détecté surtout par l'avancement de `lastActiveDate` ; le journal Nuki porte souvent un *bouton* sans identifiant, ce qui ne permet pas de le distinguer du bouton du corps de serrure. Le service `link_fob` associe une télécommande à un profil (famille, etc.) uniquement dans Home Assistant. Le blueprint *Télécommande utilisée* peut lancer une scène ou une arrivée.
 
 **L'intégration fonctionne-t-elle hors ligne ?** Non : elle dépend de l'API Nuki Web (`connectivity: cloud`).
 

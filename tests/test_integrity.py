@@ -59,7 +59,7 @@ def test_services_are_translated_and_have_icons():
 def test_new_services_registered():
     src = (PKG / "services.py").read_text(encoding="utf-8")
     for svc in ("get_access_info", "create_profile", "update_profile", "delete_profile",
-                "set_profile_enabled", "list_profiles", "get_profile_history"):
+                "set_profile_enabled", "list_profiles", "get_profile_history", "link_fob"):
         assert f'"{svc}"' in (PKG / "const.py").read_text(encoding="utf-8")
     assert "SERVICE_ACCESS_INFO" in src and "SupportsResponse.ONLY" in src
 
