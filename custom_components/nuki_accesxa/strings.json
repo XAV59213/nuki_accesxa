@@ -1007,7 +1007,6 @@
   "issues": {
     "calendar_unreachable": {
       "title": "Calendar unreachable for {property}",
-      "description": "The calendar source of {property} cannot be read. Codes are left untouched until it is back. Check the Home Assistant calendar or the iCal feed.",
       "fix_flow": {
         "step": {
           "confirm": {

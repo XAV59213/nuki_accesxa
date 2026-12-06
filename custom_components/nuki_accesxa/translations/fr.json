@@ -1007,7 +1007,6 @@
   "issues": {
     "calendar_unreachable": {
       "title": "Calendrier injoignable pour {property}",
-      "description": "La source de calendrier de {property} est illisible. Les codes restent inchangés jusqu'à son retour. Vérifiez le calendrier Home Assistant ou le flux iCal.",
       "fix_flow": {
         "step": {
           "confirm": {
