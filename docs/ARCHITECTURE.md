@@ -1,5 +1,7 @@
 # Nuki Accès XA — Architecture (v0.3)
 
+*Document technique en français — pour l'utilisation, voir le [README en anglais](../README.en.md). Technical document in French; see the [English README](../README.en.md) for usage.*
+
 > Intégration personnalisée pour Home Assistant (@XAV59213). Domaine `nuki_accesxa`, licence MIT.
 > Voir aussi `docs/RESEARCH.md` (étude de l'existant, vérification de l'API Nuki Web) et `docs/API_COVERAGE.md`.
 
@@ -40,7 +42,9 @@ auto-évaluation, pas une certification.
 | Options sans `config_entry` explicite | `OptionsFlowWithReload` (propriété `self.config_entry`) | [blog 2024-11-12](https://developers.home-assistant.io/blog/2024/11/12/options-flow/), [2026-05-07](https://developers.home-assistant.io/blog/2026/05/07/config-entry-listener-together-with-reloading-methods/) |
 | `step_id` toujours passé | tous les `async_show_form` / `async_show_menu` | [blog 2026-10-23](https://developers.home-assistant.io/blog/2026/10/23/flow-results-require-step-id/) |
 | Diagnostics masqués | `diagnostics.py` (`async_redact_data`) | |
-| Réparations liées à l'entrée | `repairs.py` (`config_entry_id`), nettoyées à chaque cycle | [blog 2026-10-28](https://developers.home-assistant.io/blog/2026/10/28/issue-registry-refresh/) |
+| Réparations liées à l'entrée, **réparables** | `repairs.py` (`config_entry_id`, `async_create_fix_flow` / `RepairsFlow` pour « calendrier injoignable »), nettoyées à chaque cycle | [blog 2026-10-28](https://developers.home-assistant.io/blog/2026/10/28/issue-registry-refresh/) |
+| Bilinguisme fr / en | `strings.json` = `translations/en.json`, `fr.json` ; `messages.py` (notifications) ; dictionnaires des cartes ; `tests/test_i18n.py` | |
+| Hygiène du registre | `hygiene.py` (serrures partagées, entités orphelines, correctif de calendrier), module pur testé ; `tests_ha/` (vrai hass) | |
 | Journalisation « injoignable » | `UpdateFailedUnreachable` | [blog 2026-11-13](https://developers.home-assistant.io/blog/2026/11/13/update-failed-unreachable/) |
 | Services dans `async_setup` | `services.py`, schémas `voluptuous`, `async_register_admin_service`, réponses de service | [Intégration Quality Scale](https://developers.home-assistant.io/blog/2024/11/20/integration-quality-scale/) |
 | `DeviceInfo` par champs | `entity.py` | [blog 2026-10-13](https://developers.home-assistant.io/blog/2026/10/13/device-info-class/) |

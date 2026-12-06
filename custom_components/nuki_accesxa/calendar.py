@@ -11,6 +11,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .codes import reservation_key
 from .const import CONF_PROP_ID, CONF_PROP_NAME
+from .messages import tr
 from .data import NukiConfigEntry
 from .entity import PropertyEntity
 
@@ -31,8 +32,8 @@ class PropertyCalendar(PropertyEntity, CalendarEntity):
 
     def _event(self, res: Any) -> CalendarEvent:
         return CalendarEvent(
-            start=res.start, end=res.end, summary="Séjour",
-            description=f"Réf. {reservation_key(self._property_id, res.uid)}",
+            start=res.start, end=res.end, summary=tr(self.coordinator.lang, "stay"),
+            description=tr(self.coordinator.lang, "ref", key=reservation_key(self._property_id, res.uid)),
             uid=reservation_key(self._property_id, res.uid),
         )
 

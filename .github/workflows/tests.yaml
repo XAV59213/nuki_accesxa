@@ -36,3 +36,17 @@ jobs:
           for f in custom_components/nuki_accesxa/frontend/*.js; do node --check "$f"; done
       - name: pytest
         run: python -m pytest -q
+
+  ha-tests:
+    name: Banc Home Assistant complet (assistant, démarrage, réparations)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Dépendances Home Assistant
+        run: pip install -r requirements_test_ha.txt
+      - name: pytest (vrai Home Assistant)
+        run: python -m pytest tests_ha -q -p no:cacheprovider

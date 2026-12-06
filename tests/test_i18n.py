@@ -1,0 +1,278 @@
+"""Bilinguisme français / anglais : traductions, cartes, blueprints, notifications, documentation."""
+
+from __future__ import annotations
+
+import json
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+
+import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).parent))
+import i18n_scan  # noqa: E402
+
+from custom_components.nuki_accesxa import messages  # noqa: E402
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+PKG = ROOT / "custom_components" / "nuki_accesxa"
+FRONT = PKG / "frontend"
+PLACEHOLDER = re.compile(r"\{[a-z_0-9]+\}")
+
+
+def _flat(d: dict, prefix: str = ""):
+    for k, v in d.items():
+        if isinstance(v, dict):
+            yield from _flat(v, f"{prefix}{k}.")
+        else:
+            yield f"{prefix}{k}", v
+
+
+@pytest.fixture(scope="module")
+def tr_files():
+    load = lambda p: json.loads((PKG / p).read_text(encoding="utf-8"))  # noqa: E731
+    return load("strings.json"), load("translations/en.json"), load("translations/fr.json")
+
+
+# ------------------------------------------------------------------ strings.json / en / fr
+def test_strings_equal_english(tr_files):
+    strings, en, _ = tr_files
+    assert strings == en
+
+
+def test_french_has_the_same_keys_and_placeholders(tr_files):
+    _, en, fr = tr_files
+    E, F = dict(_flat(en)), dict(_flat(fr))
+    assert set(E) == set(F), sorted(set(E) ^ set(F))[:10]
+    for key in E:
+        assert sorted(PLACEHOLDER.findall(E[key])) == sorted(PLACEHOLDER.findall(F[key])), key
+
+
+def test_no_empty_translation(tr_files):
+    _, en, fr = tr_files
+    for name, data in (("en", en), ("fr", fr)):
+        empty = [k for k, v in _flat(data) if not str(v).strip()]
+        assert not empty, (name, empty)
+
+
+def test_french_is_translated_and_english_is_not_french(tr_files):
+    _, en, fr = tr_files
+    E, F = dict(_flat(en)), dict(_flat(fr))
+    # Mêmes mots dans les deux langues : uniquement des noms propres, termes techniques ou jetons courts.
+    for key, value in E.items():
+        if F[key] == value:
+            assert len(value.split()) <= 3 or value.startswith("{"), f"{key} n'est pas traduit en français : {value!r}"
+    french_in_english = [
+        k for k, v in E.items() if i18n_scan.FR_ACCENT.search(v.replace("Nuki Accès XA", "")) and k not in {}
+    ]
+    assert not french_in_english, french_in_english
+
+
+def test_services_and_icons_are_covered(tr_files):
+    strings, _, fr = tr_files
+    icons = json.loads((PKG / "icons.json").read_text(encoding="utf-8"))
+    for service in strings["services"]:
+        assert service in fr["services"] and fr["services"][service]["name"]
+        assert service in icons["services"], service
+    for exc in strings["exceptions"]:
+        assert exc in fr["exceptions"]
+
+
+# ------------------------------------------------------------------ messages.py (notifications)
+def test_messages_fr_en_parity():
+    fr, en = messages.MESSAGES["fr"], messages.MESSAGES["en"]
+    assert set(fr) == set(en)
+    for key in fr:
+        assert sorted(PLACEHOLDER.findall(fr[key])) == sorted(PLACEHOLDER.findall(en[key])), key
+        assert fr[key] != en[key] or len(fr[key].split()) <= 2, key
+
+
+def test_messages_language_selection():
+    assert messages.norm_lang("fr-FR") == "fr" and messages.norm_lang("de") == "en" and messages.norm_lang(None) == "en"
+    assert messages.tr("fr", "departure", name="X") != messages.tr("en", "departure", name="X")
+    assert messages.tr("xx", "departure", name="X") == messages.tr("en", "departure", name="X")
+
+
+# ------------------------------------------------------------------ cartes JS
+@pytest.fixture(scope="module")
+def js_dump():
+    if not shutil.which("node"):
+        pytest.skip("node absent")
+    out = subprocess.run(
+        ["node", str(ROOT / "tests" / "js_dump_i18n.js"), str(FRONT)], capture_output=True, text=True, check=True).stdout
+    return json.loads(out)
+
+
+def _leaves(d, prefix=""):
+    for k, v in d.items():
+        if isinstance(v, dict):
+            yield from _leaves(v, f"{prefix}{k}.")
+        else:
+            yield f"{prefix}{k}", v
+
+
+@pytest.mark.parametrize("key", [
+    "nuki-accesxa-card.js", "nuki-accesxa-calendar-card.js", "nuki-accesxa-history-card.js",
+    "nuki-accesxa-map-card.js", "map-lib",
+])
+def test_card_dictionaries_fr_en(js_dump, key):
+    dico = js_dump[key]
+    assert set(dico) >= {"fr", "en"}
+    fr, en = dict(_leaves(dico["fr"])), dict(_leaves(dico["en"]))
+    assert set(fr) == set(en), sorted(set(fr) ^ set(en))[:10]
+    for k in fr:
+        assert bool(str(fr[k]).strip()) == bool(str(en[k]).strip()), k  # une valeur vide doit l'être dans les deux langues
+        assert sorted(PLACEHOLDER.findall(str(fr[k]))) == sorted(PLACEHOLDER.findall(str(en[k]))), k
+    english_in_fr = [
+        k for k, v in en.items()
+        if fr[k] == v and isinstance(v, str) and len(v.split()) > 3
+    ]
+    assert not english_in_fr, english_in_fr
+    french_in_en = [k for k, v in en.items() if isinstance(v, str) and i18n_scan.FR_ACCENT.search(v.replace("Accès", ""))]
+    assert not french_in_en, french_in_en
+
+
+def test_cards_are_registered_with_bilingual_texts(js_dump):
+    for name in ("card", "calendar-card", "history-card", "map-card"):
+        cards = js_dump[f"customCards:nuki-accesxa-{name}.js"]
+        assert cards, name
+        for card in cards:
+            assert " / " in card["description"], card
+
+
+@pytest.mark.parametrize("path", sorted(FRONT.glob("*.js")), ids=lambda p: p.name)
+def test_no_hardcoded_text_in_cards(path):
+    suspects = i18n_scan.js_suspects(path.read_text(encoding="utf-8"))
+    assert not suspects, f"textes en dur (à déplacer dans le dictionnaire i18n) : {suspects[:8]}"
+
+
+def test_cards_use_the_ha_locale():
+    for name in ("nuki-accesxa-card.js", "nuki-accesxa-calendar-card.js", "nuki-accesxa-history-card.js"):
+        js = (FRONT / name).read_text(encoding="utf-8")
+        assert "hass.locale" in js or "hass?.locale" in js, name
+        assert not re.search(r"toLocale\w*String\(\s*['\"](fr|en)", js), f"{name} : locale codée en dur"
+
+
+def test_scanner_detects_hardcoded_text():
+    assert i18n_scan.js_suspects("const h = `<b>Chargement…</b>`;")
+    assert i18n_scan.js_suspects("x.textContent = 'Delete this lock';")
+    assert not i18n_scan.js_suspects("const NAC_I18N = { fr: { a: 'Chargement…' } };\nconst x = t.a;")
+    assert i18n_scan.py_suspects("x = 'Arrivée au logement'")
+    assert not i18n_scan.py_suspects('def f():\n    """Docstring en français : é."""\n    return 1')
+
+
+# ------------------------------------------------------------------ Python
+SKIP_PY = {"messages.py", "summary.py", "const.py"}  # dictionnaires de textes et mots-clés du calendrier
+
+
+@pytest.mark.parametrize("path", sorted(p for p in PKG.glob("*.py") if p.name not in SKIP_PY), ids=lambda p: p.name)
+def test_no_french_literals_in_python(path):
+    suspects = i18n_scan.py_suspects(path.read_text(encoding="utf-8"))
+    assert not suspects, f"texte français en dur : {suspects[:5]} (utiliser messages.py ou les traductions)"
+
+
+# ------------------------------------------------------------------ blueprints
+BLUEPRINTS = sorted((ROOT / "blueprints" / "automation" / "nuki_accesxa").glob("*.yaml"))
+
+
+def _load_blueprint(path):
+    yaml = pytest.importorskip("yaml")
+
+    class Loader(yaml.SafeLoader):
+        pass
+
+    Loader.add_constructor("!input", lambda loader, node: "INPUT:" + loader.construct_scalar(node))
+    return yaml.load(path.read_text(encoding="utf-8"), Loader)
+
+
+@pytest.mark.parametrize("path", BLUEPRINTS, ids=lambda p: p.name)
+def test_blueprints_are_bilingual(path):
+    bp = _load_blueprint(path)["blueprint"]
+    assert " / " in bp["name"], "nom « FR / EN » attendu"
+    paragraphs = [p for p in re.split(r"\n+", bp["description"]) if p.strip()]
+    assert len(paragraphs) >= 2, "description : un paragraphe français puis un paragraphe anglais"
+    assert i18n_scan.FR_ACCENT.search(paragraphs[0]) or i18n_scan.FR_WORDS.search(paragraphs[0])
+    inputs = bp["input"]
+    assert "language" in inputs, "entrée de langue manquante"
+    options = [o["value"] if isinstance(o, dict) else o for o in inputs["language"]["selector"]["select"]["options"]]
+    assert options == ["fr", "en"] and inputs["language"]["default"] == "fr"
+    for key, spec in inputs.items():
+        assert " / " in spec["name"], f"{key} : nom bilingue attendu"
+
+
+@pytest.mark.parametrize("path", BLUEPRINTS, ids=lambda p: p.name)
+def test_blueprint_templates_compile(path):
+    jinja2 = pytest.importorskip("jinja2")
+    env = jinja2.Environment()
+
+    def walk(x):
+        if isinstance(x, str):
+            if "{%" in x or "{{" in x:
+                yield x
+        elif isinstance(x, dict):
+            for v in x.values():
+                yield from walk(v)
+        elif isinstance(x, list):
+            for v in x:
+                yield from walk(v)
+
+    data = _load_blueprint(path)
+    for template in walk({k: v for k, v in data.items() if k != "blueprint"}):
+        env.parse(template)
+
+
+# ------------------------------------------------------------------ documentation
+def _read(rel):
+    return (ROOT / rel).read_text(encoding="utf-8")
+
+
+def _images(text):
+    found = re.findall(r"!\[[^\]]*\]\(([^)]+)\)|<img src=\"([^\"]+)\"", text)
+    return sorted(a or b for a, b in found if (a or b).startswith("docs/"))  # images du dépôt (pas les badges)
+
+
+def test_readme_language_switch_and_parity():
+    fr, en = _read("README.md"), _read("README.en.md")
+    assert "README.en.md" in fr[:1500] and "README.md" in en[:1500]
+    assert "🇫🇷" in fr[:1500] and "🇬🇧" in en[:1500]
+    assert _images(fr) == _images(en), "mêmes images dans les deux README"
+    h2 = lambda t: len(re.findall(r"(?m)^## ", t))  # noqa: E731
+    h3 = lambda t: len(re.findall(r"(?m)^### ", t))  # noqa: E731
+    assert (h2(fr), h3(fr)) == (h2(en), h3(en)), "même structure de titres"
+    assert re.search(r"Current version:\*\* " + re.escape(json.loads(_read("custom_components/nuki_accesxa/manifest.json"))["version"]), en)
+
+
+def test_english_readme_has_no_french_prose():
+    en = _read("README.en.md")
+    lines = [ln for ln in en.splitlines() if not ln.startswith(("|", "```", "    ", "!", "<"))]
+    prose = " ".join(lines)
+    prose = re.sub(r"`[^`]*`|\[[^\]]*\]\([^)]*\)|Nuki Accès XA|« [^»]*»", " ", prose)
+    hits = re.findall(r"\b(?:avec|pour|dans|vous|votre|sont|une|des|les|est|aux|chez)\b", prose)
+    assert len(hits) <= 6, hits[:10]
+
+
+def test_info_and_docs_are_bilingual():
+    info = _read("info.md")
+    assert "README.en.md" in info and "🇬🇧" in info and "🇫🇷" in info
+    assert (ROOT / "docs" / "API_COVERAGE.en.md").exists()
+    assert "API_COVERAGE.en.md" in _read("docs/API_COVERAGE.md")
+    for rel in ("SECURITY.md", "CONTRIBUTING.md"):
+        text = _read(rel)
+        assert "🇫🇷" in text and "🇬🇧" in text, rel
+
+
+def test_issue_templates_are_bilingual():
+    for name in ("bug.yml", "feature.yml"):
+        text = _read(f".github/ISSUE_TEMPLATE/{name}")
+        assert text.count(" / ") >= 4, name
+    assert " / " in _read(".github/PULL_REQUEST_TEMPLATE.md") or "English" in _read(".github/PULL_REQUEST_TEMPLATE.md")
+
+
+def test_changelog_has_english_summaries():
+    text = _read("CHANGELOG.md")
+    versions = re.findall(r"(?m)^## \[(?!Non publié)[^\]]+\]", text)
+    summaries = re.findall(r"(?m)^> 🇬🇧 ", text)
+    assert len(summaries) >= len(versions), "un résumé anglais par version"
+    assert "## [Non publié]" in text.split("## [0.7.0]")[0]

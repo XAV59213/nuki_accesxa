@@ -1,10 +1,9 @@
 blueprint:
-  name: Nuki Accès XA – Porte ouverte alors que verrouillée
+  name: Nuki Accès XA – Porte ouverte alors que verrouillée / Door open while locked
   description: >-
-    Vous prévient lorsque le détecteur de porte signale une porte ouverte
-    alors que la serrure est verrouillée (état inhabituel : porte forcée
-    ou détecteur à recaler). L'événement nuki_accesxa_door_locked_open
-    n'est émis qu'une fois tant que cet état dure. Aucun code n'y figure.
+    Vous prévient lorsque le détecteur de porte signale une porte ouverte alors que la serrure est verrouillée (état inhabituel : porte forcée ou détecteur à recaler). L'événement nuki_accesxa_door_locked_open n'est émis qu'une fois tant que cet état dure. Aucun code n'y figure.
+
+    Notifies you when the door sensor reports an open door while the lock is locked (unusual: forced door or sensor to recalibrate). The nuki_accesxa_door_locked_open event is fired only once while this state lasts. It contains no code.
   domain: automation
   author: XAV59213
   homeassistant:
@@ -12,10 +11,24 @@ blueprint:
   source_url: https://github.com/XAV59213/nuki_accesxa/blob/main/blueprints/automation/nuki_accesxa/door_locked_open.yaml
   input:
     notify_action:
-      name: Notification à envoyer
-      description: Actions exécutées (la variable `message` contient le texte).
+      name: Notification à envoyer / Notification to send
+      description: >-
+        Actions exécutées (la variable `message` contient le texte).
+
+        Actions to run (the `message` variable holds the text).
       selector:
         action: {}
+    language:
+      name: Langue du message / Message language
+      description: Langue du texte généré (variable `message`) / Language of the generated text (`message` variable).
+      default: fr
+      selector:
+        select:
+          options:
+            - label: Français
+              value: fr
+            - label: English
+              value: en
 
 mode: queued
 max_exceeded: silent
@@ -26,9 +39,15 @@ triggers:
 
 actions:
   - variables:
+      language: !input language
       message: >-
+        {% if language == 'en' %}
+        Door opened while lock …{{ trigger.event.data.smartlock_id | string | slice(-4) }}
+        is locked. Check the door or the sensor calibration.
+        {% else %}
         Porte ouverte alors que la serrure …{{ trigger.event.data.smartlock_id | string | slice(-4) }}
         est verrouillée. Vérifiez la porte ou le calibrage du détecteur.
-  - alias: Notifier
+        {% endif %}
+  - alias: Notifier / Notify
     choose: []
     default: !input notify_action

@@ -1,5 +1,5 @@
-name: 🐞 Signaler un bug
-description: Quelque chose ne fonctionne pas comme prévu
+name: 🐞 Signaler un bug / Report a bug
+description: Quelque chose ne fonctionne pas comme prévu / Something does not work as expected
 title: "[Bug] "
 labels: [bug]
 body:
@@ -8,54 +8,57 @@ body:
       value: |
         ⚠️ **Ne publiez jamais** votre jeton Nuki, un code Keypad (PIN), une URL iCal ni le nom d'un voyageur.
         Les diagnostics téléchargés depuis Home Assistant sont masqués, mais relisez-les avant de les joindre.
+
+        ⚠️ **Never post** your Nuki token, a Keypad code (PIN), an iCal URL or a guest's name.
+        Diagnostics downloaded from Home Assistant are masked, but re-read them before attaching.
   - type: input
     id: version
     attributes:
-      label: Version de l'intégration
+      label: Version de l'intégration / Integration version
       placeholder: "0.2.0"
     validations:
       required: true
   - type: input
     id: ha
     attributes:
-      label: Version de Home Assistant
+      label: Version de Home Assistant / Home Assistant version
       placeholder: "2026.12.0"
     validations:
       required: true
   - type: dropdown
     id: area
     attributes:
-      label: Domaine concerné
+      label: Domaine concerné / Area concerned
       options:
-        - Création / suppression des codes
-        - Calendrier / séjours
-        - Arrivée réelle / journal d'activité
-        - État / batterie
-        - Entité serrure
-        - Carte Lovelace
-        - Configuration / options
-        - Autre
+        - Création / suppression des codes / Code creation / deletion
+        - Calendrier / séjours / Calendar / stays
+        - Arrivée réelle / journal d'activité / Actual arrival / activity log
+        - État / batterie / State / battery
+        - Entité serrure / Lock entity
+        - Carte Lovelace / Lovelace card
+        - Configuration / options / Setup / options
+        - Autre / Other
     validations:
       required: true
   - type: textarea
     id: what
     attributes:
-      label: Que s'est-il passé ?
-      description: Comportement observé et comportement attendu.
+      label: Que s'est-il passé ? / What happened?
+      description: Comportement observé et comportement attendu. / Observed and expected behaviour.
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: Comment le reproduire ?
+      label: Comment le reproduire ? / How to reproduce?
   - type: textarea
     id: logs
     attributes:
-      label: Journaux (sans secret)
-      description: Journaux filtrés sur `nuki_accesxa`.
+      label: Journaux (sans secret) / Logs (no secrets)
+      description: Journaux filtrés sur `nuki_accesxa`. / Logs filtered on `nuki_accesxa`.
       render: text
   - type: textarea
     id: diag
     attributes:
       label: Diagnostics
-      description: Joignez le fichier téléchargé via Appareils et services → Nuki Accès XA → Télécharger les diagnostics.
+      description: Joignez le fichier téléchargé via Appareils et services → Nuki Accès XA → Télécharger les diagnostics. / Attach the file downloaded via Devices & services → Nuki Accès XA → Download diagnostics.

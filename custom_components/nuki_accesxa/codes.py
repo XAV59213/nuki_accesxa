@@ -52,7 +52,7 @@ def generate_code(
         candidate = "".join(chooser.choice(_DIGITS) for _ in range(CODE_LENGTH))
         if is_valid_code(candidate) and not _is_weak(candidate) and candidate not in taken:
             return int(candidate)
-    raise RuntimeError("Impossible de générer un code Keypad libre")
+    raise RuntimeError("Unable to generate a free Keypad code")
 
 
 def reservation_key(property_id: str, uid: str) -> str:
@@ -77,7 +77,7 @@ def managed_name(prefix: str, key: str, kind: str = "guest") -> str:
     """
     name = f"{prefix}{KIND_CODES[kind]}-{key}"
     if len(name) > NAME_MAX:
-        raise ValueError("Le préfixe est trop long pour un nom Nuki (32 caractères max)")
+        raise ValueError("The prefix is too long for a Nuki name (32 characters max)")
     return name
 
 

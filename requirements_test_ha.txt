@@ -1,0 +1,3 @@
+# Banc de test Home Assistant complet (job « ha-tests » de la CI)
+pytest-homeassistant-custom-component
+home-assistant-frontend

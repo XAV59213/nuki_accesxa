@@ -1,10 +1,9 @@
 blueprint:
-  name: Nuki Accès XA – Sonnerie (Nuki Opener)
+  name: Nuki Accès XA – Sonnerie (Nuki Opener) / Doorbell ring (Nuki Opener)
   description: >-
-    Réagit à une sonnerie détectée par un Nuki Opener (événement nuki_accesxa_ring,
-    lu dans le journal Nuki Web : quasi temps réel avec les webhooks, sinon au
-    rythme du sondage). Variables : `message`, `suppressed` (sonnerie coupée
-    par la suppression de sonnerie de l'Opener) et `trigger.event.data`.
+    Réagit à une sonnerie détectée par un Nuki Opener (événement nuki_accesxa_ring, lu dans le journal Nuki Web : quasi temps réel avec les webhooks, sinon au rythme du sondage). Variables : `message`, `suppressed` (sonnerie coupée par la suppression de sonnerie de l'Opener) et `trigger.event.data`.
+
+    Reacts to a ring detected by a Nuki Opener (nuki_accesxa_ring event, read from the Nuki Web log: near real time with webhooks, otherwise at polling pace). Variables: `message`, `suppressed` (ring muted by the Opener's ring suppression) and `trigger.event.data`.
   domain: automation
   author: XAV59213
   homeassistant:
@@ -12,16 +11,30 @@ blueprint:
   source_url: https://github.com/XAV59213/nuki_accesxa/blob/main/blueprints/automation/nuki_accesxa/ring.yaml
   input:
     only_when_suppressed:
-      name: Seulement si la sonnerie est coupée
-      description: Utile pour être prévenu quand l'interphone ne sonne pas (suppression de sonnerie active).
+      name: Seulement si la sonnerie est coupée / Only when the ring is muted
+      description: >-
+        Utile pour être prévenu quand l'interphone ne sonne pas (suppression de sonnerie active).
+
+        Useful to be told when the intercom does not ring (ring suppression active).
       default: false
       selector:
         boolean: {}
     notify_action:
-      name: Actions à exécuter
-      description: Notification, carillon, caméra, etc.
+      name: Actions à exécuter / Actions to run
+      description: Notification, carillon, caméra, etc. / Notification, chime, camera, etc.
       selector:
         action: {}
+    language:
+      name: Langue du message / Message language
+      description: Langue du texte généré (variable `message`) / Language of the generated text (`message` variable).
+      default: fr
+      selector:
+        select:
+          options:
+            - label: Français
+              value: fr
+            - label: English
+              value: en
 
 mode: queued
 max_exceeded: silent
@@ -39,11 +52,18 @@ conditions:
 
 actions:
   - variables:
+      language: !input language
       suppressed: "{{ trigger.event.data.suppressed }}"
       message: >-
+        {% if language == 'en' %}
+        The intercom is ringing (Opener …{{ trigger.event.data.smartlock_id | string | slice(-4) }})
+        at {{ as_timestamp(trigger.event.data.date) | timestamp_custom('%H:%M') }}.
+        {% if trigger.event.data.suppressed %}Ring muted.{% endif %}
+        {% else %}
         Ça sonne à l'interphone (Opener …{{ trigger.event.data.smartlock_id | string | slice(-4) }})
         à {{ as_timestamp(trigger.event.data.date) | timestamp_custom('%H:%M') }}.
         {% if trigger.event.data.suppressed %}Sonnerie coupée.{% endif %}
-  - alias: Exécuter
+        {% endif %}
+  - alias: Exécuter / Run
     choose: []
     default: !input notify_action

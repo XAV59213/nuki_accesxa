@@ -1,3 +1,5 @@
+**🇫🇷 Français** · [🇬🇧 English](README.en.md)
+
 ![Nuki Accès XA — bannière](docs/images/banner.jpg)
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz) [![Quality Scale auto-évaluation](https://img.shields.io/badge/Quality%20Scale%20(auto%C3%A9valuation)-43%20done%20%2F%205%20todo%20%2F%206%20exempt-blue)](custom_components/nuki_accesxa/quality_scale.yaml) [![Release](https://img.shields.io/github/v/release/XAV59213/nuki_accesxa?label=release)](https://github.com/XAV59213/nuki_accesxa/releases/latest) [![Downloads](https://img.shields.io/github/downloads/XAV59213/nuki_accesxa/total)](https://github.com/XAV59213/nuki_accesxa/releases) [![Hassfest](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/hassfest.yaml?branch=main&label=Hassfest&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/hassfest.yaml) [![HACS validation](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/validate.yaml?branch=main&label=HACS%20validation&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/validate.yaml) [![Tests](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/tests.yaml?branch=main&label=Tests&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/tests.yaml) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![Version](https://img.shields.io/badge/VERSION-0.7.0-blue)](CHANGELOG.md) [![Home Assistant](https://img.shields.io/badge/HOME%20ASSISTANT-%3E%3D2026.8.0-41BDF5.svg)](https://www.home-assistant.io) [![Découvre ma vitrine](docs/badges/vitrine-badge-40.svg)](https://xav59213.github.io/forumdomotique/) [![GitHub Stars](https://img.shields.io/github/stars/XAV59213/nuki_accesxa?style=social)](https://github.com/XAV59213/nuki_accesxa/stargazers)
@@ -58,6 +60,7 @@ Les autres appareils du compte sont pris en charge : serrures Smart Lock 1/2/3/4
 | Serrure | État, porte (détecteur appairé), batterie, Keypad, télécommandes, mode, connexion, firmware, journal d'activité ; entité `lock` **facultative** |
 | API Nuki Web | Couverture complète par services : voir [docs/API_COVERAGE.md](docs/API_COVERAGE.md) |
 | Toutes les autorisations | Comptes de l'appli, codes Keypad, **empreintes** (comme propriété d'un code Keypad), **télécommandes (Fob)** et badges NFC, utilisateurs du compte Nuki Web, listés **en lecture seule** par défaut (onglet *Autorisations* de la carte) |
+| Français / anglais | Interface, cartes, blueprints et notifications **entièrement bilingues** (langue de Home Assistant) ; README en anglais : [README.en.md](README.en.md) |
 | Cartes Lovelace | Quatre cartes avec éditeur visuel : principale (onglet *Autorisations*), calendrier, carte géographique, historique des passages |
 | Ménage entre séjours | Le code du profil Ménage est programmé automatiquement **du départ (+ délai) à l'arrivée suivante**, avec heure de fin au plus tard, durée maximale et cas « pas de séjour suivant » |
 | Nuki Opener | États (en ligne, Ring to Open, mode continu), **sonnerie** (avec suppression de sonnerie) depuis le journal, actions RTO / mode continu / gâche **derrière une option**, codes Keypad des profils sur l'Opener |
@@ -82,6 +85,32 @@ Les autres appareils du compte sont pris en charge : serrures Smart Lock 1/2/3/4
 
 Le type est défini **par logement**. Pour des types différents selon la serrure (par exemple la porte de la maison en
 résidence principale et celle du gîte en location), créez **un logement par serrure**.
+
+### Plusieurs logements sur une même serrure
+
+C'est **possible** : chaque logement garde ses propres séjours, profils et codes (noms `NA-…` distincts), et la limite de
+190 codes s'apprécie sur l'ensemble de la serrure. Deux règles simples :
+
+- ne déclarez **jamais le même calendrier** dans deux logements d'une même serrure (le séjour recevrait deux codes) ;
+- pour une maison occupée toute l'année, un seul logement suffit : n'ajoutez pas de logement « de test » sur la même porte.
+
+Quand vous choisissez une serrure déjà utilisée par un autre logement, le formulaire vous **avertit une fois** ; validez à
+nouveau pour confirmer. Les entités d'un logement ou d'une serrure retirés de la configuration sont **supprimées
+automatiquement du registre** au rechargement (plus d'entités « indisponibles » orphelines).
+
+### Calendrier injoignable : réparation guidée
+
+Si la source de réservations d'un logement ne répond plus, aucun code n'est touché et une **réparation** apparaît
+(*Paramètres → Système → Réparations*). Le bouton **Corriger** ouvre un assistant qui permet de choisir un autre
+calendrier Home Assistant ou une autre URL iCal pour ce logement ; l'intégration se recharge ensuite d'elle-même.
+
+### Langues
+
+L'interface est **entièrement bilingue français / anglais** : assistant de configuration, entités, états, réparations,
+actions, cartes Lovelace, blueprints et notifications. La langue suit celle de Home Assistant (les autres langues
+retombent sur l'anglais) ; les dates des cartes suivent votre région et le format 12 h / 24 h de votre profil. Les
+notifications envoyées par l'intégration utilisent la langue de Home Assistant ; chaque blueprint propose une entrée
+*Langue du message* (français par défaut). Un guide en anglais est disponible : [README.en.md](README.en.md).
 
 ### Choisir la source des réservations
 
@@ -368,7 +397,8 @@ Les services qui lisent ou écrivent un code sont **réservés aux administrateu
 ## Blueprints
 
 Neuf blueprints d'automatisation sont fournis dans [`blueprints/automation/nuki_accesxa/`](blueprints/automation/nuki_accesxa)
-(HACS n'installe pas les blueprints : importez-les par leur adresse).
+(HACS n'installe pas les blueprints : importez-les par leur adresse). Noms, descriptions et entrées sont bilingues, et chacun
+propose une entrée *Langue du message* (français par défaut).
 
 | Blueprint | Rôle | Importer |
 |---|---|---|
@@ -517,6 +547,8 @@ ayant la portée `smartlock.action`. C'est désactivé par défaut.
 | Pas d'arrivée réelle | journal pas encore lu, ou ouverture sans code | vérifier la portée `smartlock.log` ; l'événement vient de la première ouverture par le code du séjour |
 | Carte vide | pas de réseau vers unpkg / OpenStreetMap | la liste des coordonnées et les liens restent affichés |
 | Réparation « limite de codes bientôt atteinte » | 180 codes ou plus sur la serrure (blocage des nouveaux codes à 190) | supprimer les codes inutilisés dans l'onglet *Autorisations* ou l'application Nuki |
+| Réparation « Calendrier injoignable » | calendrier ou flux iCal illisible (codes laissés intacts) | bouton **Corriger** de la réparation : choisir un autre calendrier ou une autre URL iCal |
+| Entités « indisponibles » d'un ancien logement | logement ou serrure retiré de la configuration | rechargez l'intégration : elles sont retirées du registre automatiquement |
 
 Pour un rapport de bug, joignez les **diagnostics** de l'intégration (jeton, adresse, noms et PIN sont masqués).
 
@@ -538,10 +570,10 @@ supprimez-les dans l'application Nuki.
 
 ## État de la vérification
 
-- Passent : 159 tests Python (`pytest`, modules purs et client API contre un faux serveur), `pyflakes`, `node --check`
-  sur les cartes, validité JSON/YAML, contrôle de confidentialité.
-- **Non exécutés** (Home Assistant n'est pas installable dans l'environnement de développement) : `hassfest`, `mypy`,
-  tests avec une instance Home Assistant. La CI GitHub (Hassfest, validation HACS, tests) est la première vérification réelle.
+- Passent : 254 tests Python purs (`pytest` : modules, client API contre un faux serveur, bilinguisme des traductions,
+  des cartes et des blueprints), 6 tests avec un **vrai Home Assistant** (`tests_ha`, serveur Nuki simulé), `pyflakes`,
+  `node --check` sur les cartes, validité JSON/YAML, contrôle de confidentialité.
+- **Non exécutés** en local : `hassfest` et `mypy` (la CI GitHub fait Hassfest, la validation HACS et les tests).
 - Les actions réelles sur la serrure (verrouiller, déverrouiller, créer un code) n'ont été **exercées qu'en simulation**.
 - L'échelle de qualité (`quality_scale.yaml`) est une **auto-évaluation**, pas une certification.
 
@@ -558,9 +590,13 @@ python -m venv .venv && . .venv/bin/activate
 pip install -r requirements_test.txt pyflakes
 pytest -q
 pyflakes custom_components tests
+
+# Banc Home Assistant complet (assistant de configuration, démarrage, réparations) :
+pip install -r requirements_test_ha.txt
+python -m pytest tests_ha -q
 ```
 
-Documentation : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/API_COVERAGE.md](docs/API_COVERAGE.md) ·
+Documentation : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/API_COVERAGE.md](docs/API_COVERAGE.md) ([EN](docs/API_COVERAGE.en.md)) ·
 [docs/RESEARCH.md](docs/RESEARCH.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [CHANGELOG.md](CHANGELOG.md).
 
 ## Licence

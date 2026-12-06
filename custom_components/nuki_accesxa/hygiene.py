@@ -1,0 +1,71 @@
+"""Hygiène de configuration : serrures partagées entre logements et entités orphelines.
+
+Module pur (sans Home Assistant) pour rester testable.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Any, Iterable
+
+# Identifiants uniques des entités liées à un logement : ``<id_logement>_<suffixe>``.
+_PROPERTY_UID = re.compile(
+    r"^(?!lock_)(?P<pid>.+?)_(?:occupied|calendar|occupancy|next_arrival|actual_arrival|current_stay"
+    r"|\d+_keypad_codes|profile_(?P<prof>[0-9a-f]{8})_(?:status|enabled))$"
+)
+# Entités liées à une serrure : ``lock_<id_serrure>_<suffixe>``.
+_LOCK_UID = re.compile(r"^lock_(?P<lock>\d+)_")
+
+
+def shared_locks(
+    properties: Iterable[dict[str, Any]], selected: Iterable[Any], *, exclude_id: str | None = None,
+) -> dict[str, list[str]]:
+    """Serrures sélectionnées déjà utilisées par un autre logement : ``{id_serrure: [noms des logements]}``."""
+    chosen = {str(x) for x in selected}
+    found: dict[str, list[str]] = {}
+    for prop in properties:
+        if exclude_id is not None and prop.get("id") == exclude_id:
+            continue
+        for lock in prop.get("smartlock_ids", []) or []:
+            if str(lock) in chosen:
+                found.setdefault(str(lock), []).append(str(prop.get("name", prop.get("id", ""))))
+    return found
+
+
+def stale_unique_ids(
+    unique_ids: Iterable[str], property_ids: set[str], lock_ids: set[str],
+) -> list[str]:
+    """Identifiants uniques à retirer du registre : logement ou serrure qui n'existent plus dans la configuration."""
+    stale: list[str] = []
+    for uid in unique_ids:
+        match = _PROPERTY_UID.match(uid or "")
+        if match and match.group("pid") not in property_ids:
+            stale.append(uid)
+            continue
+        match = _LOCK_UID.match(uid or "")
+        if match and match.group("lock") not in lock_ids:
+            stale.append(uid)
+    return stale
+
+
+def apply_calendar_fix(
+    properties: Iterable[dict[str, Any]], property_id: str, entities: list[str], urls: list[str],
+) -> list[dict[str, Any]]:
+    """Remplace les sources de calendrier d'un logement (réparation « calendrier injoignable »).
+
+    Lève ``ValueError`` si aucune source n'est fournie ou si le logement n'existe plus.
+    """
+    entities = [e for e in entities if e]
+    urls = [u.strip() for u in urls if u and u.strip()]
+    if not entities and not urls:
+        raise ValueError("no_source")
+    result: list[dict[str, Any]] = []
+    found = False
+    for prop in properties:
+        if prop.get("id") == property_id:
+            found = True
+            prop = {**prop, "calendar_entities": entities, "ical_urls": urls}
+        result.append(prop)
+    if not found:
+        raise ValueError("unknown_property")
+    return result

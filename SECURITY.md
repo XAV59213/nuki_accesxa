@@ -1,3 +1,5 @@
+**🇫🇷 Français** · [🇬🇧 English](#security-policy)
+
 # Politique de sécurité
 
 ## Signaler une vulnérabilité
@@ -23,3 +25,33 @@ Vous recevrez un accusé de réception dès que possible.
 
 ## Versions prises en charge
 Seule la dernière version (branche `main`) reçoit des correctifs.
+
+---
+
+## Security policy
+
+**🇬🇧 English** · [🇫🇷 Français](#politique-de-sécurité)
+
+### Reporting a vulnerability
+Do **not** disclose a vulnerability in a public issue. Use GitHub's private reporting
+(**Security → Report a vulnerability** on [XAV59213/nuki_accesxa](https://github.com/XAV59213/nuki_accesxa/security/advisories/new)).
+You will receive an acknowledgement as soon as possible.
+
+### Sensitive data handled
+| Data | Where it lives | Safeguards |
+|---|---|---|
+| Nuki Web API token | Home Assistant `entry.data` | password field, never logged, masked in diagnostics |
+| Keypad code (PIN) | Home Assistant Store (`.storage`, plain text like other HA secrets) | never in an attribute, log or event; read on demand by an administrator (`get_code`, WebSocket restricted to administrators) |
+| iCal URL | entry options | treated as secrets, masked in diagnostics |
+| Address, coordinates, profile labels, linked people | entry options | masked in diagnostics; never sent to Nuki |
+
+- The names of the codes sent to Nuki (`NA-<TYPE>-<8 hex>`) contain no personal data.
+- Services that write or read codes are restricted to Home Assistant administrators.
+- Least privilege: the `lock` entity and the `lock_action` service require the `smartlock.action` scope, which is optional
+  and disabled by default.
+- Protect your Home Assistant backups: they contain the token and the codes in clear text.
+- The map card loads Leaflet from `unpkg.com` (SRI checksum verified) and tiles from OpenStreetMap, only when a map is
+  displayed in your browser.
+
+### Supported versions
+Only the latest version (`main` branch) receives fixes.

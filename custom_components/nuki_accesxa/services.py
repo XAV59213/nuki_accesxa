@@ -350,7 +350,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
         except ConfigValidationError as err:
             raise _error("invalid_input", reason=str(err)) from err
         if not cfg and not adv:
-            raise _error("invalid_input", reason="aucun champ à modifier")
+            raise _error("invalid_input", reason="nothing to change")
         api = entry.runtime_data.main.api
         if cfg:
             await _guard(hass, entry, api.async_update_config(lock_id, cfg))

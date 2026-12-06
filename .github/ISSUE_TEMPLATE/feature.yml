@@ -1,27 +1,27 @@
-name: ✨ Proposer une fonctionnalité
-description: Une idée pour améliorer Nuki Accès XA
-title: "[Idée] "
+name: ✨ Proposer une fonctionnalité / Suggest a feature
+description: Une idée pour améliorer Nuki Accès XA / An idea to improve Nuki Accès XA
+title: "[Idée / Idea] "
 labels: [enhancement]
 body:
   - type: textarea
     id: need
     attributes:
-      label: Quel besoin voulez-vous couvrir ?
-      description: Décrivez la situation (location courte durée, plusieurs logements, etc.).
+      label: Quel besoin voulez-vous couvrir ? / What need do you want to cover?
+      description: Décrivez la situation (location courte durée, plusieurs logements, etc.). / Describe the situation (short-term rental, several properties, etc.).
     validations:
       required: true
   - type: textarea
     id: idea
     attributes:
-      label: Comment imaginez-vous la solution ?
+      label: Comment imaginez-vous la solution ? / How do you picture the solution?
   - type: textarea
     id: alt
     attributes:
-      label: Alternatives envisagées
+      label: Alternatives envisagées / Alternatives considered
   - type: checkboxes
     id: api
     attributes:
-      label: Vérifications
+      label: Vérifications / Checks
       options:
-        - label: J'ai vérifié que l'API Nuki Web (https://api.nuki.io) permet ce que je demande.
-        - label: Cette demande ne nécessite pas d'exposer des codes ou des noms de voyageurs.
+        - label: J'ai vérifié que l'API Nuki Web (https://api.nuki.io) permet ce que je demande. / I checked that the Nuki Web API (https://api.nuki.io) allows what I ask.
+        - label: Cette demande ne nécessite pas d'exposer des codes ou des noms de voyageurs. / This request does not require exposing codes or guest names.

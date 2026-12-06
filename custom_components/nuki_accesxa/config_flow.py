@@ -26,6 +26,8 @@ from .const import (
     CONF_ENABLE_OPENER, CONF_PROFILE_DEVICES, CONF_TURNOVER, CONF_WEBHOOK_ENABLED, CONF_WEBHOOK_SECRET,
 )
 from .cleaning import parse_settings as parse_turnover, settings_to_dict as turnover_to_dict
+from .hygiene import shared_locks
+from .messages import tr
 from .nuki_map import OPENER_TYPE
 from .profiles import DAYS, PROFILE_KINDS, ProfileError, load_profiles, new_profile_id, parse_profile, profile_to_dict
 
@@ -95,6 +97,18 @@ def _validate_property(user_input: dict[str, Any], residence: str) -> dict[str, 
     return errors
 
 
+def _shared_warning(
+    flow: Any, properties: list[dict[str, Any]], user_input: dict[str, Any], exclude_id: str | None = None,
+) -> bool:
+    """Avertit une fois (puis laisse passer à la deuxième validation) quand une serrure est déjà utilisée par un autre logement."""
+    shared = shared_locks(properties, user_input.get(CONF_LOCKS, []), exclude_id=exclude_id)
+    key = tuple(sorted(shared))
+    if shared and key != flow._shared_ack:
+        flow._shared_ack = key
+        return True
+    return False
+
+
 def _normalize_property(user_input: dict[str, Any], residence: str, previous: dict[str, Any] | None = None) -> dict[str, Any]:
     """Ajoute le type de résidence, nettoie l'emplacement (lat/lon seulement) et conserve les profils."""
     prop = {**user_input, CONF_RESIDENCE_TYPE: residence}
@@ -162,7 +176,7 @@ def _t(value: str) -> str:
 
 
 def _profile_error(err: ProfileError) -> str:
-    return "members_family_only" if "Famille" in str(err) else "invalid_profile"
+    return "members_family_only" if "only the Family profile" in str(err) else "invalid_profile"
 
 
 async def _fetch_locks(hass: HomeAssistant, token: str) -> dict[str, str]:
@@ -178,12 +192,13 @@ async def _fetch_locks(hass: HomeAssistant, token: str) -> dict[str, str]:
         elif config.get("keypadPaired"):
             name = f"{name} (Keypad)"
         elif not is_keypad_paired(s):
-            name = f"{name} (pas de Keypad)"
+            name = f"{name} ({tr(hass.config.language, 'no_keypad')})"
         labels[str(s["smartlockId"])] = name
     return labels
 
 
 class NukiAccesConfigFlow(ConfigFlow, domain=DOMAIN):
+    _shared_ack: tuple[str, ...] = ()
     VERSION = 1
 
     def __init__(self) -> None:
@@ -230,6 +245,8 @@ class NukiAccesConfigFlow(ConfigFlow, domain=DOMAIN):
             prop_id = _slug(user_input[CONF_PROP_NAME])
             if not errors and any(p[CONF_PROP_ID] == prop_id for p in self._properties):
                 errors[CONF_PROP_NAME] = "already_exists"
+            if not errors and _shared_warning(self, self._properties, user_input):
+                errors["base"] = "lock_shared"
             if not errors:
                 prop = _normalize_property(user_input, self._residence)
                 prop[CONF_PROP_ID] = prop_id
@@ -309,6 +326,8 @@ class NukiAccesConfigFlow(ConfigFlow, domain=DOMAIN):
 class NukiAccesOptionsFlow(OptionsFlowWithReload):
     """Logements, profils d'accès (ajout, modification, suspension, suppression) et réglages généraux."""
 
+    _shared_ack: tuple[str, ...] = ()
+
     def __init__(self) -> None:
         self._locks: dict[str, str] = {}
         self._edit_id: str | None = None
@@ -354,6 +373,8 @@ class NukiAccesOptionsFlow(OptionsFlowWithReload):
                 prop_id = _slug(user_input[CONF_PROP_NAME])
                 if any(p[CONF_PROP_ID] == prop_id for p in self._props()):
                     errors[CONF_PROP_NAME] = "already_exists"
+                elif _shared_warning(self, self._props(), user_input):
+                    errors["base"] = "lock_shared"
                 else:
                     prop = _normalize_property(user_input, self._residence)
                     prop[CONF_PROP_ID] = prop_id
@@ -381,6 +402,8 @@ class NukiAccesOptionsFlow(OptionsFlowWithReload):
         errors: dict[str, str] = {}
         if user_input is not None:
             errors = _validate_property(user_input, residence)
+            if not errors and _shared_warning(self, self._props(), user_input, exclude_id=self._edit_id):
+                errors["base"] = "lock_shared"
             if not errors:
                 prop = _normalize_property(user_input, residence, current)
                 prop[CONF_PROP_ID] = current[CONF_PROP_ID]  # l'id reste stable

@@ -1,8 +1,50 @@
 # Changelog
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
+Les notes sont rédigées en français ; chaque version porte un **résumé en anglais** (`> 🇬🇧`).
+*Notes are written in French; every version carries an English summary (`> 🇬🇧`).*
+
+## [Non publié]
+
+> 🇬🇧 **Unreleased — fully bilingual French / English.** Every user-facing text now has a French and an English version:
+> notifications and calendar events follow Home Assistant's language, cards format dates with the HA locale (and 12/24 h),
+> blueprints are bilingual with a language input, English README / API coverage / contributing / security, bilingual issue
+> templates. Also: several properties on one lock (documented + one-time warning), automatic registry cleanup of removed
+> properties and locks, a guided "calendar unreachable" repair, a full Home Assistant test bench (`tests_ha`) and a
+> bilingualism test suite (`tests/test_i18n.py`).
+
+### Ajouté
+- **Interface entièrement bilingue français / anglais** : notifications (arrivée, départ, code créé, passages, porte,
+  tentatives refusées, nouvelle autorisation) et textes des événements du calendrier suivent la **langue de Home
+  Assistant** (anglais par défaut pour les autres langues) ; nouveaux textes dans `messages.py`.
+- **README en anglais** ([README.en.md](README.en.md)) avec sélecteur de langue en tête des deux README ; `info.md`,
+  `docs/API_COVERAGE.en.md`, `SECURITY.md` et `CONTRIBUTING.md` bilingues ; modèles de tickets et de PR bilingues.
+- **Blueprints bilingues** (neuf) : noms, descriptions et entrées « FR / EN », entrée *Langue du message* (français par
+  défaut) et textes générés dans les deux langues ; message d'accueil : introduction et conclusion par défaut localisées.
+- **Cartes** : dates et heures formatées avec la **région** de Home Assistant et le format 12 h / 24 h du profil ;
+  erreurs du code d'accès traduites ; enregistrement des cartes (nom et description) bilingue.
+- **Plusieurs logements sur une même serrure** : avertissement (une seule fois, validation à nouveau pour confirmer) à la
+  création ou à la modification d'un logement quand une serrure est déjà utilisée ; section dédiée du README.
+- **Réparation guidée « Calendrier injoignable »** : bouton *Corriger* qui permet de choisir un autre calendrier ou une
+  autre URL iCal pour le logement, puis recharge l'intégration (dépendance `repairs`).
+- **Nettoyage du registre** : les entités d'un logement ou d'une serrure retirés de la configuration sont supprimées au
+  rechargement (en plus des profils retirés), module pur `hygiene.py`.
+- **Banc de test Home Assistant complet** (`tests_ha/`, `pytest-homeassistant-custom-component`, serveur Nuki simulé) :
+  assistant de configuration, démarrage et déchargement, nettoyage du registre, assistant de réparation, avertissement de
+  serrure partagée ; nouveau job `ha-tests` de la CI.
+- **Tests de bilinguisme** (`tests/test_i18n.py`) : parité et espaces réservés des traductions, dictionnaires des cartes,
+  détection de textes en dur dans les cartes JS et le Python (`tests/i18n_scan.py`), blueprints bilingues et gabarits
+  Jinja valides, documentation, modèles de tickets et résumés anglais du CHANGELOG.
+
+### Modifié
+- Messages techniques des erreurs de validation et du journal en anglais (les messages affichés restent traduits).
+- Descriptions des champs `weekdays` et `notify` des services `create_profile` / `update_profile` (étaient vides).
+- Libellé « pas de Keypad » des serrures du formulaire de configuration, selon la langue de Home Assistant.
+- `requirements_test.txt` : `jinja2` ; nouveau `requirements_test_ha.txt`.
 
 ## [0.7.0] — 2026-12-06
+
+> 🇬🇧 Existing Nuki accesses (Keypad codes with fingerprints, app accounts, remotes, NFC badges) appear as read-only imported profiles, can be adopted locally and have a usage history; HACS now installs from the release zip.
 
 ### Ajouté
 - **Accès existants importés comme profils** : les codes Keypad (avec leurs empreintes), comptes de l'appli, télécommandes
@@ -20,6 +62,8 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 - Les accès adoptés sont exclus de tous les plans de suppression de la rotation (garde-fou en plus du préfixe `NA-`).
 
 ## [0.6.0] — 2026-12-06
+
+> 🇬🇧 Nuki webhooks for real time (needs an Advanced API integration, otherwise polling), automatic cleaning slots between stays, Nuki Opener support (Ring to Open, doorbell, optional actions) and per-property device selection for profile codes.
 
 ### Ajouté
 - **Temps réel par webhooks Nuki** (option, désactivée par défaut) : récepteur Home Assistant (`webhook`, identifiant
@@ -56,6 +100,8 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 
 ## [0.5.0] — 2026-12-06
 
+> 🇬🇧 Door sensor support (open / left open / open while locked alerts) and Nuki Fob remotes as their own category with last-use sensors.
+
 ### Ajouté
 - **Détecteur de porte** (accessoire Nuki Door Sensor ou intégré au Smart Lock Pro 5) : `binary_sensor` porte
   (`device_class: door`, activé par défaut), capteur diagnostic de l'état détaillé, capteur « porte ouverte depuis »,
@@ -79,6 +125,8 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
   désactivé dans le registre des entités n'est pas réactivé automatiquement.
 
 ## [0.4.0] — 2026-12-06
+
+> 🇬🇧 All lock authorizations are displayed (app accounts, Keypad codes, fingerprints, remotes, NFC badges), an *Authorizations* tab, refused-attempt and unmanaged-authorization alerts, Assist summary sensor, blueprints and a history card.
 
 ### Ajouté
 - **Toutes les autorisations de la serrure** (et plus seulement les codes `NA-`) : comptes de l'appli (type 0),
@@ -118,6 +166,8 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 
 ## [0.3.1] — 2026-12-05
 
+> 🇬🇧 Original icon and logo, GitHub Actions upgrades.
+
 ### Ajouté
 - Identité visuelle : icône et logo originaux (face de serrure connectée + clavier, orange et noir) dans
   `custom_components/nuki_accesxa/brand/`, aux tailles officielles Home Assistant 2026.3 (`icon.png` 256×256,
@@ -130,6 +180,8 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 - CI : `actions/checkout` v4 → v7, `actions/setup-node` v4 → v7, `actions/setup-python` v5 → v7.
 
 ## [0.3.0] — 2026-12-05
+
+> 🇬🇧 Property type chosen per property (main residence or rental), access profiles (cleaning, doctor, nurse, caretaker, friends, family, custom), Family profile with one code per person, address and location per property.
 
 ### Ajouté
 - **Type de logement choisi dès le début du flux, par logement** : *Résidence principale* (profils d'accès récurrents)
@@ -166,6 +218,8 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 
 ## [0.2.0] — 2026-12-05
 
+> 🇬🇧 Activity log, actual arrival, status sensors, optional `lock` entity, full Nuki Web API coverage through services, first cards and Home Assistant best practices.
+
 ### Ajouté
 - Journal d'activité Nuki : événements `nuki_accesxa_activity`, arrivée réelle (`nuki_accesxa_guest_arrived`),
   capteur « Arrivée réelle ».
@@ -180,6 +234,8 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 - CI : hassfest, validation HACS, tests ; modèles de tickets et de PR en français, Dependabot, `FUNDING.yml`.
 
 ## [0.1.0] — 2026-12-05
+
+> 🇬🇧 First release: one Keypad code per stay, created before arrival and deleted at departure, from a Home Assistant calendar or an iCal URL, with a 190-code safeguard.
 
 ### Ajouté
 - Première version : un code Keypad par séjour, créé avant l'arrivée et supprimé au départ ; calendrier Home

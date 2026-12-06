@@ -52,6 +52,7 @@ from .const import (
 )
 from .ical import Reservation, parse_ics
 from .location import location_info
+from .messages import category_label, short_date, tr
 from .profiles import (
     PROFILE_KINDS, Profile, Slot, desired, expand, load_profiles, new_profile_id, parse_profile, plan_profiles,
     profile_to_dict, status as profile_status,
@@ -141,6 +142,11 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
     @property
     def show_auth_names(self) -> bool:
         return bool(self.entry.options.get(CONF_SHOW_AUTH_NAMES, True))
+
+    @property
+    def lang(self) -> str:
+        """Langue de Home Assistant (notifications, libellés du calendrier) : fr ou en."""
+        return "fr" if str(self.hass.config.language or "").lower().startswith("fr") else "en"
 
     @property
     def show_imported(self) -> bool:
@@ -299,7 +305,9 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
             except (UpdateFailed, HomeAssistantError) as err:
                 # Flux KO : on NE touche PAS aux codes (un flux vide supprimerait tout)
                 state.last_error = str(err)
-                self._raise_issue(f"calendar_{state.property_id}", "calendar_unreachable", {"property": state.name})
+                self._raise_issue(
+                    f"calendar_{state.property_id}", "calendar_unreachable", {"property": state.name},
+                    {"entry_id": self.entry.entry_id, "property_id": state.property_id})
                 if self.data and state.property_id in self.data:
                     state.reservations = self.data[state.property_id].reservations
                 continue
@@ -309,10 +317,10 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
                 raise ConfigEntryAuthFailed(translation_domain=DOMAIN, translation_key="auth_failed") from err
             except NukiApiRateLimitError:
                 state.last_error = "rate_limited"
-                _LOGGER.warning("Limite de requêtes Nuki atteinte, nouvelle tentative au prochain cycle")
+                _LOGGER.warning("Nuki rate limit reached, retrying on the next cycle")
             except NukiApiError as err:
                 state.last_error = f"nuki_{err.status}"
-                _LOGGER.warning("Erreur API Nuki (%s) pour %s", err.status, state.name)
+                _LOGGER.warning("Nuki API error (%s) for %s", err.status, state.name)
         await self._refresh_users(now, data)
         self._refresh_invalid_issues(now)
         self._prune_fired(data)
@@ -375,7 +383,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
                     "start": res.start.isoformat() if res else None, "end": res.end.isoformat() if res else None,
                     "location": self.location_of(self.prop_by_id(property_id)),
                 })
-                self._notify(f"Arrivée réelle détectée au logement {state.name}.")
+                self._notify(tr(self.lang, "real_arrival", name=state.name))
             self.async_update_listeners()
 
     def real_arrival(self, property_id: str, key: str) -> str | None:
@@ -480,7 +488,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
                 timeout=AUTH_PROPAGATION_TIMEOUT, interval=AUTH_PROPAGATION_INTERVAL,
             )
             if leftover is not None:
-                _LOGGER.warning("Suppression pas encore visible sur la serrure (id masqué)")
+                _LOGGER.warning("Deletion not yet visible on the lock (id hidden)")
             self._stored["codes"].pop(f"{s.property_id}:{d.key}", None)
             self._stored.setdefault("pending", {}).pop(self._pending_key(lock, managed_name(s.prefix, d.key) if d.key else ""), None)
             await asyncio.sleep(API_PAUSE)
@@ -508,7 +516,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
             if appeared is None:
                 # PUT 204 reçu mais pas encore listé : ne pas recréer au cycle suivant
                 self._stored.setdefault("pending", {})[self._pending_key(lock, c.name)] = dt_util.utcnow().timestamp()
-                _LOGGER.warning("Création acceptée (204) mais pas encore visible après %s s", AUTH_PROPAGATION_TIMEOUT)
+                _LOGGER.warning("Creation accepted (204) but not yet visible after %s s", AUTH_PROPAGATION_TIMEOUT)
             else:
                 self._stored.setdefault("pending", {}).pop(self._pending_key(lock, c.name), None)
             self.hass.bus.async_fire(EVENT_CODE_CREATED, {
@@ -516,7 +524,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
                 "reservation_key": c.key, "valid_from": c.allowed_from.isoformat(), "valid_until": c.allowed_until.isoformat(),
                 "location": self.location_of(self.prop_by_id(s.property_id)),
             })
-            self._notify(f"Code Keypad créé pour {state.name} (séjour du {c.allowed_from:%d/%m}).")
+            self._notify(tr(self.lang, "code_created", name=state.name, date=short_date(self.lang, c.allowed_from)))
             await asyncio.sleep(API_PAUSE)
 
     # ------------------------------------------------------------ profils d'accès
@@ -720,9 +728,9 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
                 "source": ev.source, "location": self.location_of(prop), "turnover": slot.profile.turnover,
             })
             if slot.profile.notify:
-                self._notify(f"{who} : passage à {dt_util.as_local(ev.date):%H:%M} ({prop[CONF_PROP_NAME]}).")
+                self._notify(tr(self.lang, "profile_pass", who=who, time=f"{dt_util.as_local(ev.date):%H:%M}", name=prop[CONF_PROP_NAME]))
             if slot.profile.notify_member and slot.person and (svc := self.mobile_notify_service(slot.person)):
-                self._notify_service(svc, f"Accès {prop[CONF_PROP_NAME]} : passage enregistré à {dt_util.as_local(ev.date):%H:%M}.")
+                self._notify_service(svc, tr(self.lang, "profile_pass_member", name=prop[CONF_PROP_NAME], time=f"{dt_util.as_local(ev.date):%H:%M}"))
             return
 
     def profile_history(self, property_id: str | None = None, limit: int = 50) -> list[dict[str, Any]]:
@@ -934,7 +942,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
                 f"dooropen_{lock_id}", "door_left_open",
                 {"lock": lock_id[-4:], "minutes": str(open_minutes)},
             )
-            self._notify(f"Porte ouverte depuis {open_minutes} min sur la serrure …{lock_id[-4:]}.")
+            self._notify(tr(self.lang, "door_left_open", minutes=open_minutes, lock=lock_id[-4:]))
         if is_locked_open(snapshot.get("lock_state"), snapshot.get("door_state")):
             if not rec.get("locked_open_alerted"):
                 rec["locked_open_alerted"] = True
@@ -947,7 +955,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
                     f"doorlock_{lock_id}", "door_locked_open",
                     {"lock": lock_id[-4:]},
                 )
-                self._notify(f"Porte ouverte alors que la serrure …{lock_id[-4:]} est verrouillée.")
+                self._notify(tr(self.lang, "door_locked_open", lock=lock_id[-4:]))
         else:
             rec["locked_open_alerted"] = False
             self._clear_issue_now(f"doorlock_{lock_id}")
@@ -1162,12 +1170,12 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
                     changed = True
                     if not first:  # au 1er démarrage, on n'annonce pas les séjours en cours
                         self.hass.bus.async_fire(EVENT_ARRIVAL, payload)
-                        self._notify(f"Arrivée au logement {state.name}.")
+                        self._notify(tr(self.lang, "arrival", name=state.name))
                 if now >= res.end and key in self._stored["arrived"] and key not in self._stored["departed"]:
                     self._stored["departed"].append(key)
                     changed = True
                     self.hass.bus.async_fire(EVENT_DEPARTURE, payload)
-                    self._notify(f"Départ du logement {state.name}.")
+                    self._notify(tr(self.lang, "departure", name=state.name))
         self._stored["init"] = True
         if changed:
             await self._save()
@@ -1188,7 +1196,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
         """Supprime le code d'une réservation ; il sera recréé (nouveau code) au refresh."""
         prop = next((p for p in self.properties if p[CONF_PROP_ID] == property_id), None)
         if prop is None:
-            raise HomeAssistantError("Logement inconnu")
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="unknown_property")
         name = managed_name(self.prefix, key)
         for lock in prop.get(CONF_LOCKS, []):
             for a in keypad_auths(await self.api.async_get_auths(lock)):
@@ -1249,11 +1257,11 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
                 {"lock": lock_id[-4:], "category": category, "type": payload["type"]},
             )
             self._sticky_issues.add(f"newauth_{lock_id[-4:]}_{str(auth.get('id', ''))[-6:]}")
-            self._notify(f"Nouvelle autorisation ({category}) détectée sur la serrure …{lock_id[-4:]}, créée hors de Nuki Accès XA.")
+            self._notify(tr(self.lang, "unmanaged", category=category_label(self.lang, category), lock=lock_id[-4:]))
             self.hass.async_create_task(self.hass.services.async_call(
                 "persistent_notification", "create",
                 {"title": "Nuki Accès XA",
-                 "message": f"Nouvelle autorisation ({category}) sur la serrure …{lock_id[-4:]}, créée hors de Nuki Accès XA.",
+                 "message": tr(self.lang, "unmanaged_persistent", category=category_label(self.lang, category), lock=lock_id[-4:]),
                  "notification_id": f"{DOMAIN}_unmanaged_{lock_id[-4:]}_{str(auth.get('id', ''))[-6:]}"},
             ))
 
@@ -1286,9 +1294,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
                 f"invalid_{lock_id}", "invalid_code",
                 {"lock": lock_id[-4:], "count": str(count), "window": str(int(window.total_seconds() // 60))},
             )
-            self._notify(
-                f"{count} tentatives d'accès refusées sur la serrure …{lock_id[-4:]} en {int(window.total_seconds() // 60)} min."
-            )
+            self._notify(tr(self.lang, "invalid_attempts", count=count, lock=lock_id[-4:], minutes=int(window.total_seconds() // 60)))
 
     def _refresh_invalid_issues(self, now: datetime) -> None:
         window = timedelta(minutes=max(1, self.entry.options.get(CONF_INVALID_WINDOW, DEFAULT_INVALID_WINDOW)))
@@ -1319,11 +1325,13 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
             self.hass.services.async_call(domain, name, {"title": "Nuki Accès XA", "message": message})
         )
 
-    def _raise_issue(self, issue_id: str, key: str, placeholders: dict[str, str]) -> None:
+    def _raise_issue(
+        self, issue_id: str, key: str, placeholders: dict[str, str], fix_data: dict[str, str] | None = None,
+    ) -> None:
         """Signale un problème actionnable dans Réparations (idempotent, relevé à chaque cycle)."""
         self._raised.add(issue_id)
         self._issues.add(issue_id)
-        async_raise_issue(self.hass, self.entry, issue_id, key, placeholders)
+        async_raise_issue(self.hass, self.entry, issue_id, key, placeholders, fix_data=fix_data)
 
     def _clear_stale_issues(self) -> None:
         """Retire les problèmes qui ne se sont pas reproduits pendant ce cycle."""

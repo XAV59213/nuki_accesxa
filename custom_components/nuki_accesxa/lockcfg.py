@@ -50,7 +50,7 @@ class ConfigValidationError(ValueError):
 def validate(values: dict[str, Any], fields: dict[str, tuple[type, int | None, int | None]]) -> dict[str, Any]:
     """Valide et normalise ``values`` ; lève ``ConfigValidationError``."""
     if not values:
-        raise ConfigValidationError("aucun champ à modifier")
+        raise ConfigValidationError("nothing to change")
     out: dict[str, Any] = {}
     for key, value in values.items():
         if key not in fields:
@@ -58,15 +58,15 @@ def validate(values: dict[str, Any], fields: dict[str, tuple[type, int | None, i
         typ, lo, hi = fields[key]
         if typ is bool:
             if not isinstance(value, bool):
-                raise ConfigValidationError(f"{key} doit être un booléen")
+                raise ConfigValidationError(f"{key} must be a boolean")
         elif typ is int:
             if isinstance(value, bool) or not isinstance(value, int):
-                raise ConfigValidationError(f"{key} doit être un entier")
+                raise ConfigValidationError(f"{key} must be an integer")
             if (lo is not None and value < lo) or (hi is not None and value > hi):
                 raise ConfigValidationError(f"{key} hors plage ({lo}..{hi})")
         else:
             if not isinstance(value, str) or not (lo <= len(value) <= hi):
-                raise ConfigValidationError(f"{key} doit être un texte de {lo} à {hi} caractères")
+                raise ConfigValidationError(f"{key} must be text of {lo} to {hi} characters")
         out[key] = value
     return out
 

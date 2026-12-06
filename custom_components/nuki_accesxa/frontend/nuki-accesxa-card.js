@@ -12,7 +12,7 @@ const NAC_I18N = {
     planned_arrival: "Arrivée prévue", real_arrival: "Arrivée réelle", departure: "Départ", nights: "nuit(s)",
     code: "Code", show_code: "Afficher le code", hide_code: "Masquer", code_status: "État du code",
     accesses: "Accès", keypad_codes: "Codes Keypad", activity: "Activité récente", no_activity: "Aucune activité récente",
-    loading: "Chargement…", error: "Erreur", not_found: "Logement ou serrure introuvable", not_yet: "pas encore",
+    loading: "Chargement…", err: { no_code: "Aucun code pour ce séjour", not_found: "Logement introuvable" }, error: "Erreur", not_found: "Logement ou serrure introuvable", not_yet: "pas encore",
     door: "Porte", lock_state: "Serrure", optimistic: "confirmation en cours…", admin_only: "Réservé aux administrateurs",
     open_for: "ouverte depuis {n} min", locked_open: "ouverte et verrouillée", doorsensor_critical: "batterie détecteur",
     profiles: "Intervenants", last_pass: "Dernier passage", no_pass: "aucun passage", suspend: "Suspendre", resume: "Activer", map: "Carte", no_profiles: "Aucun intervenant", every_day: "tous les jours",
@@ -64,7 +64,7 @@ const NAC_I18N = {
     planned_arrival: "Planned arrival", real_arrival: "Actual arrival", departure: "Departure", nights: "night(s)",
     code: "Code", show_code: "Show code", hide_code: "Hide", code_status: "Code status",
     accesses: "Accesses", keypad_codes: "Keypad codes", activity: "Recent activity", no_activity: "No recent activity",
-    loading: "Loading…", error: "Error", not_found: "Property or lock not found", not_yet: "not yet",
+    loading: "Loading…", err: { no_code: "No code for this stay", not_found: "Property not found" }, error: "Error", not_found: "Property or lock not found", not_yet: "not yet",
     door: "Door", lock_state: "Lock", optimistic: "confirming…", admin_only: "Administrators only",
     open_for: "open for {n} min", locked_open: "open while locked", doorsensor_critical: "door sensor battery",
     profiles: "Visitors & services", last_pass: "Last passage", no_pass: "no passage yet", suspend: "Suspend", resume: "Resume", map: "Map", no_profiles: "No access profile", every_day: "every day",
@@ -117,6 +117,11 @@ function nacLang(hass, cfg) {
   const l = (cfg && cfg.language) || (hass && (hass.locale?.language || hass.language)) || "en";
   return String(l).toLowerCase().startsWith("fr") ? "fr" : "en";
 }
+
+/* Format des dates : langue de l'interface Home Assistant (hass.locale.language, ex. « fr », « en-GB ») ou « language » de la carte,
+ * et préférence 12 h / 24 h de l'utilisateur (hass.locale.time_format). Le dictionnaire de textes reste fr / en (repli : en). */
+const nacLocale = (hass, cfg) => (cfg && cfg.language) || (hass && (hass.locale?.language || hass.language)) || "en";
+const nacDt = (hass, o) => { const tf = hass && hass.locale && hass.locale.time_format; return tf === "12" ? { ...o, hourCycle: "h12" } : tf === "24" ? { ...o, hourCycle: "h23" } : o; };
 
 class NukiAccesXaCard extends HTMLElement {
   constructor() {
@@ -310,14 +315,14 @@ class NukiAccesXaCard extends HTMLElement {
       this._code = { key, value: r.code };
       clearTimeout(this._codeTimer);
       this._codeTimer = setTimeout(() => { this._code = null; this._render(); }, 15000);
-    } catch (e) { this._error = e?.message || String(e); }
+    } catch (e) { this._error = NAC_I18N[nacLang(this._hass, this._config)].err[e?.code] || e?.message || String(e); }
     this._render();
   }
   _fmt(iso, withTime = true) {
     if (!iso) return "—";
     const d = new Date(iso); if (isNaN(d)) return "—";
-    const lang = nacLang(this._hass, this._config);
-    return d.toLocaleString(lang, withTime ? { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" } : { day: "2-digit", month: "short" });
+    const loc = nacLocale(this._hass, this._config);
+    return d.toLocaleString(loc, withTime ? nacDt(this._hass, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : { day: "2-digit", month: "short" });
   }
   _render() {
     if (!this._config) return;
@@ -677,6 +682,6 @@ customElements.get("nuki-accesxa-card-editor") || customElements.define("nuki-ac
 window.customCards = window.customCards || [];
 if (!window.customCards.some((c) => c.type === "nuki-accesxa-card")) {
   window.customCards.push({ type: "nuki-accesxa-card", name: "Nuki Accès XA", preview: true, documentationURL: "https://github.com/XAV59213/nuki_accesxa",
-    description: "Serrure Nuki : état, batterie, commandes, séjour, intervenants, carte, accès et activité." });
+    description: "Nuki lock: status, battery, controls, stay, visitors, map, access and activity. / Serrure Nuki : état, batterie, commandes, séjour, intervenants, carte, accès et activité." });
 }
 console.info(`%c NUKI-ACCESXA-CARD %c ${NAC_VERSION} `, "color:#fff;background:#2196f3;font-weight:700", "color:#2196f3;background:#fff");

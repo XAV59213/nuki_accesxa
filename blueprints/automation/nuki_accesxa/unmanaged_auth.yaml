@@ -1,10 +1,9 @@
 blueprint:
-  name: Nuki Accès XA – Nouvelle autorisation hors intégration
+  name: Nuki Accès XA – Nouvelle autorisation hors intégration / New authorization outside the integration
   description: >-
-    Vous prévient lorsqu'une autorisation (compte de l'appli, code Keypad, télécommande, badge)
-    est créée en dehors de Nuki Accès XA — typiquement depuis l'application Nuki.
-    Aucun code n'est inclus. Le nom n'apparaît que s'il est présent dans l'événement
-    (option « Afficher les noms des autorisations »).
+    Vous prévient lorsqu'une autorisation (compte de l'appli, code Keypad, télécommande, badge) est créée en dehors de Nuki Accès XA — typiquement depuis l'application Nuki. Aucun code n'est inclus. Le nom n'apparaît que s'il est présent dans l'événement (option « Afficher les noms des autorisations »).
+
+    Notifies you when an authorization (app account, Keypad code, fob, badge) is created outside Nuki Accès XA — typically from the Nuki app. No code is included. The name only appears if it is in the event (option "Show authorization names").
   domain: automation
   author: XAV59213
   homeassistant:
@@ -12,10 +11,24 @@ blueprint:
   source_url: https://github.com/XAV59213/nuki_accesxa/blob/main/blueprints/automation/nuki_accesxa/unmanaged_auth.yaml
   input:
     notify_action:
-      name: Notification à envoyer
-      description: Actions exécutées (la variable `message` contient le texte).
+      name: Notification à envoyer / Notification to send
+      description: >-
+        Actions exécutées (la variable `message` contient le texte).
+
+        Actions to run (the `message` variable holds the text).
       selector:
         action: {}
+    language:
+      name: Langue du message / Message language
+      description: Langue du texte généré (variable `message`) / Language of the generated text (`message` variable).
+      default: fr
+      selector:
+        select:
+          options:
+            - label: Français
+              value: fr
+            - label: English
+              value: en
 
 mode: queued
 max_exceeded: silent
@@ -26,12 +39,21 @@ triggers:
 
 actions:
   - variables:
+      language: !input language
       message: >-
+        {% if language == 'en' %}
+        New authorization ({{ trigger.event.data.category }})
+        on lock …{{ trigger.event.data.smartlock_id | string | slice(-4) }},
+        created outside Nuki Accès XA.
+        {% if trigger.event.data.name %}Name: {{ trigger.event.data.name }}.{% endif %}
+        Open the Authorizations tab to check it. The integration did not touch it.
+        {% else %}
         Nouvelle autorisation ({{ trigger.event.data.category }})
         sur la serrure …{{ trigger.event.data.smartlock_id | string | slice(-4) }},
         créée hors de Nuki Accès XA.
         {% if trigger.event.data.name %}Nom : {{ trigger.event.data.name }}.{% endif %}
         Ouvrez l'onglet Autorisations pour la vérifier. L'intégration n'y a pas touché.
-  - alias: Notifier
+        {% endif %}
+  - alias: Notifier / Notify
     choose: []
     default: !input notify_action

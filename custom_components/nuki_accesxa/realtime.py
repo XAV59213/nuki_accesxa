@@ -70,7 +70,7 @@ async def _public_url(hass: HomeAssistant, ha_id: str) -> tuple[str | None, str 
             try:
                 return await cloud.async_get_or_create_cloudhook(hass, ha_id), "cloud"
             except Exception as err:  # noqa: BLE001 - cloud indisponible : repli sur l'URL externe
-                _LOGGER.debug("Cloudhook indisponible (%s)", type(err).__name__)
+                _LOGGER.debug("Cloudhook unavailable (%s)", type(err).__name__)
     try:
         url = ha_webhook.async_generate_url(hass, ha_id, allow_internal=False, prefer_external=True)
     except NoURLAvailableError:
@@ -166,7 +166,7 @@ async def _async_forget(hass: HomeAssistant, main: Any, stored: dict[str, Any]) 
         try:
             await main.api.async_delete_decentral_webhook(stored["nuki_id"])
         except NukiApiError:
-            _LOGGER.debug("Suppression du webhook Nuki impossible (déjà retiré ou non autorisé)")
+            _LOGGER.debug("Could not remove the Nuki webhook (already removed or not authorized)")
     if stored.get("url_kind") == "cloud" and stored.get("ha_id") and "cloud" in hass.config.components:
         from homeassistant.components import cloud  # noqa: PLC0415
 

@@ -123,7 +123,7 @@ def ws_stays(hass: HomeAssistant, connection: websocket_api.ActiveConnection, ms
     """Séjours chevauchant [start, end[ (tous les logements ou un seul), enrichis (état du code, arrivée réelle)."""
     start, end = dt_util.parse_datetime(msg["start"]), dt_util.parse_datetime(msg["end"])
     if start is None or end is None:
-        connection.send_error(msg["id"], "invalid_format", "start/end doivent être des dates ISO 8601")
+        connection.send_error(msg["id"], "invalid_format", "start/end must be ISO 8601 dates")
         return
     out: list[dict[str, Any]] = []
     for entry in _entries(hass):
@@ -149,11 +149,11 @@ def ws_get_code(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
         if any(p[CONF_PROP_ID] == msg["property_id"] for p in main.properties):
             code = main.get_code(msg["property_id"], msg["reservation_key"])
             if code is None:
-                connection.send_error(msg["id"], "no_code", "Aucun code pour ce séjour")
+                connection.send_error(msg["id"], "no_code", "No code for this stay")
                 return
             connection.send_result(msg["id"], {"code": code})
             return
-    connection.send_error(msg["id"], "not_found", "Logement inconnu")
+    connection.send_error(msg["id"], "not_found", "Unknown property")
 
 
 @websocket_api.websocket_command({
@@ -165,7 +165,7 @@ def ws_profile_slots(hass: HomeAssistant, connection: websocket_api.ActiveConnec
     """Créneaux récurrents des profils d'accès sur [start, end[ pour la carte calendrier."""
     start, end = dt_util.parse_datetime(msg["start"]), dt_util.parse_datetime(msg["end"])
     if start is None or end is None:
-        connection.send_error(msg["id"], "invalid_format", "start/end doivent être des dates ISO 8601")
+        connection.send_error(msg["id"], "invalid_format", "start/end must be ISO 8601 dates")
         return
     out: list[dict[str, Any]] = []
     for entry in _entries(hass):

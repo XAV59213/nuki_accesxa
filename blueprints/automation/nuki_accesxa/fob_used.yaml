@@ -1,11 +1,9 @@
 blueprint:
-  name: Nuki Accès XA – Télécommande utilisée
+  name: Nuki Accès XA – Télécommande utilisée / Fob used
   description: >-
-    Déclenche une scène, une arrivée ou une notification lorsqu'une télécommande
-    Nuki Fob est utilisée. L'usage est détecté principalement par l'avancement
-    de lastActiveDate (le journal Nuki n'indique souvent pas l'identifiant du
-    Fob). L'appairage d'une télécommande se fait sur la serrure, pas par l'API.
-    Le nom n'apparaît que si l'option d'affichage des noms est active.
+    Déclenche une scène, une arrivée ou une notification lorsqu'une télécommande Nuki Fob est utilisée. L'usage est détecté principalement par l'avancement de lastActiveDate (le journal Nuki n'indique souvent pas l'identifiant du Fob). L'appairage d'une télécommande se fait sur la serrure, pas par l'API. Le nom n'apparaît que si l'option d'affichage des noms est active.
+
+    Triggers a scene, an arrival or a notification when a Nuki Fob is used. Use is mostly detected through lastActiveDate moving forward (the Nuki log often lacks the Fob identifier). A fob is paired on the lock, not through the API. The name only appears if the show-names option is on.
   domain: automation
   author: XAV59213
   homeassistant:
@@ -13,13 +11,24 @@ blueprint:
   source_url: https://github.com/XAV59213/nuki_accesxa/blob/main/blueprints/automation/nuki_accesxa/fob_used.yaml
   input:
     notify_action:
-      name: Actions à exécuter
+      name: Actions à exécuter / Actions to run
       description: >-
-        Scène, script ou notification. La variable `message` contient un texte
-        prêt à envoyer ; `trigger.event.data` porte l'identifiant, le profil
-        lié (s'il y en a un) et l'heure.
+        Scène, script ou notification. La variable `message` contient un texte prêt à envoyer ; `trigger.event.data` porte l'identifiant, le profil lié (s'il y en a un) et l'heure.
+
+        Scene, script or notification. The `message` variable holds ready-to-send text; `trigger.event.data` carries the identifier, the linked profile (if any) and the time.
       selector:
         action: {}
+    language:
+      name: Langue du message / Message language
+      description: Langue du texte généré (variable `message`) / Language of the generated text (`message` variable).
+      default: fr
+      selector:
+        select:
+          options:
+            - label: Français
+              value: fr
+            - label: English
+              value: en
 
 mode: queued
 max_exceeded: silent
@@ -30,10 +39,17 @@ triggers:
 
 actions:
   - variables:
+      language: !input language
       message: >-
+        {% if language == 'en' %}
+        Fob used on lock …{{ trigger.event.data.smartlock_id | string | slice(-4) }}.
+        {% if trigger.event.data.name %}Name: {{ trigger.event.data.name }}.{% endif %}
+        {% if trigger.event.data.profile_id %}Linked profile: {{ trigger.event.data.profile_id }}.{% endif %}
+        {% else %}
         Télécommande utilisée sur la serrure …{{ trigger.event.data.smartlock_id | string | slice(-4) }}.
         {% if trigger.event.data.name %}Nom : {{ trigger.event.data.name }}.{% endif %}
         {% if trigger.event.data.profile_id %}Profil lié : {{ trigger.event.data.profile_id }}.{% endif %}
-  - alias: Exécuter
+        {% endif %}
+  - alias: Exécuter / Run
     choose: []
     default: !input notify_action

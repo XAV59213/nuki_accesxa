@@ -6,7 +6,7 @@ const NCC_I18N = {
   fr: {
     title: "Séjours", today: "Aujourd'hui", prev: "Mois précédent", next: "Mois suivant", occupancy: "Occupation", nights: "nuits",
     planned_arrival: "Arrivée prévue", real_arrival: "Arrivée réelle", departure: "Départ", code_status: "État du code", code: "Code",
-    show_code: "Afficher le code", hide_code: "Masquer", not_yet: "pas encore", stay: "Séjour", close: "Fermer",
+    err: { no_code: "Aucun code pour ce séjour", not_found: "Logement introuvable" }, show_code: "Afficher le code", hide_code: "Masquer", not_yet: "pas encore", stay: "Séjour", close: "Fermer",
     unmanaged: "Séjour non géré par l'intégration (aucun code associé)", loading: "Chargement…", no_entities: "Aucun calendrier configuré", profiles: "Intervenants", turnover: "Ménage entre séjours", kind: { cleaning: "Ménage", doctor: "Médecin", nurse: "Infirmière", guardian: "Gardien", friends: "Amis", family: "Famille", custom: "Personnalisé" },
     st: { planned: "Planifié", active: "Actif", deleted: "Supprimé", pending: "En attente", none: "Aucun" },
     ed: { title: "Titre", entities: "Calendriers", show_occupancy: "Résumé d'occupation", show_legend: "Légende", show_profiles: "Créneaux des intervenants", language: "Langue", auto: "Automatique", name: "Nom", color: "Couleur", property_id: "Id logement (optionnel)" },
@@ -14,7 +14,7 @@ const NCC_I18N = {
   en: {
     title: "Stays", today: "Today", prev: "Previous month", next: "Next month", occupancy: "Occupancy", nights: "nights",
     planned_arrival: "Planned arrival", real_arrival: "Actual arrival", departure: "Departure", code_status: "Code status", code: "Code",
-    show_code: "Show code", hide_code: "Hide", not_yet: "not yet", stay: "Stay", close: "Close",
+    err: { no_code: "No code for this stay", not_found: "Property not found" }, show_code: "Show code", hide_code: "Hide", not_yet: "not yet", stay: "Stay", close: "Close",
     unmanaged: "Stay not managed by the integration (no code attached)", loading: "Loading…", no_entities: "No calendar configured", profiles: "Visitors & services", turnover: "Cleaning between stays", kind: { cleaning: "Cleaning", doctor: "Doctor", nurse: "Nurse", guardian: "Caretaker", friends: "Friends", family: "Family", custom: "Custom" },
     st: { planned: "Planned", active: "Active", deleted: "Deleted", pending: "Pending", none: "None" },
     ed: { title: "Title", entities: "Calendars", show_occupancy: "Occupancy summary", show_legend: "Legend", show_profiles: "Access profile slots", language: "Language", auto: "Automatic", name: "Name", color: "Color", property_id: "Property id (optional)" },
@@ -22,6 +22,10 @@ const NCC_I18N = {
 };
 const NCC_COLORS = ["#2196f3", "#ff7043", "#43a047", "#8e24aa", "#fbc02d", "#00acc1", "#e91e63", "#6d4c41"];
 const nccEsc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+/* Format des dates : langue de l'interface Home Assistant (hass.locale.language, ex. « fr », « en-GB ») ou « language » de la carte,
+ * et préférence 12 h / 24 h de l'utilisateur (hass.locale.time_format). Le dictionnaire de textes reste fr / en (repli : en). */
+const nccLocale = (hass, cfg) => (cfg && cfg.language) || (hass && (hass.locale?.language || hass.language)) || "en";
+const nccDt = (hass, o) => { const tf = hass && hass.locale && hass.locale.time_format; return tf === "12" ? { ...o, hourCycle: "h12" } : tf === "24" ? { ...o, hourCycle: "h23" } : o; };
 const nccLang = (hass, cfg) => String((cfg && cfg.language) || (hass && (hass.locale?.language || hass.language)) || "en").toLowerCase().startsWith("fr") ? "fr" : "en";
 /* Dates « jour » : toujours à midi local pour éviter les décalages d'heure d'été. */
 const nccDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12);
@@ -113,13 +117,13 @@ class NukiAccesXaCalendarCard extends HTMLElement {
       const r = await this._hass.callWS({ type: "nuki_accesxa/get_code", property_id: st.info.property_id, reservation_key: st.info.key });
       this._code = { id: st.id, value: r.code }; clearTimeout(this._ct);
       this._ct = setTimeout(() => { this._code = null; this._render(); }, 15000);
-    } catch (e) { this._error = e?.message || String(e); }
+    } catch (e) { this._error = NCC_I18N[nccLang(this._hass, this._config)].err[e?.code] || e?.message || String(e); }
     this._render();
   }
   _fmt(d, time = true) {
     if (!d) return "—"; const x = d instanceof Date ? d : new Date(d); if (isNaN(x)) return "—";
-    const lang = nccLang(this._hass, this._config);
-    return x.toLocaleString(lang, time ? { weekday: "short", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" } : { weekday: "short", day: "2-digit", month: "short" });
+    const loc = nccLocale(this._hass, this._config);
+    return x.toLocaleString(loc, time ? nccDt(this._hass, { weekday: "short", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : { weekday: "short", day: "2-digit", month: "short" });
   }
   /* Nuits occupées du mois par calendrier, sans double comptage. */
   _occupancy(r) {
@@ -134,7 +138,7 @@ class NukiAccesXaCalendarCard extends HTMLElement {
   }
   _render() {
     if (!this._config) return;
-    const t = NCC_I18N[nccLang(this._hass, this._config)], lang = nccLang(this._hass, this._config);
+    const t = NCC_I18N[nccLang(this._hass, this._config)], lang = nccLocale(this._hass, this._config);
     const style = `<style>
       :host{display:block} ha-card{padding:16px}
       .hd{display:flex;align-items:center;gap:6px;margin-bottom:8px}
@@ -271,7 +275,7 @@ customElements.get("nuki-accesxa-calendar-card") || customElements.define("nuki-
 customElements.get("nuki-accesxa-calendar-card-editor") || customElements.define("nuki-accesxa-calendar-card-editor", NukiAccesXaCalendarCardEditor);
 window.customCards = window.customCards || [];
 if (!window.customCards.some((c) => c.type === "nuki-accesxa-calendar-card")) {
-  window.customCards.push({ type: "nuki-accesxa-calendar-card", name: "Nuki Accès XA — Calendrier", preview: true, documentationURL: "https://github.com/XAV59213/nuki_accesxa",
-    description: "Vue mensuelle des séjours : bandes colorées par logement, détail, occupation." });
+  window.customCards.push({ type: "nuki-accesxa-calendar-card", name: "Nuki Accès XA — Calendar / Calendrier", preview: true, documentationURL: "https://github.com/XAV59213/nuki_accesxa",
+    description: "Monthly view of stays: coloured bands per property, details, occupancy. / Vue mensuelle des séjours : bandes colorées par logement, détail, occupation." });
 }
 console.info(`%c NUKI-ACCESXA-CALENDAR-CARD %c ${NCC_VERSION} `, "color:#fff;background:#ff7043;font-weight:700", "color:#ff7043;background:#fff");

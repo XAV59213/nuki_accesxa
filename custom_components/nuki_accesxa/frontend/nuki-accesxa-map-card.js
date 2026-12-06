@@ -106,7 +106,7 @@ customElements.get("nuki-accesxa-map-card") || customElements.define("nuki-acces
 customElements.get("nuki-accesxa-map-card-editor") || customElements.define("nuki-accesxa-map-card-editor", NukiAccesXaMapCardEditor);
 window.customCards = window.customCards || [];
 if (!window.customCards.some((c) => c.type === "nuki-accesxa-map-card")) {
-  window.customCards.push({ type: "nuki-accesxa-map-card", name: "Nuki Accès XA — Carte", preview: false, documentationURL: "https://github.com/XAV59213/nuki_accesxa",
-    description: "Carte des logements et des positions des membres de la famille liés (Leaflet / OpenStreetMap)." });
+  window.customCards.push({ type: "nuki-accesxa-map-card", name: "Nuki Accès XA — Map / Carte", preview: false, documentationURL: "https://github.com/XAV59213/nuki_accesxa",
+    description: "Map of properties and linked family members' positions (Leaflet / OpenStreetMap). / Carte des logements et des positions des membres de la famille liés (Leaflet / OpenStreetMap)." });
 }
 console.info(`%c NUKI-ACCESXA-MAP-CARD %c ${NAM_VERSION} `, "color:#fff;background:#7e57c2;font-weight:700", "color:#7e57c2;background:#fff");

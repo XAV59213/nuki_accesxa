@@ -96,7 +96,8 @@
       "no_source": "Choisissez un calendrier Home Assistant, ou une URL iCal en option (locations).",
       "invalid_profile": "Profil invalide : vérifiez les jours, heures et dates.",
       "members_family_only": "Les personnes liées ne sont disponibles que pour le type Famille.",
-      "already_exists": "Un logement porte déjà ce nom."
+      "already_exists": "Un logement porte déjà ce nom.",
+      "lock_shared": "Un autre logement utilise déjà l'une de ces serrures. Plusieurs logements sur une même serrure sont possibles (chacun garde ses propres codes), mais ne déclarez jamais deux fois le même séjour. Validez à nouveau pour confirmer."
     },
     "abort": {
       "already_configured": "Nuki Accès XA est déjà configuré.",
@@ -319,7 +320,8 @@
       "prefix_too_long": "Préfixe trop long (Nuki limite les noms à 32 caractères).",
       "invalid_profile": "Profil invalide : vérifiez les jours, heures et dates.",
       "members_family_only": "Les personnes liées ne sont disponibles que pour le type Famille.",
-      "turnover_profile_required": "Choisissez le profil ménage."
+      "turnover_profile_required": "Choisissez le profil ménage.",
+      "lock_shared": "Un autre logement utilise déjà l'une de ces serrures. Plusieurs logements sur une même serrure sont possibles (chacun garde ses propres codes), mais ne déclarez jamais deux fois le même séjour. Validez à nouveau pour confirmer."
     },
     "abort": {
       "no_property": "Ajoutez d'abord un logement.",
@@ -787,7 +789,7 @@
         },
         "weekdays": {
           "name": "Jours autorisés",
-          "description": ""
+          "description": "Jours de la semaine où le code fonctionne (tous les jours si omis)."
         },
         "time_from": {
           "name": "De",
@@ -811,7 +813,7 @@
         },
         "notify": {
           "name": "Notifier à chaque passage",
-          "description": ""
+          "description": "Envoyer une notification à chaque utilisation du code."
         },
         "calendar_entity": {
           "name": "Planifier depuis un calendrier (optionnel)",
@@ -849,7 +851,7 @@
         },
         "weekdays": {
           "name": "Jours autorisés",
-          "description": ""
+          "description": "Jours de la semaine où le code fonctionne (tous les jours si omis)."
         },
         "time_from": {
           "name": "De",
@@ -873,7 +875,7 @@
         },
         "notify": {
           "name": "Notifier à chaque passage",
-          "description": ""
+          "description": "Envoyer une notification à chaque utilisation du code."
         },
         "calendar_entity": {
           "name": "Planifier depuis un calendrier (optionnel)",
@@ -1005,7 +1007,30 @@
   "issues": {
     "calendar_unreachable": {
       "title": "Calendrier injoignable pour {property}",
-      "description": "La source de calendrier de {property} est illisible. Les codes restent inchangés jusqu'à son retour. Vérifiez le calendrier Home Assistant ou le flux iCal."
+      "description": "La source de calendrier de {property} est illisible. Les codes restent inchangés jusqu'à son retour. Vérifiez le calendrier Home Assistant ou le flux iCal.",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Calendrier injoignable pour {property}",
+            "description": "La source de calendrier de {property} est illisible : les codes ne sont pas touchés. Choisissez un autre calendrier Home Assistant ou une autre URL iCal pour ce logement, ou conservez l'actuel si la source n'est que momentanément indisponible.",
+            "data": {
+              "calendar_entities": "Calendriers Home Assistant (recommandé)",
+              "ical_urls": "URL iCal (Airbnb, Booking…)"
+            },
+            "data_description": {
+              "calendar_entities": "Entités calendrier qui fournissent les réservations.",
+              "ical_urls": "Ou adresses de flux iCal."
+            }
+          }
+        },
+        "error": {
+          "no_source": "Choisissez un calendrier Home Assistant, ou une URL iCal."
+        },
+        "abort": {
+          "entry_not_found": "L'entrée de l'intégration n'existe plus.",
+          "property_not_found": "Ce logement n'existe plus."
+        }
+      }
     },
     "no_keypad": {
       "title": "Aucun Keypad appairé pour {property}",

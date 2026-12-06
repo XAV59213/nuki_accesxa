@@ -1,5 +1,7 @@
 # Étude de l'existant (3 dépôts + API Nuki Web)
 
+*Étude préalable en français. Prior research notes, in French.*
+
 Dépôts clonés (`--depth 1`, le 03/12/2026) dans `/workspace/research/` : `homeassistant-rental-control`, `nuki_pro`, `hass_nuki_ng`. Swagger officiel téléchargé : `/workspace/research/nuki_swagger.json` (Nuki API **v4.27.1**, source : `https://api.nuki.io/static/swagger/swagger.json` ; `https://api.nuki.io/` n'est qu'une UI JavaScript).
 
 ## 1. tykeal/homeassistant-rental-control (Apache-2.0, REUSE)

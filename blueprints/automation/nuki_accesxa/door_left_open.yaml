@@ -1,10 +1,9 @@
 blueprint:
-  name: Nuki Accès XA – Porte restée ouverte
+  name: Nuki Accès XA – Porte restée ouverte / Door left open
   description: >-
-    Vous prévient lorsque la porte reste ouverte plus longtemps que le seuil
-    (défini dans les options de l'intégration, 5 minutes par défaut).
-    L'événement nuki_accesxa_door_left_open n'est émis qu'une fois par période
-    d'ouverture. Aucun code ni nom de voyageur n'y figure.
+    Vous prévient lorsque la porte reste ouverte plus longtemps que le seuil (défini dans les options de l'intégration, 5 minutes par défaut). L'événement nuki_accesxa_door_left_open n'est émis qu'une fois par période d'ouverture. Aucun code ni nom de voyageur n'y figure.
+
+    Notifies you when the door stays open longer than the threshold (set in the integration options, 5 minutes by default). The nuki_accesxa_door_left_open event is fired only once per opening. It contains no code and no guest name.
   domain: automation
   author: XAV59213
   homeassistant:
@@ -12,10 +11,24 @@ blueprint:
   source_url: https://github.com/XAV59213/nuki_accesxa/blob/main/blueprints/automation/nuki_accesxa/door_left_open.yaml
   input:
     notify_action:
-      name: Notification à envoyer
-      description: Actions exécutées (la variable `message` contient le texte).
+      name: Notification à envoyer / Notification to send
+      description: >-
+        Actions exécutées (la variable `message` contient le texte).
+
+        Actions to run (the `message` variable holds the text).
       selector:
         action: {}
+    language:
+      name: Langue du message / Message language
+      description: Langue du texte généré (variable `message`) / Language of the generated text (`message` variable).
+      default: fr
+      selector:
+        select:
+          options:
+            - label: Français
+              value: fr
+            - label: English
+              value: en
 
 mode: queued
 max_exceeded: silent
@@ -26,10 +39,17 @@ triggers:
 
 actions:
   - variables:
+      language: !input language
       message: >-
+        {% if language == 'en' %}
+        Door open for {{ trigger.event.data.open_minutes }} min
+        on lock …{{ trigger.event.data.smartlock_id | string | slice(-4) }}
+        (threshold {{ trigger.event.data.threshold_minutes }} min).
+        {% else %}
         Porte ouverte depuis {{ trigger.event.data.open_minutes }} min
         sur la serrure …{{ trigger.event.data.smartlock_id | string | slice(-4) }}
         (seuil {{ trigger.event.data.threshold_minutes }} min).
-  - alias: Notifier
+        {% endif %}
+  - alias: Notifier / Notify
     choose: []
     default: !input notify_action

@@ -1,3 +1,5 @@
+**🇫🇷 Français** · [🇬🇧 English](API_COVERAGE.en.md)
+
 # Couverture de l'API Nuki Web
 
 Source : spécification OpenAPI publiée par Nuki (`https://api.nuki.io`, 104 opérations relevées le 05/12/2026).

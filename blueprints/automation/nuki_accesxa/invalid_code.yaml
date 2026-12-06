@@ -1,10 +1,9 @@
 blueprint:
-  name: Nuki Accès XA – Tentatives Keypad refusées
+  name: Nuki Accès XA – Tentatives Keypad refusées / Refused Keypad attempts
   description: >-
-    Vous prévient lorsqu'un nombre de codes Keypad, d'empreintes ou de badges NFC
-    sont refusés dans une fenêtre de temps (possible tentative d'intrusion).
-    L'événement nuki_accesxa_invalid_code ne contient **jamais** le code saisi.
-    Un délai égal à la fenêtre évite une notification à chaque tentative suivante.
+    Vous prévient lorsqu'un nombre de codes Keypad, d'empreintes ou de badges NFC sont refusés dans une fenêtre de temps (possible tentative d'intrusion). L'événement nuki_accesxa_invalid_code ne contient **jamais** le code saisi. Un délai égal à la fenêtre évite une notification à chaque tentative suivante.
+
+    Notifies you when a number of Keypad codes, fingerprints or NFC badges are refused within a time window (possible intrusion attempt). The nuki_accesxa_invalid_code event **never** contains the entered code. A delay equal to the window avoids a notification for every following attempt.
   domain: automation
   author: XAV59213
   homeassistant:
@@ -12,7 +11,7 @@ blueprint:
   source_url: https://github.com/XAV59213/nuki_accesxa/blob/main/blueprints/automation/nuki_accesxa/invalid_code.yaml
   input:
     threshold:
-      name: Nombre de refus avant alerte
+      name: Nombre de refus avant alerte / Refusals before alerting
       default: 3
       selector:
         number:
@@ -20,7 +19,7 @@ blueprint:
           max: 50
           mode: box
     window_minutes:
-      name: Fenêtre (minutes)
+      name: Fenêtre (minutes) / Window (minutes)
       default: 10
       selector:
         number:
@@ -28,10 +27,24 @@ blueprint:
           max: 60
           mode: box
     notify_action:
-      name: Notification à envoyer
-      description: Actions exécutées (la variable `message` contient le texte). Aucun code n'y figure.
+      name: Notification à envoyer / Notification to send
+      description: >-
+        Actions exécutées (la variable `message` contient le texte). Aucun code n'y figure.
+
+        Actions to run (the `message` variable holds the text). It never contains a code.
       selector:
         action: {}
+    language:
+      name: Langue du message / Message language
+      description: Langue du texte généré (variable `message`) / Language of the generated text (`message` variable).
+      default: fr
+      selector:
+        select:
+          options:
+            - label: Français
+              value: fr
+            - label: English
+              value: en
 
 mode: single
 max_exceeded: silent
@@ -55,6 +68,7 @@ conditions:
 
 actions:
   - variables:
+      language: !input language
       window_minutes: !input window_minutes
       threshold: !input threshold
       n: >-
@@ -62,10 +76,16 @@ actions:
         {% set cut = now().timestamp() - (win * 60) %}
         {{ trigger.event.data.recent | default([]) | selectattr('ts', 'defined') | selectattr('ts', 'ge', cut) | list | length }}
       message: >-
+        {% if language == 'en' %}
+        {{ n }} refused access attempt(s) within {{ window_minutes }} min
+        on lock …{{ trigger.event.data.smartlock_id | string | slice(-4) }}.
+        Last method: {{ trigger.event.data.method }}. No code is recorded.
+        {% else %}
         {{ n }} tentative(s) d'accès refusée(s) en {{ window_minutes }} min
         sur la serrure …{{ trigger.event.data.smartlock_id | string | slice(-4) }}.
         Dernière méthode : {{ trigger.event.data.method }}. Aucun code n'est enregistré.
-  - alias: Notifier
+        {% endif %}
+  - alias: Notifier / Notify
     choose: []
     default: !input notify_action
   - delay:

@@ -89,19 +89,19 @@ def new_profile_id() -> str:
 
 def _minutes(value: Any, name: str) -> int:
     if isinstance(value, bool):
-        raise ProfileError(f"{name} invalide")
+        raise ProfileError(f"{name} is invalid")
     if isinstance(value, int):
         minutes = value
     elif isinstance(value, str):
         try:
             t = time.fromisoformat(value)
         except ValueError as err:
-            raise ProfileError(f"{name} doit être une heure HH:MM") from err
+            raise ProfileError(f"{name} must be a time HH:MM") from err
         minutes = t.hour * 60 + t.minute
     else:
-        raise ProfileError(f"{name} doit être une heure HH:MM")
+        raise ProfileError(f"{name} must be a time HH:MM")
     if not 0 <= minutes <= DAY_END:
-        raise ProfileError(f"{name} hors plage")
+        raise ProfileError(f"{name} is out of range")
     return minutes
 
 
@@ -113,40 +113,40 @@ def _date(value: Any, name: str) -> date | None:
     try:
         return date.fromisoformat(str(value)[:10])
     except ValueError as err:
-        raise ProfileError(f"{name} doit être une date AAAA-MM-JJ") from err
+        raise ProfileError(f"{name} must be a date YYYY-MM-DD") from err
 
 
 def parse_profile(data: dict[str, Any], *, profile_id: str | None = None) -> Profile:
     """Valide un profil (forme stockée ou saisie de formulaire) ; lève ``ProfileError``."""
     kind = data.get("kind")
     if kind not in PROFILE_KINDS:
-        raise ProfileError("type de profil inconnu")
+        raise ProfileError("unknown profile type")
     label = str(data.get("label") or "").strip()
     if not 1 <= len(label) <= LABEL_MAX:
-        raise ProfileError(f"le libellé doit faire 1 à {LABEL_MAX} caractères")
+        raise ProfileError(f"label must be 1 to {LABEL_MAX} characters long")
     days = data.get("weekdays")
     if days is None:
         days = list(DAYS)
     if not isinstance(days, (list, tuple)) or not days or any(d not in WEEKDAY_BITS for d in days):
-        raise ProfileError("jours de la semaine invalides")
+        raise ProfileError("invalid weekdays")
     ordered = tuple(d for d in DAYS if d in days)
-    t_from = _minutes(data.get("time_from", "00:00"), "heure de début")
-    t_until = _minutes(data.get("time_until", "23:59"), "heure de fin")
+    t_from = _minutes(data.get("time_from", "00:00"), "start time")
+    t_until = _minutes(data.get("time_until", "23:59"), "end time")
     if t_from >= t_until:
-        raise ProfileError("l'heure de fin doit suivre l'heure de début")
-    d_from, d_to = _date(data.get("date_from"), "date de début"), _date(data.get("date_to"), "date de fin")
+        raise ProfileError("end time must be after start time")
+    d_from, d_to = _date(data.get("date_from"), "start date"), _date(data.get("date_to"), "end date")
     if d_from and d_to and d_from > d_to:
-        raise ProfileError("la date de fin précède la date de début")
+        raise ProfileError("end date is before start date")
     pid = profile_id or data.get("id")
     if not isinstance(pid, str) or len(pid) != 8:
-        raise ProfileError("identifiant de profil invalide")
+        raise ProfileError("invalid profile id")
     members = data.get("members") or []
     if not isinstance(members, (list, tuple)) or any(
         not isinstance(m, str) or not _PERSON_RE.fullmatch(m) for m in members
     ):
-        raise ProfileError("membres : entités person.* attendues")
+        raise ProfileError("members: person.* entities expected")
     if members and kind != "family":
-        raise ProfileError("seul le profil Famille accepte des membres")
+        raise ProfileError("only the Family profile accepts members")
     return Profile(
         id=pid, kind=kind, label=label, weekdays=ordered, time_from=t_from, time_until=t_until,
         date_from=d_from, date_to=d_to, enabled=bool(data.get("enabled", True)),

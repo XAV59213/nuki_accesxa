@@ -1,8 +1,9 @@
 blueprint:
-  name: Nuki Accès XA – Rappel avant la fin d'un accès
+  name: Nuki Accès XA – Rappel avant la fin d'un accès / Reminder before an access ends
   description: >-
-    Vous prévient N jours avant la date de fin d'un profil d'accès (ménage, infirmière, famille…),
-    pour prolonger ou laisser expirer le code Keypad. Aucun code ni nom n'est utilisé.
+    Vous prévient N jours avant la date de fin d'un profil d'accès (ménage, infirmière, famille…), pour prolonger ou laisser expirer le code Keypad. Aucun code ni nom n'est utilisé.
+
+    Notifies you N days before an access profile ends (cleaning, nurse, family…), so you can extend it or let the Keypad code expire. No code or name is used.
   domain: automation
   author: XAV59213
   homeassistant:
@@ -10,14 +11,14 @@ blueprint:
   source_url: https://github.com/XAV59213/nuki_accesxa/blob/main/blueprints/automation/nuki_accesxa/profile_expiry_reminder.yaml
   input:
     profile_sensor:
-      name: Capteur du profil d'accès
+      name: Capteur du profil d'accès / Access profile sensor
       selector:
         entity:
           filter:
             - integration: nuki_accesxa
               domain: sensor
     days_before:
-      name: Prévenir N jours avant
+      name: Prévenir N jours avant / Notify N days before
       default: 3
       selector:
         number:
@@ -25,15 +26,29 @@ blueprint:
           max: 60
           mode: box
     at:
-      name: Heure du rappel
+      name: Heure du rappel / Reminder time
       default: "09:00:00"
       selector:
         time: {}
     notify_action:
-      name: Notification à envoyer
-      description: Actions exécutées (la variable `message` contient le texte).
+      name: Notification à envoyer / Notification to send
+      description: >-
+        Actions exécutées (la variable `message` contient le texte).
+
+        Actions to run (the `message` variable holds the text).
       selector:
         action: {}
+    language:
+      name: Langue du message / Message language
+      description: Langue du texte généré (variable `message`) / Language of the generated text (`message` variable).
+      default: fr
+      selector:
+        select:
+          options:
+            - label: Français
+              value: fr
+            - label: English
+              value: en
 
 mode: single
 
@@ -53,9 +68,15 @@ conditions:
 
 actions:
   - variables:
+      language: !input language
       message: >-
+        {% if language == 'en' %}
+        Access "{{ state_attr(profile, 'label') }}" ends on {{ state_attr(profile, 'date_to') }}
+        (in {{ days_before | int }} day(s)).
+        {% else %}
         L'accès « {{ state_attr(profile, 'label') }} » se termine le {{ state_attr(profile, 'date_to') }}
         (dans {{ days_before | int }} jour(s)).
-  - alias: Notifier
+        {% endif %}
+  - alias: Notifier / Notify
     choose: []
     default: !input notify_action

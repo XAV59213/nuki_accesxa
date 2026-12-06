@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Questions et retours d'expérience
+  - name: Questions et retours d'expérience / Questions and feedback
     url: https://forumdomotique.com/
-    about: Pour une question d'usage, le Forum Domotique est plus adapté qu'un ticket.
+    about: Pour une question d'usage, le Forum Domotique est plus adapté qu'un ticket. / For a usage question, the Forum Domotique is better suited than an issue.

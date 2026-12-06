@@ -1,9 +1,9 @@
 blueprint:
-  name: Nuki Accès XA – Batterie faible (serrure et Keypad)
+  name: Nuki Accès XA – Batterie faible (serrure et Keypad) / Low battery (lock and Keypad)
   description: >-
-    Envoie une notification quand la batterie de la serrure ou du Keypad devient critique,
-    puis la répète tous les N jours tant que le problème persiste.
-    Aucune donnée personnelle n'est utilisée : seulement le nom de l'entité.
+    Envoie une notification quand la batterie de la serrure ou du Keypad devient critique, puis la répète tous les N jours tant que le problème persiste. Aucune donnée personnelle n'est utilisée : seulement le nom de l'entité.
+
+    Sends a notification when the lock or Keypad battery becomes critical, then repeats it every N days while the problem lasts. No personal data is used: only the entity name.
   domain: automation
   author: XAV59213
   homeassistant:
@@ -11,8 +11,11 @@ blueprint:
   source_url: https://github.com/XAV59213/nuki_accesxa/blob/main/blueprints/automation/nuki_accesxa/low_battery.yaml
   input:
     battery_sensors:
-      name: Capteurs « batterie critique »
-      description: Les capteurs binaires « Batterie critique » de la serrure et du Keypad (Nuki Accès XA).
+      name: Capteurs « batterie critique » / "Battery critical" sensors
+      description: >-
+        Les capteurs binaires « Batterie critique » de la serrure et du Keypad (Nuki Accès XA).
+
+        The "Battery critical" binary sensors of the lock and the Keypad (Nuki Accès XA).
       selector:
         entity:
           filter:
@@ -21,18 +24,32 @@ blueprint:
               device_class: battery
           multiple: true
     notify_action:
-      name: Notification à envoyer
-      description: Actions exécutées (la variable `message` contient le texte), par exemple notify.mobile_app_xxx.
+      name: Notification à envoyer / Notification to send
+      description: >-
+        Actions exécutées (la variable `message` contient le texte), par exemple notify.mobile_app_xxx.
+
+        Actions to run (the `message` variable holds the text), for example notify.mobile_app_xxx.
       selector:
         action: {}
     repeat_days:
-      name: Répéter tous les (jours)
+      name: Répéter tous les (jours) / Repeat every (days)
       default: 2
       selector:
         number:
           min: 1
           max: 14
           mode: box
+    language:
+      name: Langue du message / Message language
+      description: Langue du texte généré (variable `message`) / Language of the generated text (`message` variable).
+      default: fr
+      selector:
+        select:
+          options:
+            - label: Français
+              value: fr
+            - label: English
+              value: en
 
 mode: queued
 max_exceeded: silent
@@ -52,16 +69,21 @@ triggers:
 conditions:
   - condition: template
     value_template: "{{ sensors | select('is_state', 'on') | list | count > 0 }}"
-  # Les rappels n'ont lieu que tous les N jours ; le changement d'état notifie toujours.
+  # Reminders only every N days; a state change always notifies. / Les rappels n'ont lieu que tous les N jours ; le changement d'état notifie toujours.
   - condition: template
     value_template: >-
       {{ trigger.platform == 'state' or (now().timetuple().tm_yday % (repeat_days | int)) == 0 }}
 
 actions:
   - variables:
+      language: !input language
       message: >-
         {% set low = sensors | select('is_state', 'on') | map('state_attr', 'friendly_name') | list %}
+        {% if language == 'en' %}
+        Battery critical: {{ low | join(', ') }}. Remember to change the batteries.
+        {% else %}
         Batterie critique : {{ low | join(', ') }}. Pensez à changer les piles.
-  - alias: Notifier
+        {% endif %}
+  - alias: Notifier / Notify
     choose: []
     default: !input notify_action

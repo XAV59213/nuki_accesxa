@@ -96,7 +96,8 @@
       "no_source": "Pick a Home Assistant calendar, or optionally an iCal URL (rental properties).",
       "invalid_profile": "Invalid profile: check days, hours and dates.",
       "members_family_only": "Linked people are only available for the Family type.",
-      "already_exists": "A property with this name already exists."
+      "already_exists": "A property with this name already exists.",
+      "lock_shared": "Another property already uses one of these locks. Several properties on one lock are supported (each keeps its own codes), but never declare the same stay twice. Submit again to confirm."
     },
     "abort": {
       "already_configured": "Nuki Accès XA is already configured.",
@@ -319,7 +320,8 @@
       "prefix_too_long": "Prefix too long (Nuki limits names to 32 characters).",
       "invalid_profile": "Invalid profile: check days, hours and dates.",
       "members_family_only": "Linked people are only available for the Family type.",
-      "turnover_profile_required": "Choose the cleaning profile."
+      "turnover_profile_required": "Choose the cleaning profile.",
+      "lock_shared": "Another property already uses one of these locks. Several properties on one lock are supported (each keeps its own codes), but never declare the same stay twice. Submit again to confirm."
     },
     "abort": {
       "no_property": "Add a property first.",
@@ -787,7 +789,7 @@
         },
         "weekdays": {
           "name": "Allowed days",
-          "description": ""
+          "description": "Weekdays on which the code works (all days if omitted)."
         },
         "time_from": {
           "name": "From",
@@ -811,7 +813,7 @@
         },
         "notify": {
           "name": "Notify on each passage",
-          "description": ""
+          "description": "Send a notification each time the code is used."
         },
         "calendar_entity": {
           "name": "Schedule from a calendar (optional)",
@@ -849,7 +851,7 @@
         },
         "weekdays": {
           "name": "Allowed days",
-          "description": ""
+          "description": "Weekdays on which the code works (all days if omitted)."
         },
         "time_from": {
           "name": "From",
@@ -873,7 +875,7 @@
         },
         "notify": {
           "name": "Notify on each passage",
-          "description": ""
+          "description": "Send a notification each time the code is used."
         },
         "calendar_entity": {
           "name": "Schedule from a calendar (optional)",
@@ -1005,7 +1007,30 @@
   "issues": {
     "calendar_unreachable": {
       "title": "Calendar unreachable for {property}",
-      "description": "The calendar source of {property} cannot be read. Codes are left untouched until it is back. Check the Home Assistant calendar or the iCal feed."
+      "description": "The calendar source of {property} cannot be read. Codes are left untouched until it is back. Check the Home Assistant calendar or the iCal feed.",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Calendar unreachable for {property}",
+            "description": "The calendar source of {property} cannot be read, so codes are left untouched. Pick another Home Assistant calendar or iCal URL for this property, or keep the current ones if the source is only temporarily down.",
+            "data": {
+              "calendar_entities": "Home Assistant calendars (recommended)",
+              "ical_urls": "iCal URLs (Airbnb, Booking…)"
+            },
+            "data_description": {
+              "calendar_entities": "Calendar entities that provide the reservations.",
+              "ical_urls": "Or iCal feed addresses."
+            }
+          }
+        },
+        "error": {
+          "no_source": "Pick a Home Assistant calendar, or an iCal URL."
+        },
+        "abort": {
+          "entry_not_found": "The integration entry no longer exists.",
+          "property_not_found": "This property no longer exists."
+        }
+      }
     },
     "no_keypad": {
       "title": "No Keypad paired for {property}",

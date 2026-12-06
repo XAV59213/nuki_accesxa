@@ -1,3 +1,5 @@
+**🇫🇷 Français** · [🇬🇧 English](https://github.com/XAV59213/nuki_accesxa/blob/main/README.en.md) — *Interface, cartes, blueprints et notifications bilingues français / anglais.*
+
 # Nuki Accès XA
 
 <img src="docs/images/logo.png" alt="Logo Nuki Accès XA" height="56">
@@ -17,3 +19,23 @@ Nécessite un jeton d'API Nuki Web (portées `smartlock`, `smartlock.auth`, `sma
 Documentation complète : [README](https://github.com/XAV59213/nuki_accesxa#readme).
 
 > Projet communautaire indépendant, non affilié à Nuki Home Solutions GmbH.
+
+---
+
+**🇬🇧 English**
+
+Manage **Nuki Keypad codes** for a **main residence** and **rental properties** through the Nuki Web API (Smart Lock Pro 5 +
+Keypad 2 NFC).
+
+- **Rentals**: one code per stay, created before arrival, deleted at departure; actual arrival detected from the log.
+- **Main residence**: recurring access profiles (cleaning, doctor, nurse, caretaker, friends, family) with days, times,
+  dates, suspension and passage history.
+- **Family**: one code per Home Assistant person, passage attributed locally, optional mobile notification.
+- Lovelace **cards**: lock and visitors, calendar of stays and slots, geographic map, passage history.
+- **Welcome messages**: address and Google Maps / Waze / Apple Maps links in `get_access_info` and the events.
+- No person's name is ever sent to Nuki; 190-code limit; services, diagnostics, repairs.
+
+Requires a Nuki Web API token (scopes `smartlock`, `smartlock.auth`, `smartlock.log`).
+Full documentation: [README (English)](https://github.com/XAV59213/nuki_accesxa/blob/main/README.en.md).
+
+> Independent community project, not affiliated with Nuki Home Solutions GmbH.

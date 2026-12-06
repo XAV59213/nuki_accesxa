@@ -157,23 +157,23 @@ def require_confirmation(prefix: str, auth: dict[str, Any], confirm_unmanaged: b
     """Refuse de toucher une autorisation non ``NA-`` sans ``confirm_unmanaged: true``."""
     if not is_managed(prefix, auth) and not confirm_unmanaged:
         raise UnmanagedAuthError(
-            "Autorisation non gérée par l'intégration : passez confirm_unmanaged=true pour confirmer explicitement."
+            "Authorization not managed by the integration: pass confirm_unmanaged=true to confirm explicitly."
         )
 
 
 def _check_time(name: str, value: Any) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 1439:
-        raise AuthzError(f"{name} doit être un entier de 0 à 1439 (minutes depuis minuit)")
+        raise AuthzError(f"{name} must be an integer from 0 to 1439 (minutes since midnight)")
     return value
 
 
 def _check_date(name: str, value: Any) -> str:
     if not isinstance(value, str):
-        raise AuthzError(f"{name} doit être une date ISO 8601")
+        raise AuthzError(f"{name} must be an ISO 8601 date")
     try:
         datetime.fromisoformat(value.replace("Z", "+00:00"))
     except ValueError as err:
-        raise AuthzError(f"{name} doit être une date ISO 8601") from err
+        raise AuthzError(f"{name} must be an ISO 8601 date") from err
     return value
 
 
@@ -185,24 +185,24 @@ def build_update_payload(changes: dict[str, Any]) -> dict[str, Any]:
             continue
         if key == "name":
             if not isinstance(value, str) or not 1 <= len(value) <= NAME_MAX:
-                raise AuthzError(f"name doit faire 1 à {NAME_MAX} caractères")
+                raise AuthzError(f"name must be 1 to {NAME_MAX} characters long")
             payload["name"] = value
         elif key in ("enabled", "remoteAllowed"):
             if not isinstance(value, bool):
-                raise AuthzError(f"{key} doit être un booléen")
+                raise AuthzError(f"{key} must be a boolean")
             payload[key] = value
         elif key in ("allowedFromDate", "allowedUntilDate"):
             payload[key] = _check_date(key, value)
         elif key == "allowedWeekDays":
             if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 127:
-                raise AuthzError("allowedWeekDays doit être un entier de 0 à 127")
+                raise AuthzError("allowedWeekDays must be an integer from 0 to 127")
             payload[key] = value
         elif key in ("allowedFromTime", "allowedUntilTime"):
             payload[key] = _check_time(key, value)
         else:
             raise AuthzError(f"champ non modifiable : {key}")
     if not payload:
-        raise AuthzError("aucun champ à modifier")
+        raise AuthzError("nothing to change")
     return payload
 
 
@@ -216,7 +216,7 @@ def weekdays_mask(days: list[str] | None) -> int:
     mask = 0
     for d in days:
         if d not in WEEKDAY_BITS:
-            raise AuthzError(f"jour inconnu : {d}")
+            raise AuthzError(f"unknown weekday: {d}")
         mask |= WEEKDAY_BITS[d]
     return mask
 
@@ -224,6 +224,6 @@ def weekdays_mask(days: list[str] | None) -> int:
 def validate_new_keypad_code(name: str, code: int | None) -> None:
     """Vérifie nom (≤ 32) et code (6 chiffres sans 0, pas « 12… »)."""
     if not isinstance(name, str) or not 1 <= len(name) <= NAME_MAX:
-        raise AuthzError(f"name doit faire 1 à {NAME_MAX} caractères")
+        raise AuthzError(f"name must be 1 to {NAME_MAX} characters long")
     if code is not None and not is_valid_code(code):
-        raise AuthzError("code invalide : 6 chiffres 1-9, ne commençant pas par 12")
+        raise AuthzError("invalid code: 6 digits 1-9, not starting with 12")

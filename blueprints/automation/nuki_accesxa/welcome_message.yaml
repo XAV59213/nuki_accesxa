@@ -1,12 +1,19 @@
 blueprint:
-  name: Nuki Accès XA – Message d'accueil avec carte et liens
+  name: Nuki Accès XA – Message d'accueil avec carte et liens / Welcome message with map and links
   description: >-
-    Prépare un message d'accueil (code, adresse, liens Google Maps / Waze / Plans) pour le voyageur,
+    🇫🇷 Prépare un message d'accueil (code, adresse, liens Google Maps / Waze / Plans) pour le voyageur,
     à la création du code ou à l'arrivée. Le message est transmis à l'action de votre choix
     (variable `message`) ; **le code n'est jamais enregistré** dans le blueprint ni dans le dépôt.
     Vérifiez votre action avant de l'activer : c'est elle qui envoie le message au voyageur.
     Option « Ménage entre séjours » : prévient l'agent d'entretien quand le code du profil ménage
     est programmé entre deux séjours (événement code_created avec turnover: true).
+
+    🇬🇧 Prepares a welcome message (code, address, Google Maps / Waze / Apple Maps links) for the guest,
+    when the code is created or on arrival. The message is handed to the action of your choice
+    (`message` variable); **the code is never stored** in the blueprint or in the repository.
+    Check your action before enabling it: it is what sends the message to the guest.
+    "Turnover cleaning" option: tells the cleaner when the cleaning profile code is scheduled
+    between two stays (code_created event with turnover: true).
   domain: automation
   author: XAV59213
   homeassistant:
@@ -14,39 +21,64 @@ blueprint:
   source_url: https://github.com/XAV59213/nuki_accesxa/blob/main/blueprints/automation/nuki_accesxa/welcome_message.yaml
   input:
     property_id:
-      name: Identifiant du logement
-      description: Visible dans l'attribut `property_id` des capteurs du logement ou dans le service get_access_info.
+      name: Identifiant du logement / Property identifier
+      description: >-
+        Visible dans l'attribut `property_id` des capteurs du logement ou dans le service get_access_info.
+
+        Shown in the `property_id` attribute of the property sensors or in the get_access_info service.
       selector:
         text: {}
     when:
-      name: Envoyer
+      name: Envoyer / Send
       default: code_created
       selector:
         select:
           options:
-            - label: À la création du code (quelques jours avant)
+            - label: À la création du code (quelques jours avant) / When the code is created (a few days before)
               value: code_created
-            - label: À l'arrivée prévue
+            - label: À l'arrivée prévue / On planned arrival
               value: arrival
-            - label: Ménage entre séjours (prévenir l'agent d'entretien)
+            - label: Ménage entre séjours (prévenir l'agent d'entretien) / Turnover cleaning (tell the cleaner)
               value: turnover
     intro:
-      name: Début du message
-      default: "Bienvenue ! Voici les informations pour votre séjour."
+      name: Début du message / Message start
+      description: >-
+        Laissez vide pour le texte par défaut de la langue choisie.
+
+        Leave empty for the default text of the chosen language.
+      default: ""
       selector:
         text:
           multiline: true
     outro:
-      name: Fin du message
-      default: "Bon séjour !"
+      name: Fin du message / Message end
+      description: >-
+        Laissez vide pour le texte par défaut de la langue choisie.
+
+        Leave empty for the default text of the chosen language.
+      default: ""
       selector:
         text:
           multiline: true
     send_action:
-      name: Action d'envoi
-      description: Actions exécutées avec les variables `message` et `info` (par exemple un notify.* vers la messagerie du voyageur).
+      name: Action d'envoi / Send action
+      description: >-
+        Actions exécutées avec les variables `message` et `info` (par exemple un notify.* vers la messagerie du voyageur).
+
+        Actions run with the `message` and `info` variables (for example a notify.* towards the guest's messaging).
       selector:
         action: {}
+    language:
+      name: Langue du message / Message language
+      description: Langue du texte généré (variable `message`) / Language of the generated text (`message` variable).
+      default: fr
+      selector:
+        select:
+          options:
+            - label: Français
+              value: fr
+            - label: English
+              value: en
 
 mode: queued
 max_exceeded: silent
@@ -91,9 +123,29 @@ actions:
           reservation_key: "{{ trigger.event.data.reservation_key | default(trigger.event.data.key) }}"
         response_variable: info
   - variables:
+      language: !input language
       links: "{{ info.location.links | default({}) }}"
       message: >-
-        {{ intro }}
+        {% if language == 'en' %}
+        {{ intro if intro else 'Welcome! Here is the information for your stay.' }}
+        {% if wanted_when == 'turnover' %}
+        Turnover cleaning between two stays: from {{ as_timestamp(trigger.event.data.valid_from) | timestamp_custom('%d/%m %H:%M') }}
+        to {{ as_timestamp(trigger.event.data.valid_until) | timestamp_custom('%d/%m %H:%M') }}.
+        {% endif %}
+        {% if info.code %}
+        Keypad code: {{ info.code }}
+        {% endif %}
+        {% if info.location.address %}
+        Address: {{ info.location.address }}
+        {% endif %}
+        {% if links.google_maps %}
+        Google Maps: {{ links.google_maps }}
+        Waze: {{ links.waze }}
+        Apple Maps: {{ links.apple_maps }}
+        {% endif %}
+        {{ outro if outro else 'Enjoy your stay!' }}
+        {% else %}
+        {{ intro if intro else 'Bienvenue ! Voici les informations pour votre séjour.' }}
         {% if wanted_when == 'turnover' %}
         Ménage entre deux séjours : du {{ as_timestamp(trigger.event.data.valid_from) | timestamp_custom('%d/%m %H:%M') }}
         au {{ as_timestamp(trigger.event.data.valid_until) | timestamp_custom('%d/%m %H:%M') }}.
@@ -109,7 +161,8 @@ actions:
         Waze : {{ links.waze }}
         Plans : {{ links.apple_maps }}
         {% endif %}
-        {{ outro }}
-  - alias: Envoyer le message
+        {{ outro if outro else 'Bon séjour !' }}
+        {% endif %}
+  - alias: Envoyer le message / Send the message
     choose: []
     default: !input send_action

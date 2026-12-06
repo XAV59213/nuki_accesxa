@@ -33,6 +33,11 @@ function nahLang(hass, cfg) {
   const l = (cfg && cfg.language) || (hass && (hass.locale?.language || hass.language)) || "en";
   return String(l).toLowerCase().startsWith("fr") ? "fr" : "en";
 }
+/* Format des dates : langue de l'interface Home Assistant (hass.locale.language, ex. « fr », « en-GB ») ou « language » de la carte,
+ * et préférence 12 h / 24 h de l'utilisateur (hass.locale.time_format). Le dictionnaire de textes reste fr / en (repli : en). */
+const nahLocale = (hass, cfg) => (cfg && cfg.language) || (hass && (hass.locale?.language || hass.language)) || "en";
+const nahDt = (hass, o) => { const tf = hass && hass.locale && hass.locale.time_format; return tf === "12" ? { ...o, hourCycle: "h12" } : tf === "24" ? { ...o, hourCycle: "h23" } : o; };
+
 const NAH_ICON = { keypad_code: "mdi:dialpad", fingerprint: "mdi:fingerprint", app: "mdi:cellphone-key", tap_to_unlock: "mdi:gesture-tap", fob: "mdi:remote", badge: "mdi:nfc-variant", door: "mdi:door", door_opened: "mdi:door-open", door_closed: "mdi:door-closed", door_ajar: "mdi:door-open", ring: "mdi:bell-ring", button: "mdi:gesture-tap-button", unknown: "mdi:help-circle-outline" };
 const NAH_KIND_ICON = { cleaning: "mdi:broom", doctor: "mdi:stethoscope", nurse: "mdi:medical-bag", guardian: "mdi:shield-home", friends: "mdi:account-group", family: "mdi:human-family", custom: "mdi:account-key" };
 
@@ -89,12 +94,12 @@ class NukiAccesXaHistoryCard extends HTMLElement {
   _fmt(iso, t) {
     if (!iso) return "—";
     const d = new Date(iso); if (isNaN(d)) return "—";
-    const lang = nahLang(this._hass, this._config);
-    return d.toLocaleString(lang, { weekday: "short", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+    const loc = nahLocale(this._hass, this._config);
+    return d.toLocaleString(loc, nahDt(this._hass, { weekday: "short", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }));
   }
   _day(iso, lang) {
     const d = new Date(iso); if (isNaN(d)) return "";
-    return d.toLocaleDateString(lang, { weekday: "long", day: "numeric", month: "long" });
+    return d.toLocaleDateString(nahLocale(this._hass, this._config), { weekday: "long", day: "numeric", month: "long" });
   }
   _render() {
     if (!this._config) return;
@@ -143,7 +148,7 @@ class NukiAccesXaHistoryCard extends HTMLElement {
           const who = devEv ? ((t.door_action && t.door_action[e.action]) || e.action) : (e.member_name || e.label || t.no_member);
           const kind = e.turnover ? t.turnover : e.channel === "ring" && e.suppressed ? t.ring_suppressed : (t.kind[e.kind] || e.kind || "");
           const d = new Date(e.date);
-          const hm = isNaN(d) ? "—" : d.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
+          const hm = isNaN(d) ? "—" : d.toLocaleTimeString(nahLocale(this._hass, this._config), nahDt(this._hass, { hour: "2-digit", minute: "2-digit" }));
           const bits = [devEv ? null : e.label, kind, e.property_name].filter((v, i, a) => v && v !== who && a.indexOf(v) === i);
           const leading = NAH_ICON[e.action] || NAH_ICON[method] || (e.kind ? (NAH_KIND_ICON[e.kind] || NAH_KIND_ICON.custom) : NAH_ICON.unknown);
           html += `<li class="row">
@@ -214,9 +219,9 @@ customElements.get("nuki-accesxa-history-card-editor") || customElements.define(
 window.customCards = window.customCards || [];
 if (!window.customCards.some((c) => c.type === "nuki-accesxa-history-card")) {
   window.customCards.push({
-    type: "nuki-accesxa-history-card", name: "Nuki Accès XA — Historique", preview: true,
+    type: "nuki-accesxa-history-card", name: "Nuki Accès XA — History / Historique", preview: true,
     documentationURL: "https://github.com/XAV59213/nuki_accesxa",
-    description: "Historique des passages des profils d'accès : date, heure, intervenant, méthode (code ou empreinte).",
+    description: "History of access passages: date, time, person, method (code or fingerprint). / Historique des passages des profils d'accès : date, heure, intervenant, méthode (code ou empreinte).",
   });
 }
 console.info(`%c NUKI-ACCESXA-HISTORY-CARD %c ${NAH_VERSION} `, "color:#fff;background:#2196f3;font-weight:700", "color:#2196f3;background:#fff");

@@ -13,10 +13,11 @@ from homeassistant.helpers.typing import ConfigType
 
 from . import websocket
 from .api import NukiApi
-from .const import CONF_TOKEN, DOMAIN, STORAGE_VERSION
+from .const import CONF_PROP_ID, CONF_TOKEN, DOMAIN, STORAGE_VERSION
 from .coordinator import NukiLocationCoordinator
 from .data import NukiConfigEntry, NukiRuntimeData
 from .frontend import async_register_cards
+from .hygiene import stale_unique_ids
 from .lock_coordinator import NukiLockCoordinator
 from .realtime import async_remove_realtime, async_setup_realtime
 from .services import async_setup_services
@@ -47,21 +48,24 @@ async def async_setup_entry(hass: HomeAssistant, entry: NukiConfigEntry) -> bool
     await async_setup_realtime(hass, entry)  # option webhooks (désactivée par défaut)
     locks.update_interval = locks.target_interval()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    _async_remove_stale_profile_entities(hass, entry)
+    _async_remove_stale_entities(hass, entry)
     return True
 
 
 _PROFILE_UID = re.compile(r"^.+_profile_([0-9a-f]{8})_(?:status|enabled)$")
 
 
-def _async_remove_stale_profile_entities(hass: HomeAssistant, entry: NukiConfigEntry) -> None:
-    """Supprime les entités des profils retirés de la configuration."""
+def _async_remove_stale_entities(hass: HomeAssistant, entry: NukiConfigEntry) -> None:
+    """Retire du registre les entités des profils, logements et serrures retirés de la configuration."""
     main = entry.runtime_data.main
-    valid = {prof.id for p in main.properties for prof in main.profiles_of(p)}
+    valid_profiles = {prof.id for p in main.properties for prof in main.profiles_of(p)}
     registry = er.async_get(hass)
-    for ent in er.async_entries_for_config_entry(registry, entry.entry_id):
+    entries = er.async_entries_for_config_entry(registry, entry.entry_id)
+    stale = set(stale_unique_ids(
+        (ent.unique_id for ent in entries), {p[CONF_PROP_ID] for p in main.properties}, set(main.lock_ids())))
+    for ent in entries:
         match = _PROFILE_UID.match(ent.unique_id or "")
-        if match and match.group(1) not in valid:
+        if ent.unique_id in stale or (match and match.group(1) not in valid_profiles):
             registry.async_remove(ent.entity_id)
 
 

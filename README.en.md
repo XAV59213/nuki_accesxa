@@ -1,0 +1,616 @@
+[🇫🇷 Français](README.md) · **🇬🇧 English**
+
+![Nuki Accès XA — banner](docs/images/banner.jpg)
+
+[![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz) [![Quality Scale self-assessment](https://img.shields.io/badge/Quality%20Scale%20(self--assessment)-43%20done%20%2F%205%20todo%20%2F%206%20exempt-blue)](custom_components/nuki_accesxa/quality_scale.yaml) [![Release](https://img.shields.io/github/v/release/XAV59213/nuki_accesxa?label=release)](https://github.com/XAV59213/nuki_accesxa/releases/latest) [![Downloads](https://img.shields.io/github/downloads/XAV59213/nuki_accesxa/total)](https://github.com/XAV59213/nuki_accesxa/releases) [![Hassfest](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/hassfest.yaml?branch=main&label=Hassfest&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/hassfest.yaml) [![HACS validation](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/validate.yaml?branch=main&label=HACS%20validation&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/validate.yaml) [![Tests](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/tests.yaml?branch=main&label=Tests&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/tests.yaml) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![Version](https://img.shields.io/badge/VERSION-0.7.0-blue)](CHANGELOG.md) [![Home Assistant](https://img.shields.io/badge/HOME%20ASSISTANT-%3E%3D2026.8.0-41BDF5.svg)](https://www.home-assistant.io) [![Discover my showcase](docs/badges/vitrine-badge-40.svg)](https://xav59213.github.io/forumdomotique/) [![GitHub Stars](https://img.shields.io/github/stars/XAV59213/nuki_accesxa?style=social)](https://github.com/XAV59213/nuki_accesxa/stargazers)
+
+[![Buy Me A Coffee](https://img.buymeacoffee.com/button-api/?text=xav59213&emoji=&slug=xav59213&button_colour=5F7FFF&font_colour=ffffff&font_family=Cookie&outline_colour=000000&coffee_colour=FFDD00)](https://www.buymeacoffee.com/xav59213)
+
+<!-- ha-marketplace:exclude-start -->
+## Via HACS (custom repository)
+
+> [!NOTE]
+> The integration is **not** in HACS' default list nor in the Home Assistant Marketplace: it is added as a **custom repository**.
+
+1. HACS → ⋮ → **Custom repositories** → `https://github.com/XAV59213/nuki_accesxa`, category **Integration**.
+2. Download **Nuki Accès XA**, restart Home Assistant.
+3. **Settings → Devices & services → Add integration → Nuki Accès XA**.
+
+[![Open the repository in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=XAV59213&repository=nuki_accesxa&category=integration)
+
+[![Set up the integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=nuki_accesxa)
+
+**Manual installation**: copy `custom_components/nuki_accesxa` into `config/custom_components/`, then restart.
+<!-- ha-marketplace:exclude-end -->
+
+# Nuki Accès XA
+
+<img src="docs/images/logo.png" alt="Nuki Accès XA logo" height="72">
+
+**Home Assistant** integration to manage the **Nuki Keypad codes** of a **main residence** and of **rental properties**,
+with a **Nuki Smart Lock Pro (5th generation)** and a **Keypad 2 NFC**, through the Nuki Web API.
+
+**Current version:** 0.7.0 · Home Assistant **2026.8.0+** · MIT licence
+
+> Independent project, not affiliated with Nuki Home Solutions. "Nuki" is a trademark of its owner.
+> Not tested with real locking operations: see [Verification status](#verification-status).
+
+## Compatible hardware
+
+| Nuki Smart Lock Pro (5th generation) | Nuki Keypad 2 NFC |
+|:---:|:---:|
+| <img src="docs/images/smart-lock-pro.png" alt="Nuki Smart Lock Pro 5th generation" width="260"> | <img src="docs/images/keypad-2-nfc.png" alt="Nuki Keypad 2 NFC" width="260"> |
+| [Product page](https://nuki.io/en/products/smart-lock-pro-5th-gen) | [Product page](https://nuki.io/en/products/keypad-2-nfc) |
+
+*Images © Nuki Home Solutions.* The Smart Lock Pro has built-in Wi-Fi: no Bridge is needed for the Nuki Web API.
+The other devices of the account are supported too: Smart Lock 1/2/3/4/5, Smart Door and **Nuki Opener**
+(intercom: Ring to Open, continuous mode, doorbell, Keypad codes). Only **Keypad codes** are created and deleted.
+
+## Features
+
+| Area | What it does |
+|---|---|
+| Two property types | **Main residence** (access profiles only) or **Rental property** (stays + profiles), chosen per property |
+| Guest codes | One 6-digit Keypad code per stay, created a few days ahead, valid from arrival to departure (with margins), deleted afterwards |
+| Access profiles | Cleaning, doctor, nurse, caretaker, friends, family, custom: days, time windows, dates, HA calendar |
+| Family | One code **per member** (`person` entities), assigned **locally only**, optional mobile notification |
+| Suspension | Enable/suspend/delete a profile from the options, a service, a switch or the card |
+| Passages | Who came in and when (profiles); **actual arrival** of a guest at the first opening; local history |
+| Address and map | Address + coordinates per property (`zone.home` by default), Google Maps / Waze / Apple Maps links, Leaflet map |
+| Lock | State, door (paired sensor), battery, Keypad, remotes, mode, connection, firmware, activity log; **optional** `lock` entity |
+| Nuki Web API | Full coverage through services: see [docs/API_COVERAGE.en.md](docs/API_COVERAGE.en.md) |
+| All authorizations | App accounts, Keypad codes, **fingerprints** (as a property of a Keypad code), **remotes (Fob)** and NFC badges, Nuki Web account users, listed **read-only** by default (*Authorizations* tab of the card) |
+| French / English | Interface, cards, blueprints and notifications **fully bilingual** (Home Assistant language); French README: [README.md](README.md) |
+| Lovelace cards | Four cards with a visual editor: main (*Authorizations* tab), calendar, geographic map, passage history |
+| Cleaning between stays | The cleaning profile code is scheduled automatically **from departure (+ delay) to the next arrival**, with a latest end time, a maximum duration and a "no next stay" case |
+| Nuki Opener | States (online, Ring to Open, continuous mode), **doorbell** (with ring suppression) from the log, RTO / continuous mode / strike actions **behind an option**, profile Keypad codes on the Opener |
+| Real time (option) | Signed **Nuki webhook** receiver (Nabu Casa or external URL), longer polling while they arrive; requires a **Nuki Advanced API** integration — see [Real time](#real-time-nuki-webhooks) |
+| Blueprints | Low battery, welcome message (and **cleaner** between two stays), access end reminder, refused Keypad attempts, new authorization outside the integration, door left open, door open while locked, remote used, **Opener doorbell** |
+| Assist | A "Summary (Assist)" sensor with a ready-to-read sentence for voice |
+| Security | Token never logged, no person's name sent to Nuki, masked diagnostics, PIN readable by an administrator only |
+
+## Requirements
+
+- A **Nuki Web** account and an **API token** (web.nuki.io → API → API tokens). Scopes: `smartlock`, `smartlock.auth`,
+  `smartlock.log`. **`smartlock.action`** only if you enable the `lock` entity or the `lock_action` service.
+- A Smart Lock Pro 5 (or a compatible lock) with a paired **Keypad 2 NFC**.
+- For a rental: a **Home Assistant calendar** (Airbnb, Booking, Google Calendar, CalDAV…) or an iCal URL.
+
+## Setup
+
+1. Paste the token. The integration lists your locks.
+2. **Property type**: *Main residence* or *Rental property*. Give it a name, choose the lock(s), then (rental) the source
+   calendar. Address and location are optional.
+3. Add more properties or access profiles, then finish.
+
+The type is set **per property**. For different types depending on the lock (for example the house door as a main
+residence and the holiday-home door as a rental), create **one property per lock**.
+
+### Several properties on one lock
+
+This is **supported**: each property keeps its own stays, profiles and codes (distinct `NA-…` names), and the limit of
+190 codes applies to the whole lock. Two simple rules:
+
+- **never declare the same calendar** in two properties of the same lock (the stay would receive two codes);
+- for a house lived in all year round, a single property is enough: do not add a "test" property on the same door.
+
+When you pick a lock already used by another property, the form **warns you once**; submit again to confirm. The entities
+of a property or lock removed from the configuration are **removed from the registry automatically** on reload (no more
+orphan "unavailable" entities).
+
+### Calendar unreachable: guided repair
+
+If a property's booking source stops answering, no code is touched and a **repair** appears
+(*Settings → System → Repairs*). The **Fix** button opens a wizard where you can pick another Home Assistant calendar or
+another iCal URL for that property; the integration then reloads by itself.
+
+### Languages
+
+The interface is **fully bilingual French / English**: setup wizard, entities, states, repairs, actions, Lovelace cards,
+blueprints and notifications. The language follows Home Assistant's (other languages fall back to English); card dates
+follow your region and the 12 h / 24 h format of your profile. Notifications sent by the integration use Home Assistant's
+language; each blueprint offers a *Message language* input (French by default). The French guide is
+[README.md](README.md).
+
+### Choosing the booking source
+
+Home Assistant can read calendars, so the integration takes the calendar of your choice:
+
+- Airbnb, Booking, VRBO… export an **iCal** link: add it to Home Assistant with the **Remote Calendar** integration, then
+  pick the `calendar.*` entity it creates.
+- Google Calendar, CalDAV, Microsoft 365…: pick the `calendar.*` entity directly.
+- Otherwise, paste an iCal URL into the integration.
+
+Events named "Not available", "Blocked", "Indisponible" or "Bloqué" are ignored (blocked days, not stays).
+
+## Scenario 1 — Main residence
+
+You live in the property, no bookings: only **profiles** are used.
+
+1. Add the property as a *Main residence* (the location is `zone.home`).
+2. Create profiles (options → *Add an access profile*):
+   - **Cleaning**: Tuesday and Friday, 09:00–12:00;
+   - **Nurse**: every day, 07:00–08:00;
+   - **Family**: select the relevant `person` entities, each one gets their own code.
+3. The code is only active within its window. A passage is notified and recorded in the history.
+4. On holiday? A switch *suspends* the profile without losing its code; it comes back with one click.
+
+## Scenario 2 — Rental property
+
+1. Add the property as a *Rental property* with its calendar, the default check-in/check-out times (16:00 / 10:00), the
+   margins (30 min before/after) and the number of days before arrival to create the code (2).
+2. Fill in the property's **address** and **coordinates** for the welcome message.
+3. Each stay generates a code; at arrival the `nuki_accesxa_arrival` event is fired, at the first opening with the code
+   `nuki_accesxa_guest_arrived` (actual arrival), at departure `nuki_accesxa_departure`, and the code is deleted.
+4. Add a **Cleaning** profile *driven by a calendar*: it is only active during the events of that calendar (for example
+   the cleaning slot between two stays).
+
+## Access profiles
+
+| Type | Nuki prefix | Typical use |
+|---|---|---|
+| Cleaning | `NA-MEN-` | weekly slots |
+| Doctor | `NA-MED-` | one-off visits |
+| Nurse | `NA-INF-` | every day, short window |
+| Caretaker | `NA-GAR-` | extended access, supervision |
+| Friends | `NA-AMI-` | given period |
+| Family | `NA-FAM-` | one code per person |
+| Custom | `NA-PER-` | everything else |
+| *(guest)* | `NA-VOY-` | a rental stay |
+
+The name sent to Nuki is `NA-<TYPE>-<8 hexadecimal characters>`: **no label, name or address ever leaves Home Assistant**.
+
+- **Scheduling**: weekdays, time window, optional start/end dates, or events of an HA calendar.
+- **Suspension**: the code is disabled at Nuki but kept; a suspended profile without a code is not created.
+- **Deletion**: the code is deleted at Nuki. A removed date triggers a rebuild (delete then recreate, same code) because the
+  API cannot erase a date.
+- **History**: every successful passage is recorded locally (last 200) and fires `nuki_accesxa_profile_access`.
+- **Limit**: at most 190 Keypad codes (the hardware accepts 200); beyond that, creations are deferred and a repair is
+  raised.
+- **Devices**: per property, choose which locks / Openers receive the profile codes (*Options → Cleaning between stays &
+  devices*). By default all the property's devices; profile codes are removed from unchecked devices.
+
+## Existing accesses imported as profiles
+
+Your codes, fingerprints, app accounts, remotes and NFC badges **already created at Nuki** (app or Nuki Web) show up as
+"imported" profiles, with nothing to reconfigure:
+
+- **Main card**: *Existing accesses (imported from Nuki)* section under the visitors, with the name (administrators;
+  option *Show authorization names*, on by default), the type, the **fingerprints** of a Keypad code (count and names),
+  the schedule, the state (active, disabled, scheduled, expired) and the last passage.
+- **Sensors**: one *Existing access \<label\>* sensor per Keypad code, app account or NFC badge (remotes keep their
+  *Remote* sensor); state = the access state, attributes = type, fingerprints, schedule, last passage, number of tracked
+  passages, adopted profile type and person. **Never the code.**
+- **History**: each use is attached to the access (Nuki log line carrying its `authId`, or `lastActiveDate` advancing)
+  and visible in the *History* card by administrators.
+- **Adopt** (administrators): *Adopt* button of an access, or the `adopt_authorization` service; it is associated with a
+  **profile type** (family, cleaning, friends…) and/or a Home Assistant **person**. The adoption is only stored in Home
+  Assistant: nothing is renamed, recreated or sent to Nuki. *Release* removes the adoption.
+- **Safety**: an imported access is **never deleted by the rotation** (only codes prefixed `NA-` are, and every adopted
+  access is excluded from each deletion plan). Enabling, disabling or deleting an existing access remains subject to the
+  option *Allow … existing authorizations* (off by default) and to a confirmation.
+- **Option**: *Show existing Nuki accesses as profiles* (on by default; card: `show_imported: false` to hide the section).
+
+![Imported existing accesses — fictitious data](docs/images/profils-importes-light.png)
+*"Existing accesses" section (fictitious data): codes with fingerprints, badge, remote, app accounts, adoption.*
+
+![Adopt an existing access — fictitious data](docs/images/profils-importes-adopter.png)
+
+## Cleaning between stays
+
+For a **rental property**, *Options → Cleaning between stays & devices* links a profile (usually *Cleaning*,
+`NA-MEN-…`) to the bookings:
+
+| Setting | Effect |
+|---|---|
+| Enable | the profile no longer follows its weekly schedule: its code is valid **between two stays** |
+| Delay after departure | slot start = departure time + delay (0 by default) |
+| Latest end time | cuts the slot (same day, or the next day if that time has already passed) |
+| Maximum duration | 12 h by default |
+| No next stay | do nothing (default) or open a fixed-length slot (4 h by default) |
+
+Same safeguards as the other profiles: 6-digit code kept, created a few days ahead, 190-code limit, deletion after the
+slot. Slots appear **in green** in the calendar card (🧹), passages in the history card ("Cleaning between stays"). The
+`nuki_accesxa_code_created` event carries `turnover: true`: the **Welcome message** blueprint, set to *Cleaning between
+stays*, notifies the cleaner (code, address, slot).
+
+## Nuki Opener
+
+An Opener (type 2) appears like the locks, labelled "(Opener)" in the configuration.
+
+- **Ring to Open** and **Continuous mode** `binary_sensor`s; detailed state (`online`, `ring_to_open_active`, `open`…). The
+  Opener is powered by the intercom: **no battery** (empty sensor).
+- Log: **doorbell** (action 224) with *ring suppression* (`openerLog.flagDoorbellSuppression`) and the source;
+  `nuki_accesxa_ring` event (after the first cycle), local history, *Doorbell* blueprint.
+- Actions **disabled by default** (option *Allow Opener actions*): Ring to Open and Continuous mode switches, *Open
+  (electric strike)* button, `opener_action` service, buttons in the card (administrators). The `lock` entity and the
+  `lock_action` service refuse an Opener (action codes do not mean the same thing).
+- Keypad codes (type 13): a Keypad paired with the Opener receives the profile codes like a lock; a guest opening with
+  the Keypad counts as **actual arrival**.
+
+## Real time (Nuki webhooks)
+
+**What is possible.** Nuki offers *decentral webhooks* (`/api/decentralWebhook`): on every state change, new log entry,
+authorization or configuration change, Nuki sends a signed POST (`X-Nuki-Signature-SHA256`, HMAC-SHA256 of the body with
+the secret received at registration).
+
+**What is not possible with a plain token.** Registration requires the OAuth scope `webhook.decentral`, reserved for
+**Nuki Advanced API** integrations validated by Nuki (OAuth2 *code* flow). An API token created in Nuki Web does not have
+it: Nuki answers **401**. In that case the integration shows *Not authorized (Advanced API required)*, opens a repair and
+**carries on by polling** — nothing else changes.
+
+When the option is enabled (*Options → General settings*, off by default):
+
+1. a Home Assistant webhook is created (random id, POST only);
+2. its public address is a **Nabu Casa cloudhook** if a subscription is active, otherwise Home Assistant's **external
+   HTTPS** URL;
+3. the integration tries to register it at Nuki (`DEVICE_STATUS`, `DEVICE_CONFIG`, `DEVICE_LOGS`, `DEVICE_AUTHS`);
+4. every message is **verified** before any processing (otherwise 401): a `DEVICE_STATUS` updates the state without an
+   API call, the others trigger a targeted re-read;
+5. as long as messages arrive (or less than 26 h after registration), background polling goes to 30 min; it is
+   **never removed** (Nuki only relays changes made in the app at the daily synchronization).
+
+*Manual mode*: if you registered the webhook yourself (OAuth tool of an Advanced API integration), paste the secret in the
+options: the integration simply receives and verifies. The webhook is removed when the option is turned off or the
+integration deleted. The **Nuki webhooks** diagnostic sensor shows the state, the last message, the received/rejected
+counts — never the URL or the secret.
+
+## Family and map
+
+A **Family** profile applies to `person` entities: **each member has their own code**, assigned and displayed **locally**.
+If you enable the notification, the member gets a message on their phone (`notify.mobile_app_*`) at every passage.
+
+The **map** (Leaflet + OpenStreetMap, loaded on demand with an integrity check from unpkg) shows the properties and the
+position of linked members. Offline, the coordinates list and the links remain available.
+The map section of the main card is collapsible; the dedicated card has its own visual editor.
+
+## Lovelace cards
+
+The cards are registered automatically (files served under `/nuki_accesxa_static/…`), with no manual resource to add.
+
+```yaml
+# Main card: lock, stay, visitors, collapsible map, log
+type: custom:nuki-accesxa-card
+property: ma_maison          # optional: property id
+show_map: true
+show_profiles: true
+activity_count: 5
+```
+
+```yaml
+# Calendar: stays as bands, profile slots in another colour
+type: custom:nuki-accesxa-calendar-card
+entities:
+  - calendar.reservations_exemple   # the property's calendar entity
+show_profiles: true
+show_occupancy: true
+```
+
+```yaml
+# Map: properties and family
+type: custom:nuki-accesxa-map-card
+properties: [ma_maison]       # empty = all
+show_persons: true
+show_links: true
+zoom: 15
+height: 280
+```
+
+```yaml
+# Passage history of a profile (or of all)
+type: custom:nuki-accesxa-history-card
+property: ma_maison          # optional
+profile: all                 # or a profile id
+limit: 50
+```
+
+## See (and manage) all the lock's authorizations
+
+By default the integration only **touches** the `NA-…` codes it creates, but it **displays** everything the Nuki Web API
+exposes for the lock:
+
+| Category | API source | Visible details |
+|---|---|---|
+| App accounts (type 0) | `GET /smartlock/{id}/auth` | name, active or not, remote access, number of uses, last use, days and times |
+| Keypad codes (type 13) | same | name, active, dates and times, last use; **the code itself is never displayed** |
+| Keypad 2 fingerprints | `fingerprints` property of a Keypad code | count and names (local); see the FAQ |
+| Fob remotes (type 2) | same | name, active, last use, Fob actions; **no battery** in the API; pairing **on the lock** only |
+| NFC badges (type 5) | same | name, active, last use |
+| Nuki Web account users | `GET /account/user` | name (local), **masked** e-mail, number of linked accesses |
+
+The **Authorizations tab** of the main card (visible to administrators) offers filters (category, origin *Nuki Accès XA*
+or *Existing*, state, search by name). Codes managed by the integration (guests, profiles) are marked *Nuki Accès XA* and
+have no manual action. For existing authorizations, the *disable / enable / delete* actions only appear if you turn on,
+in *Options → General settings*, **"Allow enabling, disabling and deleting existing authorizations"**. Each action then
+asks for a confirmation (dialog), applies to **a single** authorization (never in bulk), goes through `confirm_unmanaged`
+and is limited to 5 changes per hour for the switches. Disabling erases nothing; deleting is permanent.
+
+The names of existing accounts, fingerprints and codes stay **in Home Assistant** (option *Show authorization names*);
+they are never sent anywhere else, are absent from the diagnostics, and the activity log attributes them to the
+authorization concerned (`actor_name`, empty for a non-administrator).
+
+## Entities
+
+| Entity | Where | Role |
+|---|---|---|
+| `calendar` Reservations | property | stays (and profile slots) |
+| `sensor` Occupancy, Next arrival, Actual arrival, Current stay | property | rental state |
+| `binary_sensor` Occupied | property | depending on the *occupancy mode* option: after the **actual arrival** (default) or during the calendar window |
+| `sensor` Access *\<profile\>* | profile | `active`, `pending`, `scheduled`, `suspended`, `expired` |
+| `switch` *\<profile\>* | profile | enable / suspend |
+| `sensor` Keypad codes | property / lock | number of codes used (limit 200) |
+| `sensor` Authorizations (total); App accounts, Keypad codes (all), Fingerprints, Remotes, NFC badges | lock | count per category; the `items` attribute lists each authorization (type, origin, state, last use, schedule, fingerprint count) — **never the code** |
+| `sensor` Existing access *\<label\>* | lock | **imported profile**: a Keypad code (with fingerprints), an app account or an NFC badge already at Nuki; state `active`, `disabled`, `scheduled`, `expired`; attributes: fingerprints, schedule, last passage, adopted profile type / person — **never the code** |
+| `sensor` Remote *\<label\>* | lock | last use of a Fob; attributes: enabled, number of openings, linked profile (local link) |
+| `sensor` Summary (Assist) | lock | short sentence ("Lock locked, door closed, battery 82 %…"), in French or English depending on Home Assistant's language |
+| `switch` *\<existing authorization\>* | lock | **only if** the option *Allow … existing authorizations* is on (off by default): enable / disable an app account, a remote or a manual code |
+| `sensor` Lock state, Detailed door state (diagnostic), Door open since, Battery, Mode, Nuki Web connection, Last activity | lock | current state |
+| `binary_sensor` Online, Battery critical, Keypad battery critical, Door sensor battery critical, Charging, Door, Door open while locked | lock | alerts |
+| `sensor` Firmware, Hardware, Configuration, Authorizations, Nuki Web account | lock / account | diagnostics |
+| `lock` Lock | lock | **optional** (option *lock entity*, off by default), requires `smartlock.action`; never for an Opener |
+| `binary_sensor` Ring to Open, Continuous mode | Opener | Opener state |
+| `switch` Ring to Open, Continuous mode; `button` Open (electric strike) | Opener | **only if** the option *Opener actions* is on |
+| `sensor` Nuki webhooks | account | diagnostic: `disabled`, `not_authorized`, `no_url`, `registered`, `active`, `manual`, `error`; last message, counters |
+
+## Events
+
+| Event | When | Main content |
+|---|---|---|
+| `nuki_accesxa_arrival` | start of a stay | property, dates, nights, `location` |
+| `nuki_accesxa_departure` | end of a stay | same |
+| `nuki_accesxa_guest_arrived` | first opening with a stay's code | `arrived`, dates, `location` |
+| `nuki_accesxa_profile_access` | passage of a profile | type, label, member, time, action, `location` |
+| `nuki_accesxa_code_created` | code created at Nuki | type, validity, `location`, `turnover` (cleaning between stays) |
+| `nuki_accesxa_activity` | Nuki log entry | type, action, date, properties concerned |
+| `nuki_accesxa_invalid_code` | refused Keypad attempt (code, fingerprint or badge) | count in the window, methods, timestamps; **never the entered code** |
+| `nuki_accesxa_unmanaged_auth_created` | new authorization outside the integration | type, category; the name only if the display option is on |
+| `nuki_accesxa_door_left_open` | door open longer than the threshold | duration, threshold, lock; once per opening period |
+| `nuki_accesxa_door_locked_open` | door open while the lock is locked | door and lock state |
+| `nuki_accesxa_fob_used` | remote used | id, last use, linked profile; the name only if the display option is on |
+| `nuki_accesxa_ring` | doorbell detected by an Opener | device, time, `suppressed` (ring muted), properties |
+
+`location` contains `address`, `latitude`, `longitude` and `links` (`google_maps`, `waze`, `apple_maps`). Events **never**
+contain the code.
+
+## Services
+
+| Service | Role |
+|---|---|
+| `refresh` / `sync_lock` | restart the synchronization |
+| `cleanup_orphans` | delete orphan guest codes |
+| `get_code` / `regenerate_code` | read / regenerate a stay's code (administrator) |
+| `get_access_info` | code, address and links for a welcome message (administrator) |
+| `create_profile` / `update_profile` / `delete_profile` | manage profiles |
+| `set_profile_enabled` | enable or suspend a profile |
+| `list_profiles` / `get_profile_history` | local read |
+| `adopt_authorization` | attach (or release) an existing Nuki access to a profile type / an HA person, **locally only** |
+| `link_fob` | link (or unlink) a remote to a profile, **locally only** |
+| `lock_action` | lock / unlock / open (**explicit**, `smartlock.action`); refused for an Opener |
+| `opener_action` | Opener: `activate_rto`, `deactivate_rto`, `electric_strike`, `activate_cm`, `deactivate_cm` (option *Opener actions*) |
+| `get_activity_log` / `list_authorizations` | Nuki reads |
+| `create_keypad_code` / `update_authorization` / `delete_authorization` | direct authorization management |
+| `set_lock_config` | lock settings |
+
+Services that read or write a code are **reserved for administrators**.
+
+## Blueprints
+
+Nine automation blueprints are provided in [`blueprints/automation/nuki_accesxa/`](blueprints/automation/nuki_accesxa)
+(HACS does not install blueprints: import them by their address). Names, descriptions and inputs are bilingual, and each
+one has a *Message language* input (French by default).
+
+| Blueprint | Role | Import |
+|---|---|---|
+| Low battery | notifies when the lock or Keypad battery is critical, then reminds every N days | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Flow_battery.yaml) |
+| Welcome message | builds the message (code, address, Google Maps / Waze / Apple Maps links) when the code is created, at arrival or **between two stays for the cleaner**, and hands it to **your** send action | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Fwelcome_message.yaml) |
+| Access end reminder | notifies N days before the end date of an access profile | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Fprofile_expiry_reminder.yaml) |
+| Refused Keypad attempts | alerts after N refused codes, fingerprints or badges within a window (adjustable threshold and duration) | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Finvalid_code.yaml) |
+| New authorization outside the integration | notifies when an account, a code or a badge is created from the Nuki app | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Funmanaged_auth.yaml) |
+| Door left open | notifies when the door stays open longer than the threshold (5 min by default, adjustable) | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Fdoor_left_open.yaml) |
+| Door open while locked | notifies of an unusual state (forced door or sensor to recalibrate) | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Fdoor_locked_open.yaml) |
+| Remote used | triggers a scene, an arrival or a notification when a Fob is used | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Ffob_used.yaml) |
+| Doorbell (Opener) | notification, chime or camera when the intercom rings (option: only if the ring is muted) | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Fring.yaml) |
+
+## Automation examples
+
+All the values below (address, coordinates, identifiers) are **fictitious**.
+
+### Welcome message at the start of the stay
+
+```yaml
+automation:
+  - alias: "Guest welcome message"
+    triggers:
+      - trigger: event
+        event_type: nuki_accesxa_arrival
+    actions:
+      - action: nuki_accesxa.get_access_info
+        data:
+          property_id: "{{ trigger.event.data.property_id }}"
+          reservation_key: "{{ trigger.event.data.reservation_key }}"
+        response_variable: access
+      - action: notify.notify
+        data:
+          message: >-
+            Welcome! Address: {{ access.location.address }}.
+            Keypad code: {{ access.code }}.
+            Directions: {{ access.location.links.google_maps }}
+            (Waze: {{ access.location.links.waze }}).
+```
+
+### A family member has arrived
+
+```yaml
+automation:
+  - alias: "Family member came in"
+    triggers:
+      - trigger: event
+        event_type: nuki_accesxa_profile_access
+        event_data:
+          kind: family
+    actions:
+      - action: notify.mobile_app_exemple
+        data:
+          message: "{{ trigger.event.data.member_name }} came in at {{ now().strftime('%H:%M') }}."
+```
+
+### Test address (demonstration data)
+
+```yaml
+# Example location entered in a property's configuration — fictitious values
+address: "12 rue de l'Exemple, 00000 Ville-Exemple"
+location:
+  latitude: 48.0000
+  longitude: 2.0000
+```
+
+## Screenshots
+
+*Demonstration data, no real information.*
+
+![Cards — light theme](docs/images/cards-light.png)
+
+![Authorizations tab — fictitious data](docs/images/autorisations-light.png)
+*Authorizations tab (fictitious demonstration data): accounts, codes, fingerprints, remotes, NFC badges, origin and state.*
+
+![Cards — dark theme](docs/images/cards-dark.png)
+
+![Property map](docs/images/map-card.png)
+
+![Access history — fictitious data](docs/images/historique-light.png)
+*Passage history card (fictitious demonstration data): date, visitor, method (code, fingerprint, remote or door).*
+
+![Door sensor — fictitious data](docs/images/porte-light.png)
+*Main card (fictitious demonstration data): door open for 8 min, "open and locked" alert.*
+
+![Nuki Opener — fictitious data](docs/images/opener-light.png)
+*Main card of an Opener (fictitious data): Ring to Open active, continuous mode, last doorbell (muted), action buttons
+(option enabled), "Real time" webhook badge.*
+
+![Cleaning between stays — fictitious data](docs/images/menage-calendrier-light.png)
+*Calendar card (fictitious data): stays as bands and cleaning slots between two stays in green.*
+
+## FAQ
+
+**Do I need a Bridge?** Not for a Smart Lock Pro (built-in Wi-Fi). You need one for an older model without Wi-Fi.
+
+**Are my existing codes touched?** No. Only Keypad-type codes whose name starts with `NA-` (configurable prefix) are
+managed; the others are **displayed** (*Authorizations* tab) but never modified or deleted, unless you enable the
+existing-authorizations management option and confirm each action.
+
+**I do not see my app accounts and fingerprints.** They appear in the card's *Authorizations* tab and in the *App
+accounts*, *Keypad codes (all)*, *Fingerprints*, *Remotes* and *NFC badges* sensors. If the list is empty, check that the
+token has the `smartlock.auth` scope; for the account users, the `account` scope (otherwise the user list stays empty,
+without an error).
+
+**What does the API show for fingerprints?** Only the `fingerprints` property of a *Keypad code* (13) authorization: an
+object `{fingerprint id: name}`. There is **no "fingerprint" resource** in the Nuki Web API: no separate list, no last-use
+date or per-fingerprint activation, no adding or deleting a single fingerprint (do it in the Nuki app). For each Keypad
+code the integration therefore shows the **number** of fingerprints (✋ icon) and their (local) names; disabling the code
+also disables its fingerprints. In the activity log, an opening by fingerprint is recognized thanks to the `source` field (2).
+
+**Why does an app account have no code?** Only Keypad codes (type 13) carry a `code`; it is never displayed here anyway.
+
+**How many codes?** The Keypad accepts 200 codes; the integration stops at **190** to keep a margin.
+
+**Why does the code not appear right away?** The Nuki API is asynchronous: a created code becomes visible about 15 to 20 s
+later. The integration waits and avoids duplicates.
+
+**Is a visitor's name sent to Nuki?** No. Nuki only sees `NA-MEN-1a2b3c4d`. Labels and people stay in Home Assistant.
+
+**Can I open my door from Home Assistant?** Only if you enable the `lock` entity (or the `lock_action` service) with a
+token that has the `smartlock.action` scope. It is disabled by default.
+
+**Where do I read a PIN?** Main card (*Show code* button) or `get_code` / `get_access_info`, reserved for administrators.
+
+**How do I get warned about a series of refused codes?** The `nuki_accesxa_invalid_code` event is fired on every refusal
+(code, fingerprint or badge, **never the entered code**). A repair and a notification appear when the threshold is crossed
+(3 refusals in 10 min by default, adjustable in the options). Also import the *Refused Keypad attempts* blueprint.
+
+**What happens if someone creates an access in the Nuki app?** On the next cycle, the `nuki_accesxa_unmanaged_auth_created`
+event is fired, a persistent notification and a repair appear, and the *New authorization outside the integration*
+blueprint can notify you. The integration does not touch it. The first cycle after installation (or after adding a lock)
+emits nothing: it only records the identifiers already present.
+
+**Is the door sensor supported?** Yes, as soon as it is paired (*Nuki Door Sensor* accessory or the sensor built into the
+Smart Lock Pro 5: the API does not tell them apart). You get a door `binary_sensor`, a detailed state sensor, the time the
+opening started, a "door open for X min" alert (threshold in the options, 5 min by default) and a "door open while locked"
+alert. Auto-lock settings are done with the existing `set_lock_config` service. The Web API cannot enable the sensor, set
+its sensitivity or the "door left open" delay. On an installation already in place, the door sensor was disabled by
+default: re-enable it in the entity registry if needed.
+
+**Can I pair a remote (Fob) from Home Assistant?** No: pairing is done on the lock, in the Nuki app. Once paired, the remote
+appears in the *Authorizations* tab (remote icon), with a last-use sensor. The API does **not** expose its battery. A press
+is mostly detected through `lastActiveDate` advancing; the Nuki log often carries a *button* without an id, which does not
+allow telling it apart from the lock body's button. The `link_fob` service associates a remote with a profile (family,
+etc.) only in Home Assistant. The *Remote used* blueprint can start a scene or an arrival.
+
+**Does the integration work offline?** No: it depends on the Nuki Web API (`connectivity: cloud`).
+
+## Troubleshooting
+
+| Symptom | Likely cause | Solution |
+|---|---|---|
+| "Token refused" / authentication repair | expired or revoked token | *Reconfigure* or restart authentication with a new token |
+| Error 403 | missing scope | add `smartlock.auth`, `smartlock.log` (and `smartlock.action` if needed) |
+| Error 429 | too many requests (≈ 100/min) | the integration slows down by itself; increase the intervals |
+| Error 402 / 426 | feature not included in the Nuki Web plan | upgrade the account |
+| Code missing from the Keypad | synchronization has not run yet | wait 20 s, or use the `sync_lock` service |
+| No actual arrival | log not read yet, or opening without a code | check the `smartlock.log` scope; the event comes from the first opening with the stay's code |
+| Empty map | no network to unpkg / OpenStreetMap | the coordinates list and the links remain displayed |
+| "Code limit almost reached" repair | 180 codes or more on the lock (new codes blocked at 190) | delete unused codes in the *Authorizations* tab or the Nuki app |
+| "Calendar unreachable" repair | unreadable calendar or iCal feed (codes left intact) | **Fix** button of the repair: pick another calendar or iCal URL |
+| "Unavailable" entities of a former property | property or lock removed from the configuration | reload the integration: they are removed from the registry automatically |
+
+For a bug report, attach the integration's **diagnostics** (token, address, names and PINs are masked).
+
+## Uninstalling
+
+Delete the integration in *Devices & services*, then the folder or the HACS repository. The `NA-…` codes still present on
+the lock are not deleted automatically: use `cleanup_orphans` **before** removing the integration, or delete them in the
+Nuki app.
+
+## Known limitations
+
+- Nuki webhooks: only with a **Nuki Advanced API** integration (scope `webhook.decentral`); otherwise periodic polling.
+  Changes made in the Nuki app only arrive at the daily synchronization.
+- Opener: `openerAdvancedConfig` is not written (ring suppression, durations); set them in the Nuki app.
+- A Keypad code is not updated instantly (asynchronous API, ≈ 16 s).
+- The map uses third-party services (Leaflet via unpkg, OpenStreetMap tiles) on the browser side.
+- No code creation for locks without a Keypad; days/times are those of the Nuki API.
+- Calendar-driven profiles follow the current or the next event.
+
+## Verification status
+
+- Passing: 254 pure Python tests (`pytest`: modules, API client against a fake server, bilingual translations, cards
+  and blueprints), 6 tests with a **real Home Assistant** (`tests_ha`, simulated Nuki server), `pyflakes`,
+  `node --check` on the cards, JSON/YAML validity, privacy check.
+- **Not run** locally: `hassfest` and `mypy` (GitHub CI runs Hassfest, HACS validation and the tests).
+- Real actions on the lock (lock, unlock, create a code) have **only been exercised in simulation**.
+- The quality scale (`quality_scale.yaml`) is a **self-assessment**, not a certification.
+
+## Privacy and security
+
+The token is never logged nor exposed; it is only stored in the config entry. Codes are kept in Home Assistant's storage
+(held before the API call to recover after a stop), visible only to an administrator. Diagnostics mask the token,
+addresses, coordinates, labels and people. See [SECURITY.md](SECURITY.md).
+
+## Development
+
+```bash
+python -m venv .venv && . .venv/bin/activate
+pip install -r requirements_test.txt pyflakes
+pytest -q
+pyflakes custom_components tests
+
+# Full Home Assistant test bench (setup wizard, startup, repairs):
+pip install -r requirements_test_ha.txt
+python -m pytest tests_ha -q
+```
+
+Documentation: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (French) · [docs/API_COVERAGE.en.md](docs/API_COVERAGE.en.md) ([FR](docs/API_COVERAGE.md)) ·
+[docs/RESEARCH.md](docs/RESEARCH.md) (French) · [CONTRIBUTING.md](CONTRIBUTING.md) · [CHANGELOG.md](CHANGELOG.md).
+
+## Licence
+
+[MIT](LICENSE) © Xavier Descamps (XAV59213). Product images © Nuki Home Solutions.
