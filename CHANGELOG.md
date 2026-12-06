@@ -2,7 +2,7 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 
-## [Unreleased]
+## [0.6.0] — 2026-12-06
 
 ### Ajouté
 - **Temps réel par webhooks Nuki** (option, désactivée par défaut) : récepteur Home Assistant (`webhook`, identifiant

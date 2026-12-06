@@ -1,4 +1,4 @@
-# Auto-évaluation prudente (v0.5.0, 2026-12-06). Intégration personnalisée : aucune certification officielle.
+# Auto-évaluation prudente (v0.6.0, 2026-12-06). Intégration personnalisée : aucune certification officielle.
 # Cible Silver, suivi Gold. Les règles « done » reposent sur la lecture du code et sur les tests de modules purs ;
 # ni hassfest, ni mypy, ni tests Home Assistant n'ont pu être exécutés localement (Home Assistant non installable ici).
 # À confirmer par la CI (hassfest, HACS) puis par des tests avec pytest-homeassistant-custom-component.

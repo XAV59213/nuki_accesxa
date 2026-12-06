@@ -123,7 +123,7 @@ SERVICE_OPENER_ACTION: Final = "opener_action"
 
 CARD_URL_BASE: Final = "/nuki_accesxa_static"
 CARD_FILES: Final = ("nuki-accesxa-map-lib.js", "nuki-accesxa-card.js", "nuki-accesxa-calendar-card.js", "nuki-accesxa-map-card.js", "nuki-accesxa-history-card.js")
-INTEGRATION_VERSION: Final = "0.5.0"
+INTEGRATION_VERSION: Final = "0.6.0"
 PROFILE_HISTORY_MAX: Final = 200
 
 STORAGE_VERSION: Final = 1
