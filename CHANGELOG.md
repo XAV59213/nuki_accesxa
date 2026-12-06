@@ -4,15 +4,16 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Les notes sont rédigées en français ; chaque version porte un **résumé en anglais** (`> 🇬🇧`).
 *Notes are written in French; every version carries an English summary (`> 🇬🇧`).*
 
-## [Non publié]
+## [0.10.0] — 2026-12-06
 
-> 🇬🇧 **Unreleased — a real primary-home mode.** A primary home no longer looks like a rental: no stays, guests or bookings; instead family
+> 🇬🇧 **Released 2026-12-06 — a real primary-home mode.** A primary home no longer looks like a rental: no stays, guests or bookings; instead family
 > presence (from `person` entities), "someone home", last opened by / at, one presence per member, groups Family / Carers / Friends /
 > Services with today's planned visits, last passage, missed visits and out-of-slot passages, an **Access plan** (month and week) instead
 > of the stays calendar, optional notifications (off by default), quick actions (suspend / resume, extend by N days). The card follows the
 > profiles attached to the selected home, created or adopted (adopted ones are full profiles in their group). Clear separation of the two
 > types (badge, device model, entities, blueprints tags, overview grouping); switching type is in Options → *Change a property's type*,
-> with registry migration. No release yet.
+> with registry migration. Note: switching a home to primary removes the guest codes the integration created for stays (they are deleted
+> on the next cycle; the confirmation step says so).
 
 ### Ajouté
 
@@ -37,6 +38,8 @@ Les notes sont rédigées en français ; chaque version porte un **résumé en a
 
 ### Modifié
 
+- **Passer une location en maison principale supprime les codes voyageurs créés par l'intégration** (au cycle suivant ; l'étape de confirmation le
+  rappelle et indique leur nombre). Les profils et les accès existants ne changent pas.
 - Le modèle de l'appareil indique « Maison principale » ou « Location » ; une maison principale ne lit plus aucune réservation.
 - Un accès adopté apparaît dans la carte de sa maison comme un profil complet (plus dans la liste « importés / à adopter »).
 

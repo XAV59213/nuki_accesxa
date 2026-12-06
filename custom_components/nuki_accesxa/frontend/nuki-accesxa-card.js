@@ -1,7 +1,7 @@
 /* Nuki Accès XA — carte principale (serrure, séjour, accès, activité).
  * JS pur (aucune dépendance), thèmes clair/sombre via les variables CSS de Home Assistant.
  * Aucune donnée personnelle : pas de nom de voyageur ; le code n'est lu qu'à la demande, par un administrateur. */
-const NAC_VERSION = "0.9.0";
+const NAC_VERSION = "0.10.0";
 const NAC_I18N = {
   fr: {
     title: "Nuki Accès XA", online: "En ligne", offline: "Hors ligne", battery: "Batterie", keypad: "Keypad",
