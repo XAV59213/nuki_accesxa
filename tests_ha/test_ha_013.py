@@ -27,7 +27,7 @@ from .test_ha_household import _load, home
 from .test_ha_setup import make_entry
 from .test_ha_watch import night_home, setup_home
 
-PIN = re.compile(r"(?<![\d.])[1-9]{6}(?!\d)")  # hors microsecondes d'un horodatage
+PIN = re.compile(r"(?<![\w.])[1-9]{6}(?![\w])")  # ni microsecondes d'un horodatage, ni clé hexadécimale
 DOOR = {"notify_targets": ["notify.mobile_app_tel"], "door_left_open_min": 3, "door_remind_min": 5, "door_remind_max": 2}
 LOCK = str(LOCK_ID)
 
