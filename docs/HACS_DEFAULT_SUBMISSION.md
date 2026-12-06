@@ -5,7 +5,7 @@
 > from his personal account (an organisation account is refused).*
 
 Sources : [Include default repositories](https://www.hacs.xyz/docs/publish/include/) et
-[Integrations](https://www.hacs.xyz/docs/publish/integration/) (re-lues le 6 décembre 2026, pour la préparation de la 0.13.0).
+[Integrations](https://www.hacs.xyz/docs/publish/integration/) (re-lues le 6 décembre 2026, mises à jour après la publication de la 0.13.0).
 
 ## 1. Contrôles de la revue automatique de HACS
 
@@ -15,7 +15,7 @@ Sources : [Include default repositories](https://www.hacs.xyz/docs/publish/inclu
 | Ajout comme dépôt personnalisé | l'intégration s'installe déjà ainsi | ✅ | README, « Via HACS » ; release avec `nuki_accesxa.zip` (`zip_release`) |
 | Action HACS (sans `ignore`) | passe sans erreur ni exception | ✅ | `.github/workflows/validate.yaml` (`hacs/action@main`, `category: integration`, aucun `ignore`) |
 | Action hassfest | présente et au vert | ✅ | `.github/workflows/hassfest.yaml` |
-| Release complète (pas seulement un tag) | au moins une, créée après les actions au vert | ✅ | v0.4.0 à v0.12.1 ; la dernière publiée : v0.12.1 (avec `nuki_accesxa.zip`). La 0.13.0 est **préparée, non publiée** |
+| Release complète (pas seulement un tag) | au moins une, créée après les actions au vert | ✅ | v0.4.0 à v0.13.0 ; la dernière : v0.13.0 (avec `nuki_accesxa.zip`) |
 | Un seul dossier dans `custom_components/` | une intégration par dépôt | ✅ | `custom_components/nuki_accesxa/` |
 | `manifest.json` | `domain`, `documentation`, `issue_tracker`, `codeowners`, `name`, `version` | ✅ | tous présents (`codeowners: ["@XAV59213"]`), plus `categories` (valeurs reconnues) ; aucune clé inconnue |
 | `hacs.json` | au moins un `name` | ✅ | `name`, `zip_release`, `filename`, `homeassistant` (2026.8.0), `hacs` (1.33.0), `render_readme` ; que des clés prises en charge ; pas de `country` (usage mondial) |
@@ -45,8 +45,6 @@ Les contrôles « images » ne s'appliquent qu'aux plugins et aux thèmes.
 
 ## 2. Avant de soumettre (à refaire à chaque fois)
 
-0. **La 0.13.0 est préparée mais non publiée** : tant qu'elle n'est pas publiée, les liens ci-dessous restent ceux de la 0.12.1.
-   Xavier décide de l'étiquette (tag) et de la release ; **la PR ne doit être ouverte qu'après** (liens à jour, actions au vert).
 1. Publier la release la plus récente **après** que Hassfest, la validation HACS et les tests sont au vert sur `main` (une
    release est nécessaire après chaque série de changements : les liens de la PR doivent pointer sur la dernière).
 2. Relever les trois liens (voir §3) et vérifier que l'action HACS n'a **aucun** `ignore`.
@@ -81,14 +79,17 @@ Les contrôles « images » ne s'appliquent qu'aux plugins et aux thèmes.
 
 ## Links
 
-Link to current release: https://github.com/XAV59213/nuki_accesxa/releases/tag/v0.13.0   <!-- à remplacer par la dernière release publiée -->
-Link to successful HACS action (without the `ignore` key): <URL du run « HACS Validate » au vert du commit de la release>
-Link to successful hassfest action (if integration): <URL du run « hassfest » au vert du commit de la release>
+Link to current release: https://github.com/XAV59213/nuki_accesxa/releases/tag/v0.13.0
+Link to successful HACS action (without the `ignore` key): https://github.com/XAV59213/nuki_accesxa/actions/runs/47673849661
+Link to successful hassfest action (if integration): https://github.com/XAV59213/nuki_accesxa/actions/runs/47673853409
 ```
 
-> Les liens de la dernière release publiée à ce jour (v0.12.1, commit `087c9c7`, tous au vert) sont : release
-> `.../releases/tag/v0.12.1`, HACS `.../actions/runs/47663645352`, hassfest `.../actions/runs/47663645386`. **Remplacez-les par
-> ceux de la 0.13.0 une fois publiée.** Ne gardez que des liens vers des exécutions au vert, sans `ignore`.
+> Liens de la v0.13.0 (commit `3a937fb`, tous au vert, sans `ignore`) : release
+> `https://github.com/XAV59213/nuki_accesxa/releases/tag/v0.13.0`, HACS
+> `https://github.com/XAV59213/nuki_accesxa/actions/runs/47673849661`, hassfest
+> `https://github.com/XAV59213/nuki_accesxa/actions/runs/47673853409`. Tests sur le même commit :
+> `https://github.com/XAV59213/nuki_accesxa/actions/runs/47672875973`. Ne gardez que des liens vers des
+> exécutions au vert, sans `ignore`. **Remplacez-les** si une version plus récente est publiée avant l'envoi.
 
 **Description libre (optionnelle, en anglais)** :
 

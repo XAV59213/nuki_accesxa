@@ -4,9 +4,9 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Les notes sont rédigées en français ; chaque version porte un **résumé en anglais** (`> 🇬🇧`).
 *Notes are written in French; every version carries an English summary (`> 🇬🇧`).*
 
-## [0.13.0] — 2026-12-06 *(préparée, non publiée)*
+## [0.13.0] — 2026-12-06
 
-> 🇬🇧 **Prepared 2026-12-06 — not released yet.** Three features. (1) **Door left open** (primary homes and rentals): per-home delay, reminders with
+> 🇬🇧 **Released 2026-12-06.** Three features. (1) **Door left open** (primary homes and rentals): per-home delay, reminders with
 > acknowledge/snooze, a stronger alert when night mode is on, everyone is away, vacation mode is on or a rental is vacant; a binary sensor, a
 > last-opening sensor, an event and notifications through the existing targets; the integration never locks the door by itself. (2) **Automatic cleaning
 > code** (rentals, opt-in): after each departure a Keypad code named `NA-MSJ-…` is valid from departure (+ offset) to the next arrival (− margin), or
