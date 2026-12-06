@@ -4,9 +4,9 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Les notes sont rédigées en français ; chaque version porte un **résumé en anglais** (`> 🇬🇧`).
 *Notes are written in French; every version carries an English summary (`> 🇬🇧`).*
 
-## [Non publié]
+## [0.12.0] — 2026-12-06
 
-> 🇬🇧 **Unreleased — four primary-home watch features** (all optional, off by default, labels and counters only, never a code or a name).
+> 🇬🇧 **Released 2026-12-06 — four primary-home watch features** (all optional, off by default, labels and counters only, never a code or a name).
 > (1) **Photo on every entry**: pick any Home Assistant camera (Frigate optional) and a delay; on each identified entry a snapshot is stored in a private folder with automatic retention
 > (1–90 days), attached to the notification (companion app image), and shown as a thumbnail in the *History* card and the main card activity. Served only through an authenticated view or short-lived
 > signed links (never `/config/www`); Frigate snapshot when available, otherwise `camera.snapshot`; the Frigate clip is not supported. (2) **Night security**: a per-home switch and window; at the start of the night
@@ -14,6 +14,7 @@ Les notes sont rédigées en français ; chaque version porte un **résumé en a
 > stays open more than N minutes; `nuki_accesxa_night` event and a 🏠 blueprint. (3) **Weekly report**: configurable day/time (Sunday 19:00), entries per group/profile, care visits done/planned/missed, out-of-hours and night
 > entries, temporary codes created/used, battery; notification, optional persistent notification, event, sensors, `send_weekly_report` service and a card section. (4) **Predictive battery**: linear-regression estimate of the
 > lock's remaining days and replacement date over 30–90 days, reset on a battery swap, unknown with too little data; reminder N days before and a repair when critical. **The Keypad API gives only a critical flag (no percentage), so there is no Keypad estimate.**
+> **Limits:** the Frigate clip is not supported (snapshot only, otherwise the camera); the night lock needs the door closed and never unlocks; the open-door alert needs a door sensor; the "media" storage makes photos visible in the media browser; rental guest stays are not recorded.
 
 ### Ajouté
 

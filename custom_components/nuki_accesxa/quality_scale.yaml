@@ -1,9 +1,9 @@
-# Auto-évaluation prudente (v0.11.0 — 2026-12-06). Intégration personnalisée : aucune certification officielle.
-# Mesures réelles de cette version : 410 tests (319 tests purs + 91 tests Home Assistant avec
+# Auto-évaluation prudente (v0.12.0 — 2026-12-06). Intégration personnalisée : aucune certification officielle.
+# Mesures réelles de cette version : 477 tests (353 tests purs + 124 tests Home Assistant avec
 # pytest-homeassistant-custom-component, faux serveur Nuki en mémoire, aucun réseau ni jeton réel) ;
-# couverture de lignes combinée 82 % (pytest-cov, tests purs + tests HA) ; mypy 124 erreurs (mode par défaut, non strict) ;
+# couverture de lignes combinée 84 % (pytest-cov, tests purs + tests HA) ; mypy 135 erreurs (mode par défaut, non strict) ;
 # hassfest et validation HACS passent en CI.
-# Silver n'est PAS atteint : seule la règle `test-coverage` (95 % exigés, 82 % mesurés) manque, avec
+# Silver n'est PAS atteint : seule la règle `test-coverage` (95 % exigés, 84 % mesurés) manque, avec
 # `config-flow-test-coverage` (100 % du flux exigés, ~63 % mesurés). Toutes les autres règles Bronze et Silver sont « done » ou « exempt ».
 # Gold : `stale-devices` est maintenant « done » ; restent `dynamic-devices` et `strict-typing`.
 # Décompte : 44 done / 4 todo / 6 exempt (54 règles).
