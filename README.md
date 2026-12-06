@@ -33,7 +33,7 @@ location**, avec une **Nuki Smart Lock Pro (5ᵉ génération)** et un **Keypad 
 **Version actuelle :** 0.12.0 · Home Assistant **2026.8.0+** · licence MIT
 
 > Projet indépendant, non affilié à Nuki Home Solutions. « Nuki » est une marque de son propriétaire.
-> Non testé en conditions réelles de verrouillage : voir [État de la vérification](#état-de-la-vérification).
+> Utilisée sur une Smart Lock Pro réelle. Les tests automatiques du dépôt restent en simulation : voir [État de la vérification](#état-de-la-vérification).
 
 ## Matériel compatible
 
@@ -61,7 +61,7 @@ Les autres appareils du compte sont pris en charge : serrures Smart Lock 1/2/3/4
 | API Nuki Web | Couverture complète par services : voir [docs/API_COVERAGE.md](docs/API_COVERAGE.md) |
 | Toutes les autorisations | Comptes de l'appli, codes Keypad, **empreintes** (comme propriété d'un code Keypad), **télécommandes (Fob)** et badges NFC, utilisateurs du compte Nuki Web, listés **en lecture seule** par défaut (onglet *Autorisations* de la carte) |
 | Français / anglais | Interface, cartes, blueprints et notifications **entièrement bilingues** (langue de Home Assistant) ; README en anglais : [README.en.md](README.en.md) |
-| Cartes Lovelace | Quatre cartes avec éditeur visuel : principale (onglet *Autorisations*), calendrier, carte géographique, historique des passages |
+| Cartes Lovelace | Cinq cartes avec éditeur visuel : principale (onglet *Autorisations*), calendrier, carte géographique, historique des passages, vue d'ensemble (page Statut) |
 | Ménage entre séjours | Le code du profil Ménage est programmé automatiquement **du départ (+ délai) à l'arrivée suivante**, avec heure de fin au plus tard, durée maximale et cas « pas de séjour suivant » |
 | Nuki Opener | États (en ligne, Ring to Open, mode continu), **sonnerie** (avec suppression de sonnerie) depuis le journal, actions RTO / mode continu / gâche **derrière une option**, codes Keypad des profils sur l'Opener |
 | Temps réel (option) | Récepteur de **webhooks Nuki** signés (Nabu Casa ou URL externe), sondage allongé tant qu'ils arrivent ; exige une intégration **Nuki Advanced API** — voir [Temps réel](#temps-réel-webhooks-nuki) |
@@ -829,7 +829,7 @@ supprimez-les dans l'application Nuki.
   flux, réauthentification, notifications et événements, WebSocket, révélation des codes), `pyflakes`,
   `node --check` sur les cartes, validité JSON/YAML, contrôle de confidentialité.
 - Couverture de lignes mesurée : 84 % (objectif Silver : 95 %, **pas atteint**) ; `mypy` : 135 erreurs, `strict-typing` reste à faire. `hassfest` et la validation HACS tournent en CI.
-- Les actions réelles sur la serrure (verrouiller, déverrouiller, créer un code) n'ont été **exercées qu'en simulation**.
+- Les tests automatiques n'exercent les actions réelles sur la serrure (verrouiller, déverrouiller, créer un code) **qu'en simulation**. L'intégration est néanmoins utilisée sur une Smart Lock Pro réelle.
 - L'échelle de qualité (`quality_scale.yaml`) est une **auto-évaluation**, pas une certification.
 
 ## Confidentialité et sécurité

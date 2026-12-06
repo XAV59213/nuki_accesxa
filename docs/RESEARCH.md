@@ -10,7 +10,8 @@ Dépôts clonés (`--depth 1`, le 03/12/2026) dans `/workspace/research/` : `hom
 - **Codes** (`codegen.py`) : générateurs « 4 derniers chiffres du téléphone », date, UID aléatoire. Piège documenté dans le code : **Booking.com a cessé de publier le téléphone fin sept. 2026** → retomber sur un code non dérivé du téléphone.
 - **Architecture** : très mûre (allocator, registry, réconciliation sans état, protected store, check-in tracking, repairs, diagnostics) ≈ 50 k lignes : trop lourde à copier, mais bonne source d'idées (code stocké en Store avant l'appel, protection du séjour en cours, repairs).
 - **Réutilisable** : *idées* et regex de nommage ; code possible sous Apache-2.0 (conserver l'en-tête SPDX/copyright Andrew Grimberg, mention des modifications, fichier NOTICE si besoin). Aucun code copié dans Nuki Accès XA : implémentation propre.
-- **Manques pour nous** : dépend de Keymaster (qui ne gère pas Nuki) ; aucune notion de limite de 200 codes ; pas d'API Nuki.
+- **Manques pour nous** (au 3 décembre 2026, date du clonage) : le projet était surtout pensé avec Keymaster (qui ne gère pas Nuki) ; aucune notion de limite de 200 codes ; pas d'API Nuki.
+- **Mise à jour (6 décembre 2026)** : le README actuel documente aussi un mode **sans Keymaster** (« Using Door Codes Without Keymaster »). Toujours pas d'API Nuki ni de plafond de 200 codes.
 
 ## 2. msdevio/nuki_pro (MIT, © 2026 msdevio)
 - Intégration `cloud_polling` pour Smart Lock 5 : API Nuki Web (jeton Bearer) + MQTT local optionnel. Dans le store HACS par défaut.
@@ -18,7 +19,8 @@ Dépôts clonés (`--depth 1`, le 03/12/2026) dans `/workspace/research/` : `hom
 - Entités : un *switch* « Access <nom> » par autorisation (y compris codes Keypad, **code jamais exposé**), événement « Activity » depuis le log (nom, déclencheur, source code/empreinte, codes refusés).
 - **Réutilisable (MIT)** : structure du client et du mapping d'erreurs (réécrit ici), tables de correspondance log (action/trigger/state), idée de ne pas exposer les codes. Conserver l'avis de copyright MIT si du code est repris textuellement.
 - **Chevauchement** : fait déjà serrure + accessoires ; Nuki Accès XA ne doit **pas** recréer les entités serrure (cohabitation : l'utilisateur garde nuki_pro/Matter pour lock/unlock).
-- **Manques** : aucune logique de réservation ni de cycle de vie de codes ; création de codes à la main seulement.
+- **Manques** (au 3 décembre 2026, date du clonage) : aucune logique de réservation ni de cycle de vie de codes ; la documentation alors lue décrivait une création de codes à la main.
+- **Mise à jour (6 décembre 2026)** : le README actuel documente un service `nuki_pro.create_keypad_code` (création d'un code Keypad avec jours et horaires). Ce n'est donc plus seulement une création « à la main » dans l'interface ; il n'y a toujours pas de cycle de vie lié à un calendrier de réservations.
 
 ## 3. kvj/hass_nuki_ng (MIT, © 2021 Konstantin)
 - Bridge local (HTTP + webhook HA pour callbacks) + Web API facultative (`web_url = https://api.nuki.io…`). Bridge **non compatible 5ᵉ génération** → inutilisable pour une Pro 5.

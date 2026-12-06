@@ -33,7 +33,7 @@ with a **Nuki Smart Lock Pro (5th generation)** and a **Keypad 2 NFC**, through 
 **Current version:** 0.12.0 · Home Assistant **2026.8.0+** · MIT licence
 
 > Independent project, not affiliated with Nuki Home Solutions. "Nuki" is a trademark of its owner.
-> Not tested with real locking operations: see [Verification status](#verification-status).
+> Used on a real Smart Lock Pro. The repository's automated tests still run in simulation: see [Verification status](#verification-status).
 
 ## Compatible hardware
 
@@ -61,7 +61,7 @@ The other devices of the account are supported too: Smart Lock 1/2/3/4/5, Smart 
 | Nuki Web API | Full coverage through services: see [docs/API_COVERAGE.en.md](docs/API_COVERAGE.en.md) |
 | All authorizations | App accounts, Keypad codes, **fingerprints** (as a property of a Keypad code), **remotes (Fob)** and NFC badges, Nuki Web account users, listed **read-only** by default (*Authorizations* tab of the card) |
 | French / English | Interface, cards, blueprints and notifications **fully bilingual** (Home Assistant language); French README: [README.md](README.md) |
-| Lovelace cards | Four cards with a visual editor: main (*Authorizations* tab), calendar, geographic map, passage history |
+| Lovelace cards | Five cards with a visual editor: main (*Authorizations* tab), calendar, geographic map, passage history, overview (Status page) |
 | Cleaning between stays | The cleaning profile code is scheduled automatically **from departure (+ delay) to the next arrival**, with a latest end time, a maximum duration and a "no next stay" case |
 | Nuki Opener | States (online, Ring to Open, continuous mode), **doorbell** (with ring suppression) from the log, RTO / continuous mode / strike actions **behind an option**, profile Keypad codes on the Opener |
 | Real time (option) | Signed **Nuki webhook** receiver (Nabu Casa or external URL), longer polling while they arrive; requires a **Nuki Advanced API** integration — see [Real time](#real-time-nuki-webhooks) |
@@ -826,7 +826,7 @@ Nuki app.
   reauthentication, notifications and events, WebSocket, code reveal), `pyflakes`,
   `node --check` on the cards, JSON/YAML validity, privacy check.
 - Measured line coverage: 84% (Silver target: 95%, **not reached**); `mypy`: 135 errors, `strict-typing` still to do. `hassfest` and HACS validation run in CI.
-- Real actions on the lock (lock, unlock, create a code) have **only been exercised in simulation**.
+- Automated tests exercise real actions on the lock (lock, unlock, create a code) **only in simulation**. The integration is nevertheless used on a real Smart Lock Pro.
 - The quality scale (`quality_scale.yaml`) is a **self-assessment**, not a certification.
 
 ## Privacy and security
