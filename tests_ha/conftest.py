@@ -38,6 +38,15 @@ class FakeNuki:
     async def request(self, method: str, path: str, *args: Any, **kwargs: Any) -> Any:
         if method != "GET":
             self.writes.append((method, path))
+            if method == "PUT" and path == "/smartlock/auth":  # le faux serveur applique tout de suite l'écriture
+                payload = kwargs.get("payload") or {}
+                self.auths.append({
+                    "id": f"{len(self.auths) + 1:024x}", "authId": 100 + len(self.auths), "type": 13, "enabled": True,
+                    "name": payload.get("name"), "code": payload.get("code"), "lockCount": 0,
+                    "allowedFromDate": payload.get("allowedFromDate"), "allowedUntilDate": payload.get("allowedUntilDate"),
+                })
+            elif method == "DELETE":
+                self.auths = [a for a in self.auths if not path.endswith(f"/{a['id']}")]
             return None
         if path == "/smartlock":
             return [smartlock()]
@@ -62,3 +71,64 @@ def fake_nuki():
 @pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations):
     yield
+
+
+ICS_TEXT = (
+    "BEGIN:VCALENDAR\r\nVERSION:2.0\r\n"
+    "BEGIN:VEVENT\r\nDTSTART;VALUE=DATE:20261220\r\nDTEND;VALUE=DATE:20261225\r\nSUMMARY:Reserved\r\nUID:a1@test\r\nEND:VEVENT\r\n"
+    "BEGIN:VEVENT\r\nDTSTART;VALUE=DATE:20270105\r\nDTEND;VALUE=DATE:20270108\r\nSUMMARY:Reserved\r\nUID:a2@test\r\nEND:VEVENT\r\n"
+    "END:VCALENDAR\r\n"
+)
+
+
+class FakeCalendars:
+    """Faux service ``calendar.get_events`` : les événements sont modifiables d'un test à l'autre."""
+
+    def __init__(self) -> None:
+        self.events: dict[str, list[dict[str, Any]]] = {}
+        self.calls = 0
+
+    async def handler(self, call: Any) -> dict[str, Any]:
+        from homeassistant.exceptions import HomeAssistantError
+
+        self.calls += 1
+        out: dict[str, Any] = {}
+        for entity_id in call.data["entity_id"] if isinstance(call.data["entity_id"], list) else [call.data["entity_id"]]:
+            if entity_id not in self.events:
+                raise HomeAssistantError(f"Entity {entity_id} not found")
+            out[entity_id] = {"events": self.events[entity_id]}
+        return out
+
+
+@pytest.fixture
+async def fake_calendars(hass):
+    from homeassistant.core import SupportsResponse
+    from homeassistant.setup import async_setup_component
+
+    # Le composant « calendar » (chargé par la plateforme de l'intégration) enregistre son propre get_events :
+    # on l'installe d'abord, puis on le remplace par le faux service.
+    assert await async_setup_component(hass, "calendar", {})
+    cal = FakeCalendars()
+    hass.services.async_register("calendar", "get_events", cal.handler, supports_response=SupportsResponse.ONLY)
+    return cal
+
+
+class Clock:
+    """Avance l'horloge de Home Assistant (``dt_util.utcnow``) sans figer la boucle asyncio (les ``sleep`` restent réels)."""
+
+    def __init__(self) -> None:
+        from datetime import timedelta
+
+        self.offset = timedelta(0)
+
+    def advance(self, delta: Any) -> None:
+        self.offset += delta
+
+
+@pytest.fixture
+def clock():
+    from homeassistant.util import dt as dt_util
+
+    c, real = Clock(), dt_util.utcnow
+    with patch("homeassistant.util.dt.utcnow", side_effect=lambda: real() + c.offset):
+        yield c

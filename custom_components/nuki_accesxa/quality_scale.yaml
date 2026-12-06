@@ -1,8 +1,12 @@
-# Auto-évaluation prudente (v0.8.0, 2026-12-06). Intégration personnalisée : aucune certification officielle.
-# Cible Silver, suivi Gold. Les règles « done » reposent sur la lecture du code et sur les tests de modules purs ;
-# ni hassfest, ni mypy, ni tests Home Assistant n'ont pu être exécutés localement (Home Assistant non installable ici).
-# À confirmer par la CI (hassfest, HACS) puis par des tests avec pytest-homeassistant-custom-component.
-# Décompte : 43 done / 5 todo / 6 exempt (54 règles).
+# Auto-évaluation prudente (non publiée, après v0.8.0 — 2026-12-06). Intégration personnalisée : aucune certification officielle.
+# Mesures réelles de cette version : 302 tests (271 tests purs + 31 tests Home Assistant avec
+# pytest-homeassistant-custom-component, faux serveur Nuki en mémoire, aucun réseau ni jeton réel) ;
+# couverture de lignes combinée 74 % (pytest-cov, tests purs + tests HA) ; mypy 113 erreurs (mode par défaut, non strict) ;
+# hassfest et validation HACS passent en CI.
+# Silver n'est PAS atteint : seule la règle `test-coverage` (95 % exigés, 74 % mesurés) manque, avec
+# `config-flow-test-coverage` (100 % du flux exigés, ~63 % mesurés). Toutes les autres règles Bronze et Silver sont « done » ou « exempt ».
+# Gold : `stale-devices` est maintenant « done » ; restent `dynamic-devices` et `strict-typing`.
+# Décompte : 44 done / 4 todo / 6 exempt (54 règles).
 rules:
   action-setup:
     status: done
@@ -21,7 +25,7 @@ rules:
     comment: "`config_flow.py` : jeton → type de logement → logement (→ profils) ; options (logements, profils, réglages) ; reauth et reconfigure. Constat structurel, pas preuve de couverture."
   config-flow-test-coverage:
     status: todo
-    comment: "Aucun test Home Assistant (`pytest-homeassistant-custom-component`) : le flux n'a été vérifié que par relecture et par les tests de modules purs. À faire avant de revendiquer Silver."
+    comment: "Tests HA (`tests_ha/test_ha_flows.py`, `test_ha_setup.py`) : étape jeton (invalid_auth, cannot_connect, aucune serrure puis reprise), entrée unique, source de calendrier obligatoire, réauthentification, reconfiguration, avertissement de serrure partagée, import guidé (aperçu, source illisible, doublon, retour, abandon). Couverture mesurée de `config_flow.py` : ~63 % ; les étapes de profils, ménage et réglages ne sont pas encore testées : la règle exige 100 %."
   dependency-transparency:
     status: exempt
     comment: "`requirements: []` : aucune bibliothèque externe, le client Nuki (`api.py`) utilise l'`aiohttp` de Home Assistant."
@@ -90,16 +94,16 @@ rules:
     comment: "`PARALLEL_UPDATES` : 0 pour les capteurs (coordinateur), 1 pour `lock` et `switch` (écritures)."
   reauthentication-flow:
     status: done
-    comment: "`async_step_reauth` / `reauth_confirm` ; déclenché par `ConfigEntryAuthFailed` et par un 401 sur un service. Non couvert par un test HA."
+    comment: "`async_step_reauth` / `reauth_confirm` ; déclenché par `ConfigEntryAuthFailed` et par un 401 sur un service. Couvert par un test HA (jeton refusé puis accepté, entrée mise à jour)."
   test-coverage:
     status: todo
-    comment: "114 tests de modules purs et du client API (faux serveur local). Les plateformes, coordinateurs et flux n'ont aucun test avec Home Assistant ; l'objectif de 95 % n'est pas atteint."
+    comment: "302 tests (271 purs + 31 Home Assistant). Couverture de lignes combinée mesurée : 74 % (coordinator.py ~50 %, services.py ~43 %, realtime.py ~30 %). L'objectif Silver de 95 % n'est pas atteint : la règle reste à faire."
   devices:
     status: done
     comment: "Un appareil par logement et un par serrure (`DeviceInfo` construit avec ses champs, sans accès de type dict)."
   diagnostics:
     status: done
-    comment: "`diagnostics.py` : jeton, URL iCal, calendriers, identifiants de serrure, noms, codes, adresses, coordonnées et personnes liées sont masqués (`async_redact_data`). Pas de test HA."
+    comment: "`diagnostics.py` : jeton, URL iCal, calendriers, identifiants de serrure, noms, codes, adresses, coordonnées et personnes liées sont masqués (`async_redact_data`). Un test HA vérifie qu'aucun code Keypad (importé ou créé) n'apparaît dans les diagnostics, les états, les attributs, les événements ni les journaux de l'intégration."
   discovery:
     status: exempt
     comment: "Service cloud : aucune découverte réseau possible."
@@ -155,8 +159,8 @@ rules:
     status: done
     comment: "`ir.async_create_issue` (liées à l'entrée) : calendrier injoignable, aucun Keypad, suppression massive bloquée, limite de codes ; nettoyées à chaque cycle."
   stale-devices:
-    status: todo
-    comment: "Les entités de profils supprimés sont retirées au chargement ; les appareils d'un logement supprimé ne sont pas encore retirés du registre."
+    status: done
+    comment: "`__init__.py` : au chargement, les appareils de logements, de serrures ou de comptes qui ne sont plus dans la configuration sont retirés du registre ; `async_remove_config_entry_device` n'autorise la suppression manuelle que d'un appareil devenu inutile (tests HA + test pur `device_is_current`)."
   async-dependency:
     status: done
     comment: "Aucune dépendance synchrone : client `aiohttp` asynchrone."
@@ -165,4 +169,4 @@ rules:
     comment: "`async_get_clientsession(hass)` est passé à `NukiApi`."
   strict-typing:
     status: todo
-    comment: "`mypy.ini` (strict) fourni mais NON exécuté : Home Assistant ne s'installe pas dans l'environnement de développement actuel. Aucune revendication tant que mypy n'est pas passé en CI."
+    comment: "`mypy.ini` fourni ; mypy a été exécuté sur le paquet (Home Assistant installé dans l'environnement de test) : 113 erreurs en mode par défaut (nuki_map.py, coordinator.py, websocket.py…). Aucune revendication tant que mypy strict n'est pas propre et exécuté en CI."

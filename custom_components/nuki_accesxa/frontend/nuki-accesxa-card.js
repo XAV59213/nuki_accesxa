@@ -10,7 +10,7 @@ const NAC_I18N = {
     confirm_unlatch: "Ouvrir le loquet de la porte ?", yes: "Oui, ouvrir", cancel: "Annuler",
     current_stay: "Séjour en cours", next_stay: "Prochain séjour", no_stay: "Aucun séjour à venir",
     planned_arrival: "Arrivée prévue", real_arrival: "Arrivée réelle", departure: "Départ", nights: "nuit(s)",
-    code: "Code", show_code: "Afficher le code", hide_code: "Masquer", code_status: "État du code",
+    code: "Code", show_code: "Afficher le code", hide_code: "Masquer", copy_code: "Copier le code", copied: "Code copié", code_hint: "Visible 30 s, puis masqué de nouveau.", code_status: "État du code",
     accesses: "Accès", keypad_codes: "Codes Keypad", activity: "Activité récente", no_activity: "Aucune activité récente",
     loading: "Chargement…", err: { no_code: "Aucun code pour ce séjour", not_found: "Logement introuvable" }, error: "Erreur", not_found: "Logement ou serrure introuvable", not_yet: "pas encore",
     door: "Porte", lock_state: "Serrure", optimistic: "confirmation en cours…", admin_only: "Réservé aux administrateurs",
@@ -62,7 +62,7 @@ const NAC_I18N = {
     confirm_unlatch: "Unlatch the door?", yes: "Yes, unlatch", cancel: "Cancel",
     current_stay: "Current stay", next_stay: "Next stay", no_stay: "No upcoming stay",
     planned_arrival: "Planned arrival", real_arrival: "Actual arrival", departure: "Departure", nights: "night(s)",
-    code: "Code", show_code: "Show code", hide_code: "Hide", code_status: "Code status",
+    code: "Code", show_code: "Show code", hide_code: "Hide", copy_code: "Copy code", copied: "Code copied", code_hint: "Visible for 30 s, then masked again.", code_status: "Code status",
     accesses: "Accesses", keypad_codes: "Keypad codes", activity: "Recent activity", no_activity: "No recent activity",
     loading: "Loading…", err: { no_code: "No code for this stay", not_found: "Property not found" }, error: "Error", not_found: "Property or lock not found", not_yet: "not yet",
     door: "Door", lock_state: "Lock", optimistic: "confirming…", admin_only: "Administrators only",
@@ -261,6 +261,7 @@ class NukiAccesXaCard extends HTMLElement {
         ${r.fingerprint_names && r.fingerprint_names.length ? `<div class="muted">${I.fp_names} : ${nacEsc(r.fingerprint_names.join(", "))}</div>` : ""}
         <div class="muted">${t.last_pass} : ${r.last_pass ? nacEsc(this._fmt(r.last_pass)) : t.no_pass}${r.passes ? ` · ${r.passes} ${I.passes}` : ""}</div>
         <div class="chips"><span class="chip"><ha-icon icon="mdi:cloud-download-outline"></ha-icon>${I.badge}</span>${fp}${kind}${who}</div>
+        ${r.has_code && this._canReveal(admin, this._data?.reveal_allowed) ? `<div class="row"><span>${t.code}</span>${this._eyeHtml(t, "auth", r.auth_id, "")}</div>` : ""}
         ${admin ? `<div class="pbtn"><button class="sec" data-act="adopt" data-id="${nacEsc(r.auth_id)}" ${this._busy ? "disabled" : ""}><ha-icon icon="mdi:account-arrow-right"></ha-icon> ${r.adopted ? I.edit : I.adopt}</button>${r.adopted ? `<button class="sec" data-act="adopt_release" data-id="${nacEsc(r.auth_id)}" ${this._busy ? "disabled" : ""}>${I.release}</button>` : ""}</div>` : ""}</div>`;
     }).join("") + `</div>`;
     if (admin && this._adopt) {
@@ -308,15 +309,39 @@ class NukiAccesXaCard extends HTMLElement {
     M.mount(el, pts, { zoom: 15, height: 220, dark: !!this._hass?.themes?.darkMode, t }).then((h) => { this._mapHandle = h; });
     el.insertAdjacentHTML("afterend", pts.filter((p) => p.kind === "property" && p.links && p.links.google_maps).map((p) => `<div class="mlinks nac-links">${M.linksHtml(p.links, t)}</div>`).join(""));
   }
-  async _showCode(prop, key) {
-    if (this._code) { this._code = null; clearTimeout(this._codeTimer); this._render(); return; }
+  /* Révélation à la demande (administrateurs) : le code n'est jamais dans les états ni les attributs ; il vit 30 s dans cette carte. */
+  _hideCode() { this._code = null; this._copied = false; clearTimeout(this._codeTimer); }
+  async _reveal(kind, id, prop) {
+    if (this._code && this._code.key === `${kind}:${id}`) { this._hideCode(); this._render(); return; }
     try {
-      const r = await this._hass.callWS({ type: "nuki_accesxa/get_code", property_id: prop, reservation_key: key });
-      this._code = { key, value: r.code };
-      clearTimeout(this._codeTimer);
-      this._codeTimer = setTimeout(() => { this._code = null; this._render(); }, 15000);
+      let value;
+      if (kind === "stay") value = (await this._hass.callWS({ type: "nuki_accesxa/get_code", property_id: prop, reservation_key: id })).code;
+      else value = (await this._hass.callWS({ type: "call_service", domain: "nuki_accesxa", service: "reveal_code", service_data: { auth_id: id }, return_response: true })).response.code;
+      this._hideCode();
+      this._code = { key: `${kind}:${id}`, value: String(value) };
+      this._codeTimer = setTimeout(() => { this._hideCode(); this._render(); }, 30000);
     } catch (e) { this._error = NAC_I18N[nacLang(this._hass, this._config)].err[e?.code] || e?.message || String(e); }
     this._render();
+  }
+  async _copyCode() {
+    if (!this._code) return;
+    const v = this._code.value;
+    try { await navigator.clipboard.writeText(v); } catch (e) {
+      const ta = document.createElement("textarea"); ta.value = v; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); } catch (e2) { /* copie impossible */ } ta.remove();
+    }
+    this._copied = true; this._render();
+    setTimeout(() => { this._copied = false; if (this._code) this._render(); }, 2000);
+  }
+  _canReveal(admin, flag) { return !!admin && flag !== false; }
+  _eyeHtml(t, kind, id, prop) {
+    const showing = this._code && this._code.key === `${kind}:${id}`;
+    const attrs = `data-kind="${nacEsc(kind)}" data-id="${nacEsc(id)}" data-prop="${nacEsc(prop || "")}"`;
+    if (!showing) return `<span class="codebox"><span class="code" aria-label="${nacEsc(t.code)}">••••••</span><button class="sec ico" data-act="reveal" ${attrs} title="${nacEsc(t.show_code)}" aria-label="${nacEsc(t.show_code)}"><ha-icon icon="mdi:eye"></ha-icon></button></span>`;
+    return `<span class="codebox"><span class="code on" aria-live="polite">${nacEsc(this._code.value)}</span>
+      <button class="sec ico" data-act="copy" title="${nacEsc(t.copy_code)}" aria-label="${nacEsc(t.copy_code)}"><ha-icon icon="${this._copied ? "mdi:check" : "mdi:content-copy"}"></ha-icon></button>
+      <button class="sec ico" data-act="reveal" ${attrs} title="${nacEsc(t.hide_code)}" aria-label="${nacEsc(t.hide_code)}"><ha-icon icon="mdi:eye-off"></ha-icon></button>
+      <span class="muted">${this._copied ? nacEsc(t.copied) : nacEsc(t.code_hint)}</span></span>`;
   }
   _fmt(iso, withTime = true) {
     if (!iso) return "—";
@@ -357,6 +382,9 @@ class NukiAccesXaCard extends HTMLElement {
       .row{display:flex;justify-content:space-between;gap:8px;padding:2px 0;font-size:.9rem}
       .row span:first-child{color:var(--secondary-text-color)}
       .code{font-family:var(--code-font-family,monospace);letter-spacing:.15em;font-size:1.05rem}
+      .code.on{font-weight:600;user-select:all}
+      .codebox{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+      button.ico{padding:4px 8px;min-width:0;line-height:1}
       .chips{display:flex;flex-wrap:wrap;gap:6px}
       ul.log{list-style:none;margin:0;padding:0}
       ul.log li{display:flex;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--divider-color);font-size:.85rem}
@@ -461,15 +489,13 @@ class NukiAccesXaCard extends HTMLElement {
       h += `<div class="sec-t">${prop.current ? t.current_stay : t.next_stay}</div>`;
       if (!st) h += `<div class="muted">${t.no_stay}</div>`;
       else {
-        const showing = this._code && this._code.key === st.key;
         h += `<div class="stay">
           <div class="row"><span>${t.planned_arrival}</span><span>${this._fmt(st.start)}</span></div>
           <div class="row"><span>${t.real_arrival}</span><span>${st.actual_arrival ? this._fmt(st.actual_arrival) : t.not_yet}</span></div>
           <div class="row"><span>${t.departure}</span><span>${this._fmt(st.end)}</span></div>
           <div class="row"><span>${t.nights}</span><span>${st.nights}</span></div>
           <div class="row"><span>${t.code_status}</span><span class="chip ${st.code_status === "active" ? "ok" : st.code_status === "pending" ? "warn" : ""}">${nacEsc(t.st[st.code_status] || st.code_status)}</span></div>
-          ${admin ? `<div class="row"><span>${t.code}</span><span class="code">${showing ? nacEsc(this._code.value) : "••••••"}</span></div>
-          <button class="sec" data-act="code" data-prop="${nacEsc(prop.id)}" data-key="${nacEsc(st.key)}">${showing ? t.hide_code : t.show_code}</button>` : ""}
+          ${this._canReveal(admin, this._data?.reveal_allowed) ? `<div class="row"><span>${t.code}</span>${this._eyeHtml(t, "stay", st.key, prop.id)}</div>` : ""}
         </div>`;
       }
     }
@@ -534,6 +560,7 @@ class NukiAccesXaCard extends HTMLElement {
       <span class="chips"><span class="chip ${it.managed ? "" : "warn"}">${nacEsc(t.au.origin[it.origin])}</span><span class="chip ${scls}">${nacEsc(t.au.status[it.status] || it.status)}</span></span></div>
       <div class="chips"><span class="chip">${nacEsc(t.au.cat1[it.category] || it.category)}</span>${fp}${it.profile_label ? `<span class="chip"><ha-icon icon="mdi:account-key"></ha-icon>${nacEsc(it.profile_label)}</span>` : ""}${it.remote_allowed ? `<span class="chip"><ha-icon icon="mdi:cloud-outline"></ha-icon>${t.au.remote}</span>` : ""}</div>
       ${names}
+      ${it.has_code && this._canReveal(true, this._auth?.reveal_allowed) ? `<div class="row"><span>${t.code}</span>${this._eyeHtml(t, "auth", it.id, "")}</div>` : ""}
       <div class="muted">${t.au.last_use} : ${it.last_active ? nacEsc(this._fmt(it.last_active)) : t.au.never} · ${nacEsc(this._authSchedule(t, it))}</div>
       ${acts}</div>`;
   }
@@ -546,7 +573,7 @@ class NukiAccesXaCard extends HTMLElement {
   _paintAuthList() {
     const el = this.shadowRoot.getElementById("au-list"); if (!el) return;
     el.innerHTML = this._authListHtml(NAC_I18N[nacLang(this._hass, this._config)], this._pick().lockId);
-    this.shadowRoot.querySelectorAll("#au-list button[data-act]").forEach((b) => b.addEventListener("click", () => this._askAuth(b.dataset.kind, b.dataset.id)));
+    this.shadowRoot.querySelectorAll("#au-list button[data-act]").forEach((b) => b.addEventListener("click", () => this._onAct(b)));
   }
   _authHtml(t, lockId) {
     if (!this._auth) return `<div class="muted">${t.au.loading}</div>`;
@@ -601,9 +628,14 @@ class NukiAccesXaCard extends HTMLElement {
     this._dialog = null; this._busy = false; this._loadAuth();
   }
   _bind() {
-    this.shadowRoot.querySelectorAll("button[data-act]").forEach((b) => b.addEventListener("click", () => {
+    this.shadowRoot.querySelectorAll("button[data-act]").forEach((b) => b.addEventListener("click", () => this._onAct(b)));
+    this.shadowRoot.querySelectorAll("select[data-adopt]").forEach((el) => el.addEventListener("change", () => { if (this._adopt) this._adopt[el.dataset.adopt] = el.value; }));
+    this._bindRest();
+  }
+  _onAct(b) {
+    {
       const a = b.dataset.act;
-      if (a === "tab") { this._tab = b.dataset.tab; this._dialog = null; this._render(); if (this._tab === "auth") this._loadAuth(); }
+      if (a === "tab") { this._hideCode(); this._tab = b.dataset.tab; this._dialog = null; this._render(); if (this._tab === "auth") this._loadAuth(); }
       else if (a === "au_ask") this._askAuth(b.dataset.kind, b.dataset.id);
       else if (a === "au_no") { this._dialog = null; this._render(); }
       else if (a === "au_yes") this._doAuth();
@@ -613,15 +645,17 @@ class NukiAccesXaCard extends HTMLElement {
       else if (a === "op") this._openerAction(b.dataset.op);
       else if (a === "op_strike") { this._confirm = true; this._render(); }
       else if (a === "op_strike_yes") this._openerAction("electric_strike");
-      else if (a === "code") this._showCode(b.dataset.prop, b.dataset.key);
+      else if (a === "reveal") this._reveal(b.dataset.kind, b.dataset.id, b.dataset.prop);
+      else if (a === "copy") this._copyCode();
       else if (a === "adopt") this._askAdopt(b.dataset.id);
       else if (a === "adopt_no") { this._adopt = null; this._render(); }
       else if (a === "adopt_release") this._doAdopt(b.dataset.id, "", "", null);
       else if (a === "adopt_yes") this._doAdopt(this._adopt.id, this._adopt.kind, this._adopt.person, this._pick().prop?.id);
       else if (a === "profile") this._toggleProfile(b.dataset.prop, b.dataset.pid, b.dataset.enable === "1");
       else this._action(a);
-    }));
-    this.shadowRoot.querySelectorAll("select[data-adopt]").forEach((el) => el.addEventListener("change", () => { if (this._adopt) this._adopt[el.dataset.adopt] = el.value; }));
+    }
+  }
+  _bindRest() {
     this.shadowRoot.querySelectorAll("[data-flt]").forEach((el) => {
       const k = el.dataset.flt;
       el.addEventListener(k === "q" ? "input" : "change", () => { this._flt[k] = el.value; this._paintAuthList(); });

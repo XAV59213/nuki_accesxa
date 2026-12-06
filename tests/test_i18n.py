@@ -115,7 +115,7 @@ def _leaves(d, prefix=""):
 
 @pytest.mark.parametrize("key", [
     "nuki-accesxa-card.js", "nuki-accesxa-calendar-card.js", "nuki-accesxa-history-card.js",
-    "nuki-accesxa-map-card.js", "map-lib",
+    "nuki-accesxa-overview-card.js", "nuki-accesxa-map-card.js", "map-lib",
 ])
 def test_card_dictionaries_fr_en(js_dump, key):
     dico = js_dump[key]
@@ -135,7 +135,7 @@ def test_card_dictionaries_fr_en(js_dump, key):
 
 
 def test_cards_are_registered_with_bilingual_texts(js_dump):
-    for name in ("card", "calendar-card", "history-card", "map-card"):
+    for name in ("card", "calendar-card", "history-card", "overview-card", "map-card"):
         cards = js_dump[f"customCards:nuki-accesxa-{name}.js"]
         assert cards, name
         for card in cards:
@@ -149,7 +149,8 @@ def test_no_hardcoded_text_in_cards(path):
 
 
 def test_cards_use_the_ha_locale():
-    for name in ("nuki-accesxa-card.js", "nuki-accesxa-calendar-card.js", "nuki-accesxa-history-card.js"):
+    for name in ("nuki-accesxa-card.js", "nuki-accesxa-calendar-card.js", "nuki-accesxa-history-card.js",
+                 "nuki-accesxa-overview-card.js"):
         js = (FRONT / name).read_text(encoding="utf-8")
         assert "hass.locale" in js or "hass?.locale" in js, name
         assert not re.search(r"toLocale\w*String\(\s*['\"](fr|en)", js), f"{name} : locale codée en dur"

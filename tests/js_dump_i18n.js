@@ -1,7 +1,7 @@
 // Charge chaque carte dans un bac à sable (sans navigateur) et imprime ses dictionnaires i18n en JSON.
 const fs = require("fs"), vm = require("vm"), path = require("path");
 const dir = process.argv[2];
-const names = { "nuki-accesxa-card.js": "NAC_I18N", "nuki-accesxa-calendar-card.js": "NCC_I18N", "nuki-accesxa-history-card.js": "NAH_I18N", "nuki-accesxa-map-card.js": "NAM_ED" };
+const names = { "nuki-accesxa-card.js": "NAC_I18N", "nuki-accesxa-calendar-card.js": "NCC_I18N", "nuki-accesxa-history-card.js": "NAH_I18N", "nuki-accesxa-overview-card.js": "NOC_I18N", "nuki-accesxa-map-card.js": "NAM_ED" };
 const out = {};
 for (const [file, name] of Object.entries(names)) {
   const ctx = { window: { customCards: [] }, console: { info() {}, warn() {}, log() {} }, HTMLElement: class {}, customElements: { define() {}, get() {} }, document: { createElement: () => ({}), head: { appendChild() {} } }, localStorage: {}, navigator: {}, setTimeout, clearTimeout };

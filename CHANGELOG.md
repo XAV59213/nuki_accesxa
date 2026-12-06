@@ -4,6 +4,50 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Les notes sont rédigées en français ; chaque version porte un **résumé en anglais** (`> 🇬🇧`).
 *Notes are written in French; every version carries an English summary (`> 🇬🇧`).*
 
+## [Non publié]
+
+> 🇬🇧 **Unreleased.** New overview card (`nuki-accesxa-overview-card`) with a 7/14-day timeline per property and a Status tab
+> (last sync, polling, Nuki API usage, codes vs the 190/200 limit, webhooks, pending rotations, errors, repairs, a
+> "Synchronise now" button that only calls `refresh`). Guided import in the options (attach a calendar or iCal URL to an
+> existing rental, read-only test and preview of the next stays by dates only). **Reveal a Keypad code on demand** (eye
+> button, administrators only, 30 s with a copy button, never in states/attributes/events/logs/diagnostics; option on by
+> default). Stale devices are removed. A real bug fixed: a rental with a stay crashed its calendar entity (`tr()` argument
+> clash). 31 Home Assistant tests (notifications and events with a fake calendar, flows, reauth, WebSocket, reveal) and an
+> honest quality-scale update: Silver is **not** reached (coverage 74% vs 95%), `stale-devices` (Gold) is done.
+
+### Ajouté
+- **Carte « Vue d'ensemble »** `nuki-accesxa-overview-card` : tous les logements d'un coup d'œil (occupé ou libre, prochaine
+  arrivée et départ, créneaux de ménage, **frise de 7 ou 14 jours**, serrure, porte, batterie, codes Keypad face à la
+  limite), éditeur visuel, français / anglais, thèmes clair et sombre, couleur d'accent. Aucun code ni nom de voyageur.
+- **Page « Statut »** (onglet de cette carte, commande WebSocket `nuki_accesxa/status`) : dernière synchronisation,
+  intervalles, consommation de l'API Nuki (par minute et par heure, refus 429), codes face à 180 / 190 / 200, webhooks,
+  rotations en cours, erreurs (catégorie seulement) et réparations ; bouton **Synchroniser maintenant** (administrateurs,
+  action `refresh` uniquement).
+- **Import guidé** (*Options → Rattacher un calendrier / une URL iCal*) : choix du logement, de la source, **test en lecture
+  seule** puis **aperçu** (nombre de séjours, dates, nuits ; jamais de nom) avant de rattacher ; sources illisibles ou déjà
+  rattachées refusées.
+- **Afficher un code à la demande** : bouton œil (séjour en cours, accès existants importés, onglet Autorisations), action
+  `reveal_code` réservée aux utilisateurs administrateurs (refusée aux automatisations), lecture fraîche chez Nuki, affichage
+  30 s avec bouton **Copier**, puis masquage. Option **« Autoriser l'affichage des codes (administrateurs) »**, activée par
+  défaut ; désactivée, le bouton disparaît et `get_code` / `reveal_code` sont refusés. Le code n'est jamais dans un état, un
+  attribut, un événement, un journal ni les diagnostics.
+- **Appareils périmés** : retirés du registre au chargement ; suppression manuelle autorisée seulement pour un appareil
+  qui n'est plus dans la configuration.
+- **Compteurs d'appels API** en mémoire (`apistats.py`), modules `reservations.py`, `preview.py`, `status.py`.
+- **Tests** : 31 tests Home Assistant (notifications et événements d'arrivée / de départ en français et en anglais avec un
+  faux calendrier, séjour en cours au démarrage, calendrier injoignable, iCal, assistants de configuration, réauth,
+  reconfiguration, import guidé, WebSocket, appareils périmés, révélation des codes) et 17 tests purs.
+- **`docs/HACS_DEFAULT_SUBMISSION.md`** : liste de contrôle des critères d'inclusion de HACS et texte de PR prêt à coller
+  (aucune PR ni fork ouverts).
+
+### Corrigé
+- **Entité calendrier d'un logement en location avec un séjour** : `tr(lang, "ref", key=…)` levait un `TypeError`
+  (paramètre `key`) ; la fonction accepte désormais le nom de message en positionnel seulement.
+
+### Modifié
+- `quality_scale.yaml` réécrit honnêtement avec les mesures : 44 done / 4 todo / 6 exempt ; **Silver non atteint**
+  (`test-coverage` : 74 % mesurés pour 95 % exigés ; `config-flow-test-coverage` ~63 %), `stale-devices` (Gold) fait.
+
 ## [0.8.0] — 2026-12-06
 
 > 🇬🇧 **Fully bilingual French / English.** Every user-facing text now has a French and an English version:

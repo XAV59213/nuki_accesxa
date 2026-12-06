@@ -2,7 +2,7 @@
 
 ![Nuki Accès XA — bannière](docs/images/banner.jpg)
 
-[![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz) [![Quality Scale auto-évaluation](https://img.shields.io/badge/Quality%20Scale%20(auto%C3%A9valuation)-43%20done%20%2F%205%20todo%20%2F%206%20exempt-blue)](custom_components/nuki_accesxa/quality_scale.yaml) [![Release](https://img.shields.io/github/v/release/XAV59213/nuki_accesxa?label=release)](https://github.com/XAV59213/nuki_accesxa/releases/latest) [![Downloads](https://img.shields.io/github/downloads/XAV59213/nuki_accesxa/total)](https://github.com/XAV59213/nuki_accesxa/releases) [![Hassfest](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/hassfest.yaml?branch=main&label=Hassfest&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/hassfest.yaml) [![HACS validation](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/validate.yaml?branch=main&label=HACS%20validation&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/validate.yaml) [![Tests](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/tests.yaml?branch=main&label=Tests&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/tests.yaml) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![Version](https://img.shields.io/badge/VERSION-0.8.0-blue)](CHANGELOG.md) [![Home Assistant](https://img.shields.io/badge/HOME%20ASSISTANT-%3E%3D2026.8.0-41BDF5.svg)](https://www.home-assistant.io) [![Découvre ma vitrine](docs/badges/vitrine-badge-40.svg)](https://xav59213.github.io/forumdomotique/) [![GitHub Stars](https://img.shields.io/github/stars/XAV59213/nuki_accesxa?style=social)](https://github.com/XAV59213/nuki_accesxa/stargazers)
+[![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz) [![Quality Scale auto-évaluation](https://img.shields.io/badge/Quality%20Scale%20(auto%C3%A9valuation)-44%20done%20%2F%204%20todo%20%2F%206%20exempt-blue)](custom_components/nuki_accesxa/quality_scale.yaml) [![Release](https://img.shields.io/github/v/release/XAV59213/nuki_accesxa?label=release)](https://github.com/XAV59213/nuki_accesxa/releases/latest) [![Downloads](https://img.shields.io/github/downloads/XAV59213/nuki_accesxa/total)](https://github.com/XAV59213/nuki_accesxa/releases) [![Hassfest](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/hassfest.yaml?branch=main&label=Hassfest&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/hassfest.yaml) [![HACS validation](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/validate.yaml?branch=main&label=HACS%20validation&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/validate.yaml) [![Tests](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/tests.yaml?branch=main&label=Tests&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/tests.yaml) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![Version](https://img.shields.io/badge/VERSION-0.8.0-blue)](CHANGELOG.md) [![Home Assistant](https://img.shields.io/badge/HOME%20ASSISTANT-%3E%3D2026.8.0-41BDF5.svg)](https://www.home-assistant.io) [![Découvre ma vitrine](docs/badges/vitrine-badge-40.svg)](https://xav59213.github.io/forumdomotique/) [![GitHub Stars](https://img.shields.io/github/stars/XAV59213/nuki_accesxa?style=social)](https://github.com/XAV59213/nuki_accesxa/stargazers)
 
 [![Buy Me A Coffee](https://img.buymeacoffee.com/button-api/?text=xav59213&emoji=&slug=xav59213&button_colour=5F7FFF&font_colour=ffffff&font_family=Cookie&outline_colour=000000&coffee_colour=FFDD00)](https://www.buymeacoffee.com/xav59213)
 
@@ -103,6 +103,14 @@ automatiquement du registre** au rechargement (plus d'entités « indisponibles 
 Si la source de réservations d'un logement ne répond plus, aucun code n'est touché et une **réparation** apparaît
 (*Paramètres → Système → Réparations*). Le bouton **Corriger** ouvre un assistant qui permet de choisir un autre
 calendrier Home Assistant ou une autre URL iCal pour ce logement ; l'intégration se recharge ensuite d'elle-même.
+
+### Rattacher un calendrier ou une URL iCal (import guidé)
+
+*Options → Rattacher un calendrier / une URL iCal* : choisissez un logement en location, puis le calendrier Home Assistant
+et/ou l'URL iCal à ajouter. La source est **lue une fois, en lecture seule**, avant toute modification ; l'assistant affiche
+alors un **aperçu** (nombre de séjours, dates et nombre de nuits des prochains) et vous laisse *Rattacher cette source* ou la
+modifier. Une source illisible ou déjà rattachée est refusée avec un message clair. L'aperçu ne montre **jamais** de nom de
+voyageur ni de titre d'événement, et rien n'est écrit chez Nuki pendant l'assistant.
 
 ### Langues
 
@@ -304,6 +312,29 @@ profile: all                 # ou l'identifiant d'un profil
 limit: 50
 ```
 
+## Vue d'ensemble et page Statut
+
+```yaml
+# Tous les logements d'un coup d'œil + onglet Statut
+type: custom:nuki-accesxa-overview-card
+view: homes        # ou status
+days: 14           # frise de 7 ou 14 jours
+show_locks: true
+accent: "#03a9f4"  # facultatif
+```
+
+L'onglet **Logements** résume chaque logement : occupé ou libre, prochaine arrivée et départ, créneaux de ménage, une **frise
+de 7 ou 14 jours** (séjours, arrivées, départs, ménage), l'état de la serrure et de la porte, la batterie et le nombre de codes
+Keypad face à la limite. Aucun code ni nom de voyageur. L'onglet **Statut** donne la dernière synchronisation et la cadence,
+la consommation de l'API Nuki (par minute et par heure, refus 429), les codes face à la limite (180 alerte, 190 blocage
+logiciel, 200 limite Nuki), l'état des webhooks, les rotations en cours, les erreurs et les réparations en attente, avec un
+bouton **Synchroniser maintenant** (administrateurs : il n'appelle que l'action `refresh`). Éditeur visuel, français / anglais,
+thèmes clair et sombre.
+
+![Vue d'ensemble — données fictives](docs/images/vue-ensemble-light.png)
+
+![Page Statut — données fictives](docs/images/statut-light.png)
+
 ## Voir (et gérer) toutes les autorisations de la serrure
 
 Par défaut l'intégration ne **touche** qu'aux codes `NA-…` qu'elle crée, mais elle **affiche** tout ce que l'API Nuki Web
@@ -325,6 +356,18 @@ marqués *Nuki Accès XA* et n'ont pas d'action manuelle. Pour les autorisations
 l'activation, la désactivation et la suppression des autorisations existantes »**. Chaque action demande ensuite une
 confirmation (boîte de dialogue), porte sur **une seule** autorisation (jamais en lot), passe par `confirm_unmanaged` et est limitée
 à 5 modifications par heure pour les interrupteurs. Désactiver n'efface rien ; supprimer est définitif.
+
+### Afficher un code à la demande (bouton œil)
+
+Les codes restent **masqués (••••••) par défaut**. Un **administrateur** peut cliquer sur l'œil à côté d'un code (séjour en
+cours, accès existant importé, onglet Autorisations) : l'action `reveal_code` lit le code **chez Nuki à ce moment-là**, la
+carte l'affiche **30 secondes** avec un bouton **Copier**, puis le masque de nouveau. L'action refuse tout utilisateur non
+administrateur (et tout appel sans utilisateur, comme une automatisation : le code resterait dans les traces). Le code n'est
+**jamais** placé dans un état, un attribut, un événement, un journal ni les diagnostics (testé). L'option *Autoriser
+l'affichage des codes (administrateurs)* (*Options → Réglages généraux*) est **activée par défaut** ; désactivée, l'œil
+disparaît et les demandes sont refusées.
+
+![Code révélé 30 s — données fictives](docs/images/profils-importes-code.png)
 
 Les noms des comptes, empreintes et codes existants restent **dans Home Assistant** (option *Afficher les noms des
 autorisations*) ; ils ne sont jamais envoyés ailleurs, sont absents des diagnostics et le journal d'activité les
@@ -380,6 +423,7 @@ attribue à l'autorisation concernée (`actor_name`, vide pour un non-administra
 | `refresh` / `sync_lock` | relancer la synchronisation |
 | `cleanup_orphans` | supprimer les codes voyageurs orphelins |
 | `get_code` / `regenerate_code` | lire / régénérer le code d'un séjour (administrateur) |
+| `reveal_code` | lire à la demande le code d'une autorisation Keypad (utilisateur administrateur, option activée) |
 | `get_access_info` | code, adresse et liens pour un message d'accueil (administrateur) |
 | `create_profile` / `update_profile` / `delete_profile` | gérer les profils |
 | `set_profile_enabled` | activer ou suspendre un profil |
@@ -521,7 +565,7 @@ plus tard. L'intégration attend et évite les doublons.
 **Puis-je ouvrir ma porte depuis Home Assistant ?** Seulement si vous activez l'entité `lock` (ou le service `lock_action`) avec un jeton
 ayant la portée `smartlock.action`. C'est désactivé par défaut.
 
-**Où lire un PIN ?** Carte principale (bouton *Afficher le code*) ou `get_code` / `get_access_info`, réservés aux administrateurs.
+**Où lire un PIN ?** Bouton œil des cartes (30 s, copiable), ou `reveal_code` / `get_code` / `get_access_info`, réservés aux administrateurs (option *Autoriser l'affichage des codes*).
 
 
 **Comment être prévenu d'une série de codes refusés ?** L'événement `nuki_accesxa_invalid_code` part à chaque refus (code, empreinte ou badge, **jamais le code saisi**). Un problème de réparation et une notification apparaissent au franchissement du seuil (3 refus en 10 min par défaut, réglable dans les options). Importez aussi le blueprint *Tentatives Keypad refusées*.
@@ -570,10 +614,11 @@ supprimez-les dans l'application Nuki.
 
 ## État de la vérification
 
-- Passent : 254 tests Python purs (`pytest` : modules, client API contre un faux serveur, bilinguisme des traductions,
-  des cartes et des blueprints), 6 tests avec un **vrai Home Assistant** (`tests_ha`, serveur Nuki simulé), `pyflakes`,
+- Passent : 271 tests Python purs (`pytest` : modules, client API contre un faux serveur, bilinguisme des traductions,
+  des cartes et des blueprints), 31 tests avec un **vrai Home Assistant** (`tests_ha`, serveur Nuki et calendrier simulés :
+  flux, réauthentification, notifications et événements, WebSocket, révélation des codes), `pyflakes`,
   `node --check` sur les cartes, validité JSON/YAML, contrôle de confidentialité.
-- **Non exécutés** en local : `hassfest` et `mypy` (la CI GitHub fait Hassfest, la validation HACS et les tests).
+- Couverture de lignes mesurée : 74 % (objectif Silver : 95 %, **pas atteint**) ; `mypy` : 113 erreurs, `strict-typing` reste à faire. `hassfest` et la validation HACS tournent en CI.
 - Les actions réelles sur la serrure (verrouiller, déverrouiller, créer un code) n'ont été **exercées qu'en simulation**.
 - L'échelle de qualité (`quality_scale.yaml`) est une **auto-évaluation**, pas une certification.
 
@@ -581,7 +626,8 @@ supprimez-les dans l'application Nuki.
 
 Le jeton n'est jamais journalisé ni exposé ; il n'est stocké que dans l'entrée de configuration. Les codes sont conservés
 dans le stockage de Home Assistant (retenus avant l'appel à l'API pour reprise après un arrêt), visibles seulement par un
-administrateur. Les diagnostics masquent jeton, adresses, coordonnées, libellés et personnes. Voir [SECURITY.md](SECURITY.md).
+administrateur (à la demande, par le bouton œil / `reveal_code` : jamais dans les états, attributs, événements, journaux ni
+diagnostics). Les diagnostics masquent jeton, adresses, coordonnées, libellés et personnes. Voir [SECURITY.md](SECURITY.md).
 
 ## Développement
 

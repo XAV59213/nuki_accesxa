@@ -11,10 +11,12 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from datetime import datetime, timezone
 from typing import Any
 
 import aiohttp
 
+from .apistats import ApiStats
 from .const import API_BASE_URL, AUTH_TYPE_KEYPAD_CODE
 from .nuki_map import ACTION_CODES, OPENER_ACTION_CODES
 
@@ -112,6 +114,7 @@ class NukiApi:
         self._session = session
         self._token = token
         self._base_url = base_url.rstrip("/")
+        self.stats = ApiStats()
 
     async def _request(
         self,
@@ -134,6 +137,7 @@ class NukiApi:
                         retry_after = resp.headers.get("Retry-After")
             except (aiohttp.ClientError, TimeoutError) as err:
                 # ne pas utiliser repr(err) : peut contenir les en-têtes (jeton)
+                self.stats.record(datetime.now(timezone.utc), None, error=type(err).__name__)
                 raise NukiApiConnectionError(None, f"{method} {path}: {type(err).__name__}") from err
 
             if status in RETRY_STATUSES and attempt < MAX_RETRIES:
@@ -141,6 +145,7 @@ class NukiApi:
                 continue
             break
 
+        self.stats.record(datetime.now(timezone.utc), status)
         _LOGGER.debug("%s %s -> %s", method, path, status)
         detail = _safe_error_detail(body)
         if status == 401:

@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
 
 import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
 
 from .authz import auth_status
@@ -16,10 +18,17 @@ from .const import CONF_LOCKS, CONF_PROP_ID, CONF_PROP_NAME, DOMAIN, KEYPAD_CODE
 from .data import NukiConfigEntry
 from .cleaning import slots_between as turnover_slots
 from .profiles import occurrences
+from .status import build_status, error_kind
 
 
 def _entries(hass: HomeAssistant) -> list[NukiConfigEntry]:
     return [e for e in hass.config_entries.async_entries(DOMAIN) if e.state is ConfigEntryState.LOADED]
+
+
+def _reveal_allowed(hass: HomeAssistant) -> bool:
+    """Vrai si toutes les entrées chargées autorisent l'affichage des codes (le bouton « œil » des cartes)."""
+    entries = _entries(hass)
+    return bool(entries) and all(e.runtime_data.main.reveal_allowed for e in entries)
 
 
 def _stay(entry: NukiConfigEntry, property_id: str, res: Any) -> dict[str, Any]:
@@ -62,6 +71,7 @@ def async_setup(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_profile_slots)
     websocket_api.async_register_command(hass, ws_authorizations)
     websocket_api.async_register_command(hass, ws_profile_history)
+    websocket_api.async_register_command(hass, ws_status)
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/overview"})
@@ -111,7 +121,7 @@ def ws_overview(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
             wh = main.webhook.as_dict()
             webhook = {k: wh[k] for k in ("status", "last_event", "last_feature", "received")}
     connection.send_result(msg["id"], {"properties": props, "locks": locks, "is_admin": connection.user.is_admin,
-                                       "webhook": webhook})
+                                       "webhook": webhook, "reveal_allowed": _reveal_allowed(hass)})
 
 
 @websocket_api.websocket_command({
@@ -147,6 +157,9 @@ def ws_get_code(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
     for entry in _entries(hass):
         main = entry.runtime_data.main
         if any(p[CONF_PROP_ID] == msg["property_id"] for p in main.properties):
+            if not main.reveal_allowed:
+                connection.send_error(msg["id"], "reveal_disabled", "Code display is disabled in the options")
+                return
             code = main.get_code(msg["property_id"], msg["reservation_key"])
             if code is None:
                 connection.send_error(msg["id"], "no_code", "No code for this stay")
@@ -227,7 +240,8 @@ def ws_authorizations(hass: HomeAssistant, connection: websocket_api.ActiveConne
                 "managed": summary["managed"], "existing": summary["existing"], "limit": KEYPAD_CODE_LIMIT,
                 "items": items, "users": users, "users_error": main.users_error,
             }
-    connection.send_result(msg["id"], {"locks": out, "can_manage_existing": manage, "names_visible": names})
+    connection.send_result(msg["id"], {"locks": out, "can_manage_existing": manage, "names_visible": names,
+                                       "reveal_allowed": _reveal_allowed(hass)})
 
 
 @websocket_api.websocket_command({
@@ -263,3 +277,49 @@ def ws_profile_history(hass: HomeAssistant, connection: websocket_api.ActiveConn
         )
     events.sort(key=lambda e: e.get("date") or "", reverse=True)
     connection.send_result(msg["id"], {"events": events[:limit], "profiles": profiles})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/status"})
+@callback
+def ws_status(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Page « Statut » : dernière synchronisation, cadence, appels API, codes contre la limite, webhooks, erreurs, réparations.
+
+    Les détails d'erreur sont réduits à une catégorie ; aucun jeton, code, nom ni URL n'y figure.
+    """
+    now = dt_util.utcnow()
+    registry = ir.async_get(hass)
+    entries: list[dict[str, Any]] = []
+    for entry in _entries(hass):
+        main, lock_coord = entry.runtime_data.main, entry.runtime_data.locks
+        locks = []
+        for lock_id in main.lock_ids():
+            counts = [s.keypad_counts[lock_id] for s in (main.data or {}).values() if lock_id in s.keypad_counts]
+            summaries = [s.auth_summaries[lock_id] for s in (main.data or {}).values() if lock_id in s.auth_summaries]
+            total = summaries[0]["keypad_codes"] if summaries else (max(counts) if counts else 0)
+            managed = summaries[0]["managed"] if summaries else None
+            locks.append({"id": lock_id, "codes": int(total or 0), "managed": managed,
+                          "properties": [p[CONF_PROP_NAME] for p in main.properties_of_lock(lock_id)]})
+        errors = [{"property_id": pid, "property_name": st.name, "kind": error_kind(st.last_error)}
+                  for pid, st in (main.data or {}).items() if st.last_error]
+        issues = []
+        prefix = f"{entry.entry_id}_"
+        for (domain, issue_id), issue in registry.issues.items():
+            if domain != DOMAIN or not issue_id.startswith(prefix) or issue.dismissed_version:
+                continue
+            placeholders = issue.translation_placeholders or {}
+            issues.append({"id": issue_id[len(prefix):], "key": issue.translation_key, "fixable": bool(issue.is_fixable),
+                           "severity": str(getattr(issue.severity, "value", issue.severity)),
+                           "property": placeholders.get("property")})
+        webhook = None
+        if main.webhook is not None:
+            wh = main.webhook.as_dict()
+            webhook = {k: wh[k] for k in ("status", "last_event", "received", "rejected")}
+        entries.append(build_status(
+            now, last_sync_main=main.last_sync, last_sync_locks=lock_coord.last_sync,
+            interval_main_s=int((main.update_interval or timedelta(0)).total_seconds()),
+            interval_locks_s=int((lock_coord.update_interval or timedelta(0)).total_seconds()),
+            api=main.api.stats.snapshot(now), locks=locks, webhook=webhook, pending=main.pending_count(),
+            errors=errors, issues=issues,
+            update_ok=bool(main.last_update_success and lock_coord.last_update_success),
+        ))
+    connection.send_result(msg["id"], {"entries": entries, "is_admin": connection.user.is_admin})

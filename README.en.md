@@ -2,7 +2,7 @@
 
 ![Nuki Accès XA — banner](docs/images/banner.jpg)
 
-[![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz) [![Quality Scale self-assessment](https://img.shields.io/badge/Quality%20Scale%20(self--assessment)-43%20done%20%2F%205%20todo%20%2F%206%20exempt-blue)](custom_components/nuki_accesxa/quality_scale.yaml) [![Release](https://img.shields.io/github/v/release/XAV59213/nuki_accesxa?label=release)](https://github.com/XAV59213/nuki_accesxa/releases/latest) [![Downloads](https://img.shields.io/github/downloads/XAV59213/nuki_accesxa/total)](https://github.com/XAV59213/nuki_accesxa/releases) [![Hassfest](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/hassfest.yaml?branch=main&label=Hassfest&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/hassfest.yaml) [![HACS validation](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/validate.yaml?branch=main&label=HACS%20validation&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/validate.yaml) [![Tests](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/tests.yaml?branch=main&label=Tests&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/tests.yaml) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![Version](https://img.shields.io/badge/VERSION-0.8.0-blue)](CHANGELOG.md) [![Home Assistant](https://img.shields.io/badge/HOME%20ASSISTANT-%3E%3D2026.8.0-41BDF5.svg)](https://www.home-assistant.io) [![Discover my showcase](docs/badges/vitrine-badge-40.svg)](https://xav59213.github.io/forumdomotique/) [![GitHub Stars](https://img.shields.io/github/stars/XAV59213/nuki_accesxa?style=social)](https://github.com/XAV59213/nuki_accesxa/stargazers)
+[![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz) [![Quality Scale self-assessment](https://img.shields.io/badge/Quality%20Scale%20(self--assessment)-44%20done%20%2F%204%20todo%20%2F%206%20exempt-blue)](custom_components/nuki_accesxa/quality_scale.yaml) [![Release](https://img.shields.io/github/v/release/XAV59213/nuki_accesxa?label=release)](https://github.com/XAV59213/nuki_accesxa/releases/latest) [![Downloads](https://img.shields.io/github/downloads/XAV59213/nuki_accesxa/total)](https://github.com/XAV59213/nuki_accesxa/releases) [![Hassfest](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/hassfest.yaml?branch=main&label=Hassfest&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/hassfest.yaml) [![HACS validation](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/validate.yaml?branch=main&label=HACS%20validation&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/validate.yaml) [![Tests](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/tests.yaml?branch=main&label=Tests&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/tests.yaml) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![Version](https://img.shields.io/badge/VERSION-0.8.0-blue)](CHANGELOG.md) [![Home Assistant](https://img.shields.io/badge/HOME%20ASSISTANT-%3E%3D2026.8.0-41BDF5.svg)](https://www.home-assistant.io) [![Discover my showcase](docs/badges/vitrine-badge-40.svg)](https://xav59213.github.io/forumdomotique/) [![GitHub Stars](https://img.shields.io/github/stars/XAV59213/nuki_accesxa?style=social)](https://github.com/XAV59213/nuki_accesxa/stargazers)
 
 [![Buy Me A Coffee](https://img.buymeacoffee.com/button-api/?text=xav59213&emoji=&slug=xav59213&button_colour=5F7FFF&font_colour=ffffff&font_family=Cookie&outline_colour=000000&coffee_colour=FFDD00)](https://www.buymeacoffee.com/xav59213)
 
@@ -103,6 +103,14 @@ orphan "unavailable" entities).
 If a property's booking source stops answering, no code is touched and a **repair** appears
 (*Settings → System → Repairs*). The **Fix** button opens a wizard where you can pick another Home Assistant calendar or
 another iCal URL for that property; the integration then reloads by itself.
+
+### Attach a calendar or an iCal URL (guided import)
+
+*Options → Attach a calendar / iCal URL*: pick a rental property, then the Home Assistant calendar and/or the iCal URL to
+add. The source is **read once, read-only**, before anything changes; the assistant then shows a **preview** (number of
+stays, dates and nights of the next ones) and lets you *Attach this source* or change it. An unreadable or already attached
+source is refused with a clear message. The preview **never** shows a guest name or an event title, and nothing is written
+at Nuki during the assistant.
 
 ### Languages
 
@@ -304,6 +312,28 @@ profile: all                 # or a profile id
 limit: 50
 ```
 
+## Overview and Status page
+
+```yaml
+# All properties at a glance + Status tab
+type: custom:nuki-accesxa-overview-card
+view: homes        # or status
+days: 14           # 7- or 14-day timeline
+show_locks: true
+accent: "#03a9f4"  # optional
+```
+
+The **Properties** tab summarises each property: occupied or vacant, next arrival and departure, cleaning slots, a **7- or
+14-day timeline** (stays, arrivals, departures, cleaning), lock and door state, battery and the Keypad code count against the
+limit. No code and no guest name. The **Status** tab shows the last synchronisation and its cadence, Nuki API usage (per
+minute and per hour, 429 refusals), codes against the limit (180 warning, 190 soft block, 200 Nuki limit), webhook state,
+rotations in progress, errors and pending repairs, with a **Synchronise now** button (administrators: it only calls the
+`refresh` action). Visual editor, French / English, light and dark themes.
+
+![Overview — demo data](docs/images/vue-ensemble-light.png)
+
+![Status page — demo data](docs/images/statut-light.png)
+
 ## See (and manage) all the lock's authorizations
 
 By default the integration only **touches** the `NA-…` codes it creates, but it **displays** everything the Nuki Web API
@@ -324,6 +354,17 @@ have no manual action. For existing authorizations, the *disable / enable / dele
 in *Options → General settings*, **"Allow enabling, disabling and deleting existing authorizations"**. Each action then
 asks for a confirmation (dialog), applies to **a single** authorization (never in bulk), goes through `confirm_unmanaged`
 and is limited to 5 changes per hour for the switches. Disabling erases nothing; deleting is permanent.
+
+### Reveal a code on demand (eye button)
+
+Codes stay **masked (••••••) by default**. An **administrator** can click the eye next to a code (current stay, imported
+existing access, Authorizations tab): the `reveal_code` action reads the code **at Nuki at that moment**, the card shows it
+for **30 seconds** with a **Copy** button, then masks it again. The action refuses any non-administrator user (and any call
+without a user, such as an automation: the code would stay in traces). The code is **never** put in a state, an attribute,
+an event, a log or the diagnostics (tested). The option *Allow code display (administrators)* (*Options → General
+settings*) is **on by default**; when off, the eye is hidden and requests are refused.
+
+![Code revealed for 30 s — demo data](docs/images/profils-importes-code.png)
 
 The names of existing accounts, fingerprints and codes stay **in Home Assistant** (option *Show authorization names*);
 they are never sent anywhere else, are absent from the diagnostics, and the activity log attributes them to the
@@ -379,6 +420,7 @@ contain the code.
 | `refresh` / `sync_lock` | restart the synchronization |
 | `cleanup_orphans` | delete orphan guest codes |
 | `get_code` / `regenerate_code` | read / regenerate a stay's code (administrator) |
+| `reveal_code` | read a Keypad authorization's code on demand (administrator user, option on) |
 | `get_access_info` | code, address and links for a welcome message (administrator) |
 | `create_profile` / `update_profile` / `delete_profile` | manage profiles |
 | `set_profile_enabled` | enable or suspend a profile |
@@ -521,7 +563,7 @@ later. The integration waits and avoids duplicates.
 **Can I open my door from Home Assistant?** Only if you enable the `lock` entity (or the `lock_action` service) with a
 token that has the `smartlock.action` scope. It is disabled by default.
 
-**Where do I read a PIN?** Main card (*Show code* button) or `get_code` / `get_access_info`, reserved for administrators.
+**Where do I read a PIN?** The cards' eye button (30 s, copyable), or `reveal_code` / `get_code` / `get_access_info`, reserved for administrators (option *Allow code display*).
 
 **How do I get warned about a series of refused codes?** The `nuki_accesxa_invalid_code` event is fired on every refusal
 (code, fingerprint or badge, **never the entered code**). A repair and a notification appear when the threshold is crossed
@@ -582,17 +624,19 @@ Nuki app.
 
 ## Verification status
 
-- Passing: 254 pure Python tests (`pytest`: modules, API client against a fake server, bilingual translations, cards
-  and blueprints), 6 tests with a **real Home Assistant** (`tests_ha`, simulated Nuki server), `pyflakes`,
+- Passing: 271 pure Python tests (`pytest`: modules, API client against a fake server, bilingual translations, cards
+  and blueprints), 31 tests with a **real Home Assistant** (`tests_ha`, simulated Nuki server and calendar: flows,
+  reauthentication, notifications and events, WebSocket, code reveal), `pyflakes`,
   `node --check` on the cards, JSON/YAML validity, privacy check.
-- **Not run** locally: `hassfest` and `mypy` (GitHub CI runs Hassfest, HACS validation and the tests).
+- Measured line coverage: 74% (Silver target: 95%, **not reached**); `mypy`: 113 errors, `strict-typing` still to do. `hassfest` and HACS validation run in CI.
 - Real actions on the lock (lock, unlock, create a code) have **only been exercised in simulation**.
 - The quality scale (`quality_scale.yaml`) is a **self-assessment**, not a certification.
 
 ## Privacy and security
 
 The token is never logged nor exposed; it is only stored in the config entry. Codes are kept in Home Assistant's storage
-(held before the API call to recover after a stop), visible only to an administrator. Diagnostics mask the token,
+(held before the API call to recover after a stop), visible only to an administrator (on demand, via the eye button / `reveal_code`: never in states, attributes, events,
+logs or diagnostics). Diagnostics mask the token,
 addresses, coordinates, labels and people. See [SECURITY.md](SECURITY.md).
 
 ## Development

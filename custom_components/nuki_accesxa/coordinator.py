@@ -8,7 +8,6 @@ from datetime import datetime, time, timedelta
 import logging
 from typing import Any
 
-import aiohttp
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
@@ -32,12 +31,12 @@ from .door import (
     DOOR_HISTORY_MAX, FOB_HISTORY_MAX, fob_uses, infer_opened_at, is_locked_open, left_open_due,
 )
 from .const import (
-    CONF_CALENDAR_ENTITIES, CONF_CHECKIN, CONF_CHECKOUT, CONF_CREATE_DAYS,
-    CONF_ICAL_URLS, CONF_IGNORE_PATTERNS, CONF_LOCKS, CONF_MARGIN_AFTER,
+    CONF_CREATE_DAYS,
+    CONF_LOCKS, CONF_MARGIN_AFTER,
     CONF_MARGIN_BEFORE, CONF_NOTIFY_SERVICE, CONF_PREFIX, CONF_PROP_ID,
     CONF_PROP_NAME, CONF_PROPERTIES, CONF_SCAN_INTERVAL, CONF_TOKEN,
-    DEFAULT_CHECKIN, DEFAULT_CHECKOUT, DEFAULT_CREATE_DAYS,
-    DEFAULT_IGNORE_PATTERNS, DEFAULT_MARGIN_AFTER, DEFAULT_MARGIN_BEFORE,
+    DEFAULT_CREATE_DAYS,
+    DEFAULT_MARGIN_AFTER, DEFAULT_MARGIN_BEFORE,
     CONF_SHOW_AUTH_NAMES, DEFAULT_PREFIX, DEFAULT_SCAN_INTERVAL, DOMAIN, EVENT_ARRIVAL, EVENT_DEPARTURE,
     EVENT_GUEST_ARRIVED, EVENT_PROFILE_ACCESS, EVENT_CODE_CREATED, EVENT_INVALID_CODE, EVENT_UNMANAGED_AUTH,
     EVENT_FOB_USED, EVENT_DOOR_LEFT_OPEN, EVENT_DOOR_LOCKED_OPEN,
@@ -48,9 +47,9 @@ from .const import (
     KEYPAD_CODE_SOFT_LIMIT, KEYPAD_CODE_WARN, PENDING_TTL_SECONDS, STORAGE_VERSION,
     ACCOUNT_USERS_REFRESH_MINUTES, CONF_MANAGE_EXISTING, CONF_INVALID_THRESHOLD, CONF_INVALID_WINDOW,
     DEFAULT_INVALID_THRESHOLD, DEFAULT_INVALID_WINDOW, EXISTING_CHANGES_MAX, EXISTING_CHANGES_WINDOW,
-    CONF_PROFILE_DEVICES, CONF_TURNOVER, CONF_SHOW_IMPORTED, IMPORTED_HISTORY_MAX,
+    CONF_PROFILE_DEVICES, CONF_TURNOVER, CONF_SHOW_IMPORTED, IMPORTED_HISTORY_MAX, CONF_ALLOW_REVEAL,
 )
-from .ical import Reservation, parse_ics
+from .ical import Reservation
 from .location import location_info
 from .messages import category_label, short_date, tr
 from .profiles import (
@@ -58,6 +57,7 @@ from .profiles import (
     profile_to_dict, status as profile_status,
 )
 from .repairs import async_clear_issue, async_raise_issue
+from .reservations import async_fetch_reservations, parse_time
 from .rotation import (
     Plan, Settings, build_plan, keypad_auths, limit_destructive, occupancy, to_nuki_date,
     used_keypad_codes,
@@ -86,11 +86,7 @@ class PropertyState:
     profiles: list[dict[str, Any]] = field(default_factory=list)  # vue des profils (sans code)
 
 
-def _parse_time(value: str, default: str) -> time:
-    try:
-        return time.fromisoformat(value)
-    except (TypeError, ValueError):
-        return time.fromisoformat(default)
+_parse_time = parse_time
 
 
 class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
@@ -125,6 +121,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
         self._issues: set[str] = set()  # problèmes (Repairs) actifs
         self._raised: set[str] = set()  # relevés pendant le cycle courant
         self._sticky_issues: set[str] = set()  # alertes ponctuelles (nouvelle autorisation), non auto-effacées
+        self.last_sync: datetime | None = None  # fin du dernier cycle réussi (page « Statut »)
 
     # ------------------------------------------------------------ configuration
     @property
@@ -147,6 +144,39 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
     def lang(self) -> str:
         """Langue de Home Assistant (notifications, libellés du calendrier) : fr ou en."""
         return "fr" if str(self.hass.config.language or "").lower().startswith("fr") else "en"
+
+    @property
+    def reveal_allowed(self) -> bool:
+        """Option « Autoriser l'affichage des codes (administrateurs) » (activée par défaut)."""
+        return bool(self.entry.options.get(CONF_ALLOW_REVEAL, True))
+
+    async def async_reveal_code(self, auth_id: str) -> int:
+        """Lit le code d'une autorisation Keypad à la demande, directement chez Nuki (jamais conservé, jamais journalisé).
+
+        Les codes créés par l'intégration (séjours, profils) sont aussi retrouvés dans le stockage local en secours.
+        """
+        if not self.reveal_allowed:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="reveal_disabled")
+        auth_id = auth_id_of(str(auth_id))
+        meta = self._auth_meta(auth_id)
+        if meta is None:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="unknown_auth")
+        lock, _info = meta
+        auths = await self.api.async_get_auths(lock)
+        auth = next((a for a in auths if str(a.get("id")) == auth_id), None)
+        if auth is None:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="unknown_auth")
+        code = auth.get("code")
+        if isinstance(code, list):
+            code = code[0] if code else None
+        if code is None and auth.get("name"):
+            for stored_key, value in self._stored["codes"].items():
+                if managed_name(self.prefix, stored_key.split(":", 1)[-1]) == auth["name"]:
+                    code = value
+                    break
+        if code is None:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="no_code")
+        return int(code)
 
     @property
     def show_imported(self) -> bool:
@@ -256,41 +286,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
 
     # ------------------------------------------------------------ sources
     async def _fetch_reservations(self, prop: dict[str, Any]) -> list[Reservation]:
-        tz = dt_util.get_default_time_zone()
-        checkin = _parse_time(prop.get(CONF_CHECKIN), DEFAULT_CHECKIN)
-        checkout = _parse_time(prop.get(CONF_CHECKOUT), DEFAULT_CHECKOUT)
-        patterns = tuple(prop.get(CONF_IGNORE_PATTERNS) or DEFAULT_IGNORE_PATTERNS)
-        session = async_get_clientsession(self.hass)
-        out: dict[str, Reservation] = {}
-        for url in prop.get(CONF_ICAL_URLS, []):
-            try:
-                async with asyncio.timeout(30):
-                    async with session.get(url) as resp:
-                        resp.raise_for_status()
-                        text = await resp.text()
-            except (aiohttp.ClientError, TimeoutError) as err:
-                # L'URL iCal est un secret (contient un jeton) : jamais dans les logs
-                raise UpdateFailed(translation_domain=DOMAIN, translation_key="ical_unreachable",
-                                   translation_placeholders={"error": type(err).__name__}) from err
-            for res in parse_ics(
-                text, default_tz=tz, checkin=checkin, checkout=checkout, ignore_patterns=patterns
-            ):
-                out.setdefault(res.uid, res)
-        for entity_id in prop.get(CONF_CALENDAR_ENTITIES, []):
-            start = dt_util.now() - timedelta(days=1)
-            resp = await self.hass.services.async_call(
-                "calendar", "get_events",
-                {"entity_id": entity_id, "start_date_time": start, "end_date_time": start + timedelta(days=400)},
-                blocking=True, return_response=True,
-            )
-            for ev in (resp or {}).get(entity_id, {}).get("events", []):
-                s = dt_util.parse_datetime(str(ev["start"])) or datetime.combine(
-                    dt_util.parse_date(str(ev["start"])), checkin, tzinfo=tz)
-                e = dt_util.parse_datetime(str(ev["end"])) or datetime.combine(
-                    dt_util.parse_date(str(ev["end"])), checkout, tzinfo=tz)
-                uid = f"cal:{entity_id}:{s.isoformat()}:{e.isoformat()}"
-                out.setdefault(uid, Reservation(uid, s, e, ev.get("summary", ""), ev.get("description", "") or ""))
-        return sorted(out.values(), key=lambda r: (r.start, r.uid))
+        return await async_fetch_reservations(self.hass, prop)
 
     # ------------------------------------------------------------ mise à jour
     async def _async_update_data(self) -> dict[str, PropertyState]:
@@ -329,6 +325,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
         for st in data.values():
             st.real_arrivals = self._arrivals_of(st.property_id)
         await self._save()
+        self.last_sync = dt_util.utcnow()
         return data
 
     def users_view(self) -> list[dict[str, Any]]:
@@ -1339,6 +1336,10 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
         for issue_id in self._issues - self._raised - sticky:
             async_clear_issue(self.hass, self.entry, issue_id)
         self._issues &= (self._raised | sticky)
+
+    def pending_count(self) -> int:
+        """Codes en cours de propagation chez Nuki (créés mais pas encore visibles)."""
+        return len(self._stored.get("pending", {}))
 
     def current_occupancy(self, property_id: str) -> dict[str, Any]:
         state = (self.data or {}).get(property_id)

@@ -117,7 +117,8 @@
           "add_profile": "Ajouter un profil d'accès",
           "edit_profile": "Modifier / suspendre un profil",
           "remove_profile": "Supprimer un profil",
-          "turnover": "Ménage entre séjours & appareils"
+          "turnover": "Ménage entre séjours & appareils",
+          "attach_calendar": "Rattacher un calendrier / une URL iCal"
         }
       },
       "add_property": {
@@ -173,6 +174,7 @@
           "enable_lock_entity": "Créer l'entité serrure (verrouiller/déverrouiller via l'API)",
           "show_auth_names": "Afficher les noms des autorisations aux administrateurs",
           "show_imported_profiles": "Afficher les accès Nuki existants comme profils",
+          "allow_code_reveal": "Autoriser l'affichage des codes (administrateurs)",
           "manage_existing_auths": "Autoriser l'activation, la désactivation et la suppression des autorisations existantes (comptes de l'appli, télécommandes, codes manuels)",
           "invalid_code_threshold": "Alerte après ce nombre de tentatives refusées",
           "invalid_code_window_minutes": "Fenêtre des tentatives refusées (minutes)",
@@ -186,6 +188,7 @@
           "manage_existing_auths": "Désactivé par défaut. Les autorisations non créées par l'intégration sont alors seulement listées. Activé, chaque changement demande encore une confirmation (boîte de dialogue de la carte / confirm_unmanaged) et reste limité à 5 par heure.",
           "show_auth_names": "Les noms des comptes de l'appli, des empreintes et des codes manuels restent dans Home Assistant (jamais envoyés ailleurs). Les codes eux-mêmes ne sont jamais affichés.",
           "show_imported_profiles": "Liste en lecture seule, comme profils « importés », les codes (avec leurs empreintes), comptes de l'appli, télécommandes et badges NFC déjà présents sur vos serrures. Rien n'est créé, renommé ni supprimé chez Nuki, et la rotation n'y touche jamais.",
+          "allow_code_reveal": "Affiche un bouton « œil » dans les cartes : un administrateur peut révéler un code Keypad pendant 30 secondes, à la demande. Les codes sont lus chez Nuki à chaque demande et ne sont jamais stockés dans les états, attributs, événements, journaux ni diagnostics. Désactivez l'option pour masquer le bouton et refuser les demandes.",
           "invalid_code_threshold": "Un problème et une notification sont créés lorsque ce nombre de codes Keypad, d'empreintes ou de badges NFC sont refusés dans la fenêtre. Chaque tentative émet aussi l'événement nuki_accesxa_invalid_code (jamais le code lui-même).",
           "invalid_code_window_minutes": "Fenêtre glissante utilisée pour compter les tentatives refusées (1 à 60 minutes).",
           "door_open_minutes": "Émet nuki_accesxa_door_left_open une fois par période d'ouverture, après ce nombre de minutes (5 par défaut). Tant que la porte est ouverte, le sondage passe à l'intervalle d'arrivée. L'état inhabituel « porte ouverte alors que la serrure est verrouillée » émet nuki_accesxa_door_locked_open tout de suite.",
@@ -311,6 +314,29 @@
           "profile_devices": "Serrures / Opener qui reçoivent les codes de profils (codes Keypad, type 13). Vide = tous les appareils du logement. Les codes de profils sont retirés des appareils non cochés.",
           "profile_id": "Prévenez l'agent d'entretien avec le blueprint « bienvenue » : l'événement code_created porte turnover: true."
         }
+      },
+      "attach_calendar": {
+        "title": "Rattacher un calendrier",
+        "description": "Choisissez le logement en location qui reçoit un nouveau calendrier ou une nouvelle URL iCal.",
+        "data": {
+          "property": "Logement"
+        }
+      },
+      "attach_calendar_source": {
+        "title": "Nouvelle source pour {property}",
+        "description": "Ajoutez un calendrier Home Assistant et/ou une URL iCal (Airbnb, Booking…). Rien n'est enregistré pour l'instant : la source est lue une fois (lecture seule) pour afficher un aperçu des prochains séjours.",
+        "data": {
+          "calendar_entities": "Calendriers Home Assistant",
+          "ical_urls": "URL iCal"
+        }
+      },
+      "attach_calendar_confirm": {
+        "title": "Aperçu — {property}",
+        "description": "{total} séjour(s) trouvé(s), dont {upcoming} à venir ou en cours.\n\n{list}\n\nSeuls les dates et le nombre de nuits sont affichés ici ; les noms des voyageurs ne sont jamais affichés ni enregistrés par cet assistant.",
+        "menu_options": {
+          "attach_calendar_apply": "Rattacher cette source",
+          "attach_calendar_source": "Modifier la source"
+        }
       }
     },
     "error": {
@@ -321,11 +347,14 @@
       "invalid_profile": "Profil invalide : vérifiez les jours, heures et dates.",
       "members_family_only": "Les personnes liées ne sont disponibles que pour le type Famille.",
       "turnover_profile_required": "Choisissez le profil ménage.",
-      "lock_shared": "Un autre logement utilise déjà l'une de ces serrures. Plusieurs logements sur une même serrure sont possibles (chacun garde ses propres codes), mais ne déclarez jamais deux fois le même séjour. Validez à nouveau pour confirmer."
+      "lock_shared": "Un autre logement utilise déjà l'une de ces serrures. Plusieurs logements sur une même serrure sont possibles (chacun garde ses propres codes), mais ne déclarez jamais deux fois le même séjour. Validez à nouveau pour confirmer.",
+      "calendar_unreachable": "Source injoignable ou illisible : vérifiez le calendrier ou l'URL.",
+      "already_attached": "Cette source est déjà rattachée au logement."
     },
     "abort": {
       "no_property": "Ajoutez d'abord un logement.",
-      "no_profile": "Aucun profil configuré."
+      "no_profile": "Aucun profil configuré.",
+      "no_rental": "Aucun logement en location : ajoutez-en un d'abord."
     }
   },
   "entity": {
@@ -566,6 +595,16 @@
         "reservation_key": {
           "name": "Clé du séjour",
           "description": "Clé de 8 caractères."
+        }
+      }
+    },
+    "reveal_code": {
+      "name": "Révéler un code Keypad",
+      "description": "Retourne le code d'une autorisation Keypad, à la demande (utilisateurs administrateurs uniquement ; refusé depuis une automatisation).",
+      "fields": {
+        "auth_id": {
+          "name": "Autorisation",
+          "description": "Identifiant de l'autorisation (24 caractères hexadécimaux)."
         }
       }
     },
@@ -1152,6 +1191,12 @@
     },
     "unknown_auth": {
       "message": "Autorisation inconnue sur vos serrures."
+    },
+    "admin_required": {
+      "message": "Seul un utilisateur administrateur peut révéler un code."
+    },
+    "reveal_disabled": {
+      "message": "L'affichage des codes est désactivé dans les options de l'intégration."
     }
   },
   "selector": {

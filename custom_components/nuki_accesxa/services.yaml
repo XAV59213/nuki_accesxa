@@ -20,6 +20,12 @@ get_code:
       required: true
       selector:
         text:
+reveal_code:
+  fields:
+    auth_id:
+      required: true
+      selector:
+        text:
 lock_action:
   fields:
     smartlock_id:

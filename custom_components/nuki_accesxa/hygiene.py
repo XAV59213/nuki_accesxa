@@ -48,6 +48,20 @@ def stale_unique_ids(
     return stale
 
 
+def device_is_current(
+    identifiers: Iterable[tuple[str, str]], domain: str, entry_id: str, property_ids: set[str], lock_ids: set[str],
+) -> bool:
+    """Vrai si l'appareil correspond encore à la configuration : logement, serrure ou compte de cette entrée."""
+    for dom, ident in identifiers:
+        if dom != domain:
+            continue
+        if ident in property_ids or ident == f"account_{entry_id}":
+            return True
+        if ident.startswith("lock_") and ident[len("lock_"):] in lock_ids:
+            return True
+    return False
+
+
 def apply_calendar_fix(
     properties: Iterable[dict[str, Any]], property_id: str, entities: list[str], urls: list[str],
 ) -> list[dict[str, Any]]:

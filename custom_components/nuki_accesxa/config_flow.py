@@ -5,17 +5,21 @@ from __future__ import annotations
 import re
 from typing import Any
 
+import aiohttp
 import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow, OptionsFlowWithReload
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.update_coordinator import UpdateFailed
+from homeassistant.util import dt as dt_util
 
 from .api import NukiApi, NukiApiAuthError, NukiApiError, is_keypad_paired
 from .const import (
     CONF_CALENDAR_ENTITIES, CONF_CHECKIN, CONF_CHECKOUT, CONF_CREATE_DAYS, CONF_ICAL_URLS,
     CONF_ACTIVITY_INTERVAL, CONF_ARRIVAL_INTERVAL, CONF_ENABLE_LOCK, CONF_MANAGE_EXISTING, CONF_OCCUPIED_MODE, CONF_SHOW_AUTH_NAMES,
-    CONF_SHOW_IMPORTED, CONF_INVALID_THRESHOLD, CONF_INVALID_WINDOW, DEFAULT_INVALID_THRESHOLD, DEFAULT_INVALID_WINDOW,
+    CONF_SHOW_IMPORTED, CONF_ALLOW_REVEAL, CONF_INVALID_THRESHOLD, CONF_INVALID_WINDOW, DEFAULT_INVALID_THRESHOLD, DEFAULT_INVALID_WINDOW,
     CONF_DOOR_OPEN_MINUTES, DEFAULT_DOOR_OPEN_MINUTES,
     DEFAULT_ACTIVITY_INTERVAL, DEFAULT_ARRIVAL_INTERVAL, OCCUPIED_CALENDAR, OCCUPIED_REAL,
     CONF_LOCKS, CONF_MARGIN_AFTER, CONF_MARGIN_BEFORE, CONF_NOTIFY_SERVICE, CONF_PREFIX,
@@ -27,6 +31,8 @@ from .const import (
 )
 from .cleaning import parse_settings as parse_turnover, settings_to_dict as turnover_to_dict
 from .hygiene import shared_locks
+from .preview import render as render_preview, summarize as summarize_preview
+from .reservations import async_fetch_reservations
 from .messages import tr
 from .nuki_map import OPENER_TYPE
 from .profiles import DAYS, PROFILE_KINDS, ProfileError, load_profiles, new_profile_id, parse_profile, profile_to_dict
@@ -206,6 +212,7 @@ class NukiAccesConfigFlow(ConfigFlow, domain=DOMAIN):
         self._locks: dict[str, str] = {}
         self._properties: list[dict[str, Any]] = []
         self._residence = RESIDENCE_RENTAL
+        self._attach: dict[str, Any] = {}  # assistant « rattacher un calendrier » : logement, nouvelles sources, aperçu
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         await self.async_set_unique_id(DOMAIN)
@@ -344,7 +351,7 @@ class NukiAccesOptionsFlow(OptionsFlowWithReload):
         return self.async_show_menu(
             step_id="init",
             menu_options=[
-                "add_property", "edit_property", "remove_property",
+                "add_property", "edit_property", "attach_calendar", "remove_property",
                 "add_profile", "edit_profile", "remove_profile", "turnover", "settings",
             ],
         )
@@ -414,6 +421,82 @@ class NukiAccesOptionsFlow(OptionsFlowWithReload):
             data_schema=_property_schema(self._locks, residence, _home(self.hass), user_input or current),
             errors=errors,
         )
+
+    # ------------------------------------------------------------------ rattacher un calendrier (import guidé)
+    def _rental_options(self) -> list[selector.SelectOptionDict]:
+        return [
+            selector.SelectOptionDict(value=p[CONF_PROP_ID], label=p[CONF_PROP_NAME])
+            for p in self._props() if p.get(CONF_RESIDENCE_TYPE, RESIDENCE_RENTAL) == RESIDENCE_RENTAL
+        ]
+
+    async def async_step_attach_calendar(self, user_input: dict[str, Any] | None = None) -> Any:
+        """Étape 1 : choisir le logement (location) auquel rattacher un calendrier ou une URL iCal."""
+        options = self._rental_options()
+        if not options:
+            return self.async_abort(reason="no_rental")
+        if user_input is not None:
+            self._attach = {"id": user_input["property"]}
+            return await self.async_step_attach_calendar_source()
+        return self.async_show_form(
+            step_id="attach_calendar",
+            data_schema=vol.Schema({vol.Required("property"): selector.SelectSelector(selector.SelectSelectorConfig(options=options))}),
+        )
+
+    async def async_step_attach_calendar_source(self, user_input: dict[str, Any] | None = None) -> Any:
+        """Étape 2 : saisir la nouvelle source ; elle est testée (lecture seule) avant toute modification."""
+        current = next(p for p in self._props() if p[CONF_PROP_ID] == self._attach["id"])
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            new_cals = [c for c in user_input.get(CONF_CALENDAR_ENTITIES, []) if c not in current.get(CONF_CALENDAR_ENTITIES, [])]
+            new_urls = [u for u in user_input.get(CONF_ICAL_URLS, []) if u not in current.get(CONF_ICAL_URLS, [])]
+            if not user_input.get(CONF_CALENDAR_ENTITIES) and not user_input.get(CONF_ICAL_URLS):
+                errors["base"] = "no_source"
+            elif not new_cals and not new_urls:
+                errors["base"] = "already_attached"
+            else:
+                try:
+                    found = await async_fetch_reservations(
+                        self.hass, {**current, CONF_CALENDAR_ENTITIES: new_cals, CONF_ICAL_URLS: new_urls})
+                except (UpdateFailed, HomeAssistantError, aiohttp.ClientError, TimeoutError, ValueError, KeyError):
+                    errors["base"] = "calendar_unreachable"
+                else:
+                    self._attach.update(calendars=new_cals, urls=new_urls,
+                                        summary=summarize_preview(found, dt_util.now()))
+                    return await self.async_step_attach_calendar_confirm()
+        return self.async_show_form(
+            step_id="attach_calendar_source",
+            data_schema=vol.Schema({
+                vol.Optional(CONF_CALENDAR_ENTITIES): selector.EntitySelector(
+                    selector.EntitySelectorConfig(domain="calendar", multiple=True)),
+                vol.Optional(CONF_ICAL_URLS): selector.TextSelector(
+                    selector.TextSelectorConfig(multiple=True, type=selector.TextSelectorType.URL)),
+            }),
+            errors=errors, description_placeholders={"property": current[CONF_PROP_NAME]},
+        )
+
+    async def async_step_attach_calendar_confirm(self, user_input: dict[str, Any] | None = None) -> Any:
+        """Étape 3 : aperçu (nombre de séjours, dates, nuits ; jamais de noms) puis confirmation ou retour."""
+        summary = self._attach["summary"]
+        current = next(p for p in self._props() if p[CONF_PROP_ID] == self._attach["id"])
+        return self.async_show_menu(
+            step_id="attach_calendar_confirm",
+            menu_options=["attach_calendar_apply", "attach_calendar_source"],
+            description_placeholders={
+                "property": current[CONF_PROP_NAME], "total": str(summary["total"]), "upcoming": str(summary["upcoming"]),
+                "list": render_preview(summary, self.hass.config.language),
+            },
+        )
+
+    async def async_step_attach_calendar_apply(self, user_input: dict[str, Any] | None = None) -> Any:
+        """Étape 4 : enregistre les nouvelles sources (ajoutées aux existantes, sans doublon)."""
+        a = self._attach
+        props = [
+            {**p, CONF_CALENDAR_ENTITIES: [*p.get(CONF_CALENDAR_ENTITIES, []), *a["calendars"]],
+             CONF_ICAL_URLS: [*p.get(CONF_ICAL_URLS, []), *a["urls"]]}
+            if p[CONF_PROP_ID] == a["id"] else p
+            for p in self._props()
+        ]
+        return self._save(**{CONF_PROPERTIES: props})
 
     async def async_step_remove_property(self, user_input: dict[str, Any] | None = None) -> Any:
         if user_input is not None:
@@ -588,6 +671,7 @@ class NukiAccesOptionsFlow(OptionsFlowWithReload):
                     selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)),
                 vol.Required(CONF_SHOW_AUTH_NAMES, default=o.get(CONF_SHOW_AUTH_NAMES, True)): bool,
                 vol.Required(CONF_SHOW_IMPORTED, default=o.get(CONF_SHOW_IMPORTED, True)): bool,
+                vol.Required(CONF_ALLOW_REVEAL, default=o.get(CONF_ALLOW_REVEAL, True)): bool,
                 vol.Required(CONF_MANAGE_EXISTING, default=o.get(CONF_MANAGE_EXISTING, False)): bool,
                 vol.Required(CONF_INVALID_THRESHOLD, default=o.get(CONF_INVALID_THRESHOLD, DEFAULT_INVALID_THRESHOLD)): vol.All(
                     vol.Coerce(int), vol.Range(min=1, max=50)),

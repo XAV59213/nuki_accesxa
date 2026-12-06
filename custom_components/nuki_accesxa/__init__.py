@@ -8,7 +8,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.storage import Store
 
-from homeassistant.helpers import config_validation as cv, entity_registry as er
+from homeassistant.helpers import config_validation as cv, device_registry as dr, entity_registry as er
 from homeassistant.helpers.typing import ConfigType
 
 from . import websocket
@@ -17,7 +17,7 @@ from .const import CONF_PROP_ID, CONF_TOKEN, DOMAIN, STORAGE_VERSION
 from .coordinator import NukiLocationCoordinator
 from .data import NukiConfigEntry, NukiRuntimeData
 from .frontend import async_register_cards
-from .hygiene import stale_unique_ids
+from .hygiene import device_is_current, stale_unique_ids
 from .lock_coordinator import NukiLockCoordinator
 from .realtime import async_remove_realtime, async_setup_realtime
 from .services import async_setup_services
@@ -67,6 +67,18 @@ def _async_remove_stale_entities(hass: HomeAssistant, entry: NukiConfigEntry) ->
         match = _PROFILE_UID.match(ent.unique_id or "")
         if ent.unique_id in stale or (match and match.group(1) not in valid_profiles):
             registry.async_remove(ent.entity_id)
+    devices = dr.async_get(hass)
+    property_ids, lock_ids = {p[CONF_PROP_ID] for p in main.properties}, set(main.lock_ids())
+    for dev in dr.async_entries_for_config_entry(devices, entry.entry_id):
+        if not device_is_current(dev.identifiers, DOMAIN, entry.entry_id, property_ids, lock_ids):
+            devices.async_remove_device(dev.id)
+
+
+async def async_remove_config_entry_device(hass: HomeAssistant, entry: NukiConfigEntry, device_entry: dr.DeviceEntry) -> bool:
+    """Autorise la suppression d'un appareil depuis l'interface seulement s'il n'est plus dans la configuration."""
+    main = entry.runtime_data.main
+    return not device_is_current(
+        device_entry.identifiers, DOMAIN, entry.entry_id, {p[CONF_PROP_ID] for p in main.properties}, set(main.lock_ids()))
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: NukiConfigEntry) -> bool:

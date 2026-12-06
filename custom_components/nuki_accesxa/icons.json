@@ -12,6 +12,9 @@
     "get_code": {
       "service": "mdi:form-textbox-password"
     },
+    "reveal_code": {
+      "service": "mdi:eye-lock"
+    },
     "lock_action": {
       "service": "mdi:lock-smart"
     },

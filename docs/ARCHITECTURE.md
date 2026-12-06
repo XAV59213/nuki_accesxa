@@ -166,6 +166,8 @@ servis depuis `custom_components/nuki_accesxa/frontend` par `StaticPathConfig` e
 (`?v=<version>` pour le cache) :
 `nuki-accesxa-card` (serrure, séjour, intervenants, carte repliable), `nuki-accesxa-calendar-card`
 (séjours en bandes, créneaux des profils hachurés), `nuki-accesxa-map-card`.
+`nuki-accesxa-history-card` (passages) et `nuki-accesxa-overview-card` (tous les logements + onglet Statut : WebSocket
+`overview`, `stays`, `profile_slots` et `status`, bouton « Synchroniser maintenant » = action `refresh` seule).
 `nuki-accesxa-map-lib.js` charge **Leaflet 1.9.4 à la demande** depuis unpkg (SRI vérifié), tuiles OpenStreetMap ;
 `ha-map` est interne à Home Assistant et ne sait pas afficher de repères arbitraires (logements). Sans réseau : liste
 des coordonnées et liens. Les positions des membres viennent de `hass.states[person]`.
@@ -174,17 +176,21 @@ des coordonnées et liens. Les positions des membres viennent de `hass.states[pe
 
 Voir `SECURITY.md`. Aucun PIN ni jeton dans les journaux, attributs, événements, diagnostics ou tests ; aucun nom de
 personne chez Nuki ; adresse, coordonnées, libellés et personnes masqués dans les diagnostics ; le PIN n'est lu qu'à la
-demande par un administrateur ; l'entité `lock` est facultative (portée `smartlock.action`).
+demande par un administrateur (action `reveal_code`, lecture fraîche chez Nuki, refusée sans utilisateur administrateur,
+désactivable par l'option « Autoriser l'affichage des codes »), jamais dans un état, un attribut, un événement, un journal
+ou les diagnostics (testé dans `tests_ha/test_ha_reveal.py`) ; l'entité `lock` est facultative (portée `smartlock.action`).
 
 ## 10. Structure du dépôt
 
 `custom_components/nuki_accesxa/` : `__init__`, `config_flow`, `coordinator`, `lock_coordinator`, `api`, `services`,
-`websocket`, `frontend` (+ `frontend/*.js`), `diagnostics`, `repairs`, `entity`, `data`, `const`, plateformes ; modules
+`websocket`, `reservations` (lecture des calendriers et iCal, partagée avec l'assistant d'import), `preview` (aperçu des
+séjours, dates seulement), `status` (page Statut), `apistats` (compteurs d'appels), `frontend` (+ `frontend/*.js`), `diagnostics`, `repairs`, `entity`, `data`, `const`, plateformes ; modules
 purs testés : `codes`, `ical`, `rotation`, `profiles`, `activity`, `authz`, `location`, `nuki_map`, `lockcfg`.
-`tests/` : pytest (modules purs, client API contre un faux serveur, cohérence du paquet).
+`tests/` : pytest (modules purs, client API contre un faux serveur, cohérence du paquet). `tests_ha/` : vrai Home Assistant
+(flux, réauthentification, notifications et événements avec un faux calendrier, WebSocket, appareils périmés, révélation des codes).
 
 ## 11. Feuille de route
-- Tests avec `pytest-homeassistant-custom-component` (flux, coordinateurs, services) et `mypy --strict` en CI.
-- Création à chaud des entités (nouveau profil sans rechargement) ; retrait des appareils obsolètes.
-- Catégories du Marketplace ; éventuelle publication dans la liste par défaut de HACS.
+- Couverture à 95 % (74 % mesurés) et `mypy --strict` en CI.
+- Création à chaud des entités (nouveau profil sans rechargement).
+- Soumission à la liste par défaut de HACS : voir [HACS_DEFAULT_SUBMISSION.md](HACS_DEFAULT_SUBMISSION.md).
 - Webhooks Nuki (API avancée), Opener.

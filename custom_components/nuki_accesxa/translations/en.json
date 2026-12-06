@@ -117,7 +117,8 @@
           "add_profile": "Add an access profile",
           "edit_profile": "Edit / suspend a profile",
           "remove_profile": "Remove a profile",
-          "turnover": "Cleaning between stays & devices"
+          "turnover": "Cleaning between stays & devices",
+          "attach_calendar": "Attach a calendar / iCal URL"
         }
       },
       "add_property": {
@@ -173,6 +174,7 @@
           "enable_lock_entity": "Create the lock entity (lock/unlock via the API)",
           "show_auth_names": "Show authorization names to administrators",
           "show_imported_profiles": "Show existing Nuki authorizations as profiles",
+          "allow_code_reveal": "Allow code display (administrators)",
           "manage_existing_auths": "Allow enabling, disabling and deleting existing authorizations (app accounts, fobs, manual codes)",
           "invalid_code_threshold": "Alert after this many refused Keypad attempts",
           "invalid_code_window_minutes": "Window for refused attempts (minutes)",
@@ -186,6 +188,7 @@
           "manage_existing_auths": "Off by default. Authorizations not created by this integration are only listed. When on, each change still needs a confirmation (card dialog / confirm_unmanaged) and is limited to 5 per hour.",
           "show_auth_names": "Names of app accounts, fingerprints and manual codes stay inside Home Assistant (never sent anywhere). Codes themselves are never shown.",
           "show_imported_profiles": "Lists the codes (with their fingerprints), app accounts, fobs and NFC badges already on your locks as read-only « imported » profiles. Nothing is created, renamed or deleted at Nuki, and rotation never touches them.",
+          "allow_code_reveal": "Shows an eye button in the cards: an administrator can reveal a Keypad code for 30 seconds, on demand. Codes are read at Nuki on each request and are never stored in entity states, attributes, events, logs or diagnostics. Turn it off to hide the button and refuse the requests.",
           "invalid_code_threshold": "A repair issue and a notification are raised when this many invalid Keypad codes, fingerprints or NFC tags are refused within the window. Each attempt also fires nuki_accesxa_invalid_code (never includes the code itself).",
           "invalid_code_window_minutes": "Rolling window used to count refused attempts (1–60 minutes).",
           "door_open_minutes": "Fires nuki_accesxa_door_left_open once per open period after this many minutes (default 5). Polling speeds up to the arrival interval while the door is open. The unusual state “door open while the lock is locked” fires nuki_accesxa_door_locked_open immediately.",
@@ -311,6 +314,29 @@
           "profile_devices": "Locks / Openers that receive profile codes (Keypad codes, type 13). Empty = all the property's devices. Profile codes are removed from devices left out.",
           "profile_id": "Notify the cleaner with the « welcome » blueprint: the code_created event carries turnover: true."
         }
+      },
+      "attach_calendar": {
+        "title": "Attach a calendar",
+        "description": "Pick the rental property that gets a new calendar or iCal URL.",
+        "data": {
+          "property": "Property"
+        }
+      },
+      "attach_calendar_source": {
+        "title": "New source for {property}",
+        "description": "Add a Home Assistant calendar and/or an iCal URL (Airbnb, Booking…). Nothing is saved yet: the source is read once (read-only) to preview the next stays.",
+        "data": {
+          "calendar_entities": "Home Assistant calendars",
+          "ical_urls": "iCal URLs"
+        }
+      },
+      "attach_calendar_confirm": {
+        "title": "Preview — {property}",
+        "description": "{total} stay(s) found, {upcoming} upcoming or in progress.\n\n{list}\n\nOnly dates and number of nights are shown here; guest names are never displayed or stored by this assistant.",
+        "menu_options": {
+          "attach_calendar_apply": "Attach this source",
+          "attach_calendar_source": "Change the source"
+        }
       }
     },
     "error": {
@@ -321,11 +347,14 @@
       "invalid_profile": "Invalid profile: check days, hours and dates.",
       "members_family_only": "Linked people are only available for the Family type.",
       "turnover_profile_required": "Choose the cleaning profile.",
-      "lock_shared": "Another property already uses one of these locks. Several properties on one lock are supported (each keeps its own codes), but never declare the same stay twice. Submit again to confirm."
+      "lock_shared": "Another property already uses one of these locks. Several properties on one lock are supported (each keeps its own codes), but never declare the same stay twice. Submit again to confirm.",
+      "calendar_unreachable": "Source unreachable or unreadable: check the calendar or the URL.",
+      "already_attached": "This source is already attached to the property."
     },
     "abort": {
       "no_property": "Add a property first.",
-      "no_profile": "No profile configured."
+      "no_profile": "No profile configured.",
+      "no_rental": "No rental property: add one first."
     }
   },
   "entity": {
@@ -566,6 +595,16 @@
         "reservation_key": {
           "name": "Stay key",
           "description": "8-character key."
+        }
+      }
+    },
+    "reveal_code": {
+      "name": "Reveal a Keypad code",
+      "description": "Returns the code of a Keypad authorization, on demand (administrator users only; refused from automations).",
+      "fields": {
+        "auth_id": {
+          "name": "Authorization",
+          "description": "Authorization id (24 hex characters)."
         }
       }
     },
@@ -1152,6 +1191,12 @@
     },
     "unknown_auth": {
       "message": "Unknown authorization on your locks."
+    },
+    "admin_required": {
+      "message": "Only an administrator user can reveal a code."
+    },
+    "reveal_disabled": {
+      "message": "Code display is turned off in the integration options."
     }
   },
   "selector": {

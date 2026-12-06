@@ -104,7 +104,8 @@ def test_card_files_exist():
 def test_cards_registered_and_versioned():
     for f, tag in (("nuki-accesxa-card.js", "nuki-accesxa-card"), ("nuki-accesxa-calendar-card.js", "nuki-accesxa-calendar-card"),
                    ("nuki-accesxa-map-card.js", "nuki-accesxa-map-card"),
-                   ("nuki-accesxa-history-card.js", "nuki-accesxa-history-card")):
+                   ("nuki-accesxa-history-card.js", "nuki-accesxa-history-card"),
+                   ("nuki-accesxa-overview-card.js", "nuki-accesxa-overview-card")):
         text = (PKG / "frontend" / f).read_text(encoding="utf-8")
         assert f'type: "{tag}"' in text and "ha-form" in text and "getConfigElement" in text
     version = load("manifest.json")["version"]

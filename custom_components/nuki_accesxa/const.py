@@ -26,6 +26,7 @@ CONF_MANAGE_EXISTING: Final = "manage_existing_auths"
 # Présente les autorisations déjà posées chez Nuki (codes Keypad + empreintes, appli, Fob, badges) comme des
 # profils « importés » (lecture seule, aucune création/suppression). Activé par défaut.
 CONF_SHOW_IMPORTED: Final = "show_imported_profiles"
+CONF_ALLOW_REVEAL: Final = "allow_code_reveal"  # afficher un code à la demande (administrateurs), activé par défaut
 CONF_INVALID_THRESHOLD: Final = "invalid_code_threshold"
 CONF_INVALID_WINDOW: Final = "invalid_code_window_minutes"
 DEFAULT_INVALID_THRESHOLD: Final = 3
@@ -106,6 +107,7 @@ SERVICE_REFRESH: Final = "refresh"
 SERVICE_CLEANUP: Final = "cleanup_orphans"
 SERVICE_REGENERATE: Final = "regenerate_code"
 SERVICE_GET_CODE: Final = "get_code"
+SERVICE_REVEAL_CODE: Final = "reveal_code"
 SERVICE_LOCK_ACTION: Final = "lock_action"
 SERVICE_GET_LOG: Final = "get_activity_log"
 SERVICE_LIST_AUTHS: Final = "list_authorizations"
@@ -126,7 +128,7 @@ SERVICE_ADOPT_AUTH: Final = "adopt_authorization"
 SERVICE_OPENER_ACTION: Final = "opener_action"
 
 CARD_URL_BASE: Final = "/nuki_accesxa_static"
-CARD_FILES: Final = ("nuki-accesxa-map-lib.js", "nuki-accesxa-card.js", "nuki-accesxa-calendar-card.js", "nuki-accesxa-map-card.js", "nuki-accesxa-history-card.js")
+CARD_FILES: Final = ("nuki-accesxa-map-lib.js", "nuki-accesxa-card.js", "nuki-accesxa-calendar-card.js", "nuki-accesxa-map-card.js", "nuki-accesxa-history-card.js", "nuki-accesxa-overview-card.js")
 INTEGRATION_VERSION: Final = "0.8.0"
 PROFILE_HISTORY_MAX: Final = 200
 IMPORTED_HISTORY_MAX: Final = 300

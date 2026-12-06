@@ -35,9 +35,10 @@ from .const import (
     SERVICE_LIST_AUTHS, SERVICE_LOCK_ACTION, SERVICE_REFRESH, SERVICE_REGENERATE, SERVICE_SET_CONFIG,
     SERVICE_SYNC, SERVICE_UPDATE_AUTH, SERVICE_ACCESS_INFO, SERVICE_CREATE_PROFILE, SERVICE_UPDATE_PROFILE,
     SERVICE_DELETE_PROFILE, SERVICE_SET_PROFILE_ENABLED, SERVICE_LIST_PROFILES, SERVICE_PROFILE_HISTORY,
-    SERVICE_LINK_FOB, SERVICE_OPENER_ACTION, CONF_ENABLE_OPENER, SERVICE_ADOPT_AUTH,
+    SERVICE_LINK_FOB, SERVICE_OPENER_ACTION, SERVICE_REVEAL_CODE, CONF_ENABLE_OPENER, SERVICE_ADOPT_AUTH,
 )
 from .data import NukiConfigEntry
+from .imported import auth_id_of
 from .lockcfg import ADVANCED_FIELDS, CONFIG_FIELDS, ConfigValidationError, validate
 from .nuki_map import ACTION_CODES, OPENER_ACTION_CODES
 from .profiles import PROFILE_KINDS, ProfileError
@@ -234,10 +235,28 @@ def async_setup_services(hass: HomeAssistant) -> None:
 
     async def get_code(call: ServiceCall) -> dict[str, Any]:
         entry = _entry_for_property(hass, call.data["property_id"])
+        if not entry.runtime_data.main.reveal_allowed:
+            raise _error("reveal_disabled")
         code = entry.runtime_data.main.get_code(call.data["property_id"], call.data["reservation_key"])
         if code is None:
             raise _error("no_code")
         return {"code": code, "location": entry.runtime_data.main.location_of(entry.runtime_data.main.prop_by_id(call.data["property_id"]))}
+
+    async def reveal_code(call: ServiceCall) -> dict[str, Any]:
+        """Code d'une autorisation Keypad, à la demande. Réservé à un utilisateur administrateur connecté.
+
+        Un appel sans utilisateur (automatisation, script) est refusé : le code resterait dans les traces.
+        Le code n'est ni un état, ni un attribut, ni un événement, ni une ligne de journal.
+        """
+        user = await hass.auth.async_get_user(call.context.user_id) if call.context.user_id else None
+        if user is None or not user.is_admin:
+            raise _error("admin_required")
+        auth_id = str(call.data["auth_id"])
+        for entry in _entries(hass):
+            main = entry.runtime_data.main
+            if main._auth_meta(auth_id_of(auth_id)) is not None:
+                return {"code": await _guard(hass, entry, main.async_reveal_code(auth_id))}
+        raise _error("unknown_auth")
 
     async def lock_action(call: ServiceCall) -> None:
         lock_id = call.data["smartlock_id"]
@@ -430,6 +449,9 @@ def async_setup_services(hass: HomeAssistant) -> None:
     reg(SERVICE_CLEANUP, cleanup)
     reg(SERVICE_REGENERATE, regenerate, SCHEMA_RES)
     reg(SERVICE_GET_CODE, get_code, SCHEMA_RES, SupportsResponse.ONLY)
+    hass.services.async_register(
+        DOMAIN, SERVICE_REVEAL_CODE, reveal_code, vol.Schema({vol.Required("auth_id"): cv.string}),
+        supports_response=SupportsResponse.ONLY)
     reg(SERVICE_LOCK_ACTION, lock_action, SCHEMA_ACTION)
     reg(SERVICE_GET_LOG, get_log, SCHEMA_LOG, SupportsResponse.ONLY)
     reg(SERVICE_LIST_AUTHS, list_auths, SCHEMA_LOCK, SupportsResponse.ONLY)

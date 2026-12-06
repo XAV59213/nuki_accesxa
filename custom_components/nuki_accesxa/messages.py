@@ -25,6 +25,9 @@ MESSAGES: dict[str, dict[str, str]] = {
         "unmanaged_persistent": "Nouvelle autorisation ({category}) sur la serrure …{lock}, créée hors de Nuki Accès XA.",
         "invalid_attempts": "{count} tentatives d'accès refusées sur la serrure …{lock} en {minutes} min.",
         "stay": "Séjour",
+        "preview_item": "• {start} → {end} ({nights} nuit(s))",
+        "preview_none": "Aucun séjour à venir dans cette source.",
+        "preview_more": "… et {more} autre(s)",
         "no_keypad": "pas de Keypad",
         "ref": "Réf. {key}",
         "cat_app": "compte de l'appli", "cat_keypad_code": "code Keypad", "cat_fob": "télécommande",
@@ -43,6 +46,9 @@ MESSAGES: dict[str, dict[str, str]] = {
         "unmanaged_persistent": "New authorization ({category}) on lock …{lock}, created outside Nuki Accès XA.",
         "invalid_attempts": "{count} refused access attempts on lock …{lock} within {minutes} min.",
         "stay": "Stay",
+        "preview_item": "• {start} → {end} ({nights} night(s))",
+        "preview_none": "No upcoming stay in this source.",
+        "preview_more": "… and {more} more",
         "no_keypad": "no Keypad",
         "ref": "Ref. {key}",
         "cat_app": "app account", "cat_keypad_code": "Keypad code", "cat_fob": "fob",
@@ -55,11 +61,14 @@ def norm_lang(lang: Any) -> str:
     return "fr" if str(lang or "").lower().startswith("fr") else "en"
 
 
-def tr(lang: Any, key: str, **kwargs: Any) -> str:
-    """Texte traduit ; une clé inconnue retourne la clé (jamais d'exception dans une notification)."""
-    text = MESSAGES[norm_lang(lang)].get(key) or MESSAGES["en"].get(key)
+def tr(lang: Any, msg_id: str, /, **kwargs: Any) -> str:
+    """Texte traduit ; une clé inconnue retourne la clé (jamais d'exception dans une notification).
+
+    ``msg_id`` est positionnel seulement : un champ ``{key}`` (référence du séjour) peut donc être passé en argument nommé.
+    """
+    text = MESSAGES[norm_lang(lang)].get(msg_id) or MESSAGES["en"].get(msg_id)
     if text is None:
-        return key
+        return msg_id
     try:
         return text.format(**kwargs)
     except (KeyError, IndexError):

@@ -72,6 +72,7 @@ class NukiLockCoordinator(DataUpdateCoordinator[dict[str, LockState]]):
         self._backoff = 0
         self.account: dict[str, Any] = {}
         self._account_at: datetime | None = None
+        self.last_sync: datetime | None = None  # fin du dernier cycle réussi (page « Statut »)
         self._raw: dict[str, dict[str, Any]] = {}  # dernière lecture GET /smartlock/{id} (mémoire seule)
 
     # ---------------------------------------------------------------- cadence
@@ -135,6 +136,7 @@ class NukiLockCoordinator(DataUpdateCoordinator[dict[str, LockState]]):
                                translation_placeholders={"status": str(err.status)}) from err
         self._backoff = 0
         self.update_interval = self._target_interval(data)
+        self.last_sync = dt_util.utcnow()
         return data
 
     async def _maybe_account(self) -> None:
