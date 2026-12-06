@@ -4,9 +4,9 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Les notes sont rédigées en français ; chaque version porte un **résumé en anglais** (`> 🇬🇧`).
 *Notes are written in French; every version carries an English summary (`> 🇬🇧`).*
 
-## [Non publié]
+## [0.10.1] — 2026-12-06
 
-> 🇬🇧 **Unreleased — fixes for 0.10.0.** The "Primary home" / "Rental" label now applies to **home devices only**: the Nuki Web account device reads
+> 🇬🇧 **Released 2026-12-06 — fixes for 0.10.0.** The "Primary home" / "Rental" label now applies to **home devices only**: the Nuki Web account device reads
 > "Nuki Web account" and each lock shows its real model (e.g. "Smart Lock Pro (5th gen)", model id `smartlock_5`, with firmware and hardware
 > versions), all translated; existing devices are relabelled at startup. In *Change a property's type* the **current type is preselected**, and
 > choosing it again is a plain information message (nothing changes), no longer an error.
