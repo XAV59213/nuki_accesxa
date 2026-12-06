@@ -1,11 +1,11 @@
 # Soumission à la liste par défaut de HACS (`hacs/default`)
 
-> 🇬🇧 *Checklist of every HACS default-inclusion requirement for Nuki Accès XA (all met on 2026-12-06, re-verified for 0.13.0) and a ready-to-paste
+> 🇬🇧 *Checklist of every HACS default-inclusion requirement for Nuki Accès XA (all met on 2026-12-06, re-verified for 0.13.1) and a ready-to-paste
 > pull-request text. **No fork and no pull request have been opened**: the submission is Xavier's decision and must be made
 > from his personal account (an organisation account is refused).*
 
 Sources : [Include default repositories](https://www.hacs.xyz/docs/publish/include/) et
-[Integrations](https://www.hacs.xyz/docs/publish/integration/) (re-lues le 6 décembre 2026, mises à jour après la publication de la 0.13.0).
+[Integrations](https://www.hacs.xyz/docs/publish/integration/) (re-lues le 6 décembre 2026, mises à jour après la publication de la 0.13.1).
 
 ## 1. Contrôles de la revue automatique de HACS
 
@@ -15,7 +15,7 @@ Sources : [Include default repositories](https://www.hacs.xyz/docs/publish/inclu
 | Ajout comme dépôt personnalisé | l'intégration s'installe déjà ainsi | ✅ | README, « Via HACS » ; release avec `nuki_accesxa.zip` (`zip_release`) |
 | Action HACS (sans `ignore`) | passe sans erreur ni exception | ✅ | `.github/workflows/validate.yaml` (`hacs/action@main`, `category: integration`, aucun `ignore`) |
 | Action hassfest | présente et au vert | ✅ | `.github/workflows/hassfest.yaml` |
-| Release complète (pas seulement un tag) | au moins une, créée après les actions au vert | ✅ | v0.4.0 à v0.13.0 ; la dernière : v0.13.0 (avec `nuki_accesxa.zip`) |
+| Release complète (pas seulement un tag) | au moins une, créée après les actions au vert | ✅ | v0.4.0 à v0.13.1 ; la dernière : v0.13.1 (avec `nuki_accesxa.zip`) |
 | Un seul dossier dans `custom_components/` | une intégration par dépôt | ✅ | `custom_components/nuki_accesxa/` |
 | `manifest.json` | `domain`, `documentation`, `issue_tracker`, `codeowners`, `name`, `version` | ✅ | tous présents (`codeowners: ["@XAV59213"]`), plus `categories` (valeurs reconnues) ; aucune clé inconnue |
 | `hacs.json` | au moins un `name` | ✅ | `name`, `zip_release`, `filename`, `homeassistant` (2026.8.0), `hacs` (1.33.0), `render_readme` ; que des clés prises en charge ; pas de `country` (usage mondial) |
@@ -31,7 +31,7 @@ Sources : [Include default repositories](https://www.hacs.xyz/docs/publish/inclu
 
 Les contrôles « images » ne s'appliquent qu'aux plugins et aux thèmes.
 
-**Contrôles refaits pour la 0.13.0** (6 décembre 2026) :
+**Contrôles refaits pour la 0.13.1** (6 décembre 2026) :
 
 - Dépôt : public, non archivé, licence MIT reconnue, tickets activés, description et 6 sujets présents (lus via l'API GitHub).
   Aucun changement des réglages du dépôt n'a été nécessaire.
@@ -79,16 +79,17 @@ Les contrôles « images » ne s'appliquent qu'aux plugins et aux thèmes.
 
 ## Links
 
-Link to current release: https://github.com/XAV59213/nuki_accesxa/releases/tag/v0.13.0
-Link to successful HACS action (without the `ignore` key): https://github.com/XAV59213/nuki_accesxa/actions/runs/47673849661
-Link to successful hassfest action (if integration): https://github.com/XAV59213/nuki_accesxa/actions/runs/47673853409
+Link to current release: https://github.com/XAV59213/nuki_accesxa/releases/tag/v0.13.1
+Link to successful HACS action (without the `ignore` key): https://github.com/XAV59213/nuki_accesxa/actions/runs/47682243226
+Link to successful hassfest action (if integration): https://github.com/XAV59213/nuki_accesxa/actions/runs/47682246640
 ```
 
-> Liens de la v0.13.0 (commit `3a937fb`, tous au vert, sans `ignore`) : release
-> `https://github.com/XAV59213/nuki_accesxa/releases/tag/v0.13.0`, HACS
-> `https://github.com/XAV59213/nuki_accesxa/actions/runs/47673849661`, hassfest
-> `https://github.com/XAV59213/nuki_accesxa/actions/runs/47673853409`. Tests sur le même commit :
-> `https://github.com/XAV59213/nuki_accesxa/actions/runs/47672875973`. Ne gardez que des liens vers des
+> Liens de la v0.13.1 (commit `5f3a69f`, tous au vert, sans `ignore`) : release
+> `https://github.com/XAV59213/nuki_accesxa/releases/tag/v0.13.1`, HACS
+> `https://github.com/XAV59213/nuki_accesxa/actions/runs/47682243226`, hassfest
+> `https://github.com/XAV59213/nuki_accesxa/actions/runs/47682246640`. Tests sur le même commit (push `main`) :
+> `https://github.com/XAV59213/nuki_accesxa/actions/runs/47680348642` ; sur le tag :
+> `https://github.com/XAV59213/nuki_accesxa/actions/runs/47682249909`. Ne gardez que des liens vers des
 > exécutions au vert, sans `ignore`. **Remplacez-les** si une version plus récente est publiée avant l'envoi.
 
 **Description libre (optionnelle, en anglais)** :
