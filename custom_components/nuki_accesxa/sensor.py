@@ -17,11 +17,12 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_LOCKS, CONF_PROP_ID, CONF_PROP_NAME, DOMAIN, KEYPAD_CODE_LIMIT, NAME
+from .const import CONF_LOCKS, CONF_PROP_ID, CONF_PROP_NAME, DOMAIN, KEYPAD_CODE_LIMIT, NAME, RESIDENCE_RENTAL
 from .data import NukiConfigEntry
 from .entity import LockEntityBase, PropertyEntity
 from .lock_coordinator import LockState, NukiLockCoordinator
 from .nuki_map import DOOR_STATES, LOCK_STATES, MODES, OPENER_STATES, SERVER_STATES
+from .summary import lock_sentence
 
 PARALLEL_UPDATES = 0
 
@@ -44,6 +45,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: NukiConfigEntry, async_a
     for lock_id in main.lock_ids():
         entities += [LockSensor(locks, lock_id, d) for d in LOCK_SENSORS]
         entities.append(AuthorizationsSensor(locks, main, lock_id))
+        entities += [AuthCategorySensor(locks, main, lock_id, d) for d in AUTH_CATEGORY_SENSORS]
+        entities.append(AssistSummarySensor(locks, main, lock_id))
         entities += [LockJsonSensor(locks, lock_id, d) for d in LOCK_JSON_SENSORS]
     for p in main.properties:
         entities += [ProfileStatusSensor(main, p[CONF_PROP_ID], p[CONF_PROP_NAME], prof.id, prof.label) for prof in main.profiles_of(p)]
@@ -254,23 +257,39 @@ class LockJsonSensor(LockSensor):
     """Capteur dont l'état est un compteur et dont les attributs portent les réglages."""
 
 
-class AuthorizationsSensor(LockEntityBase, SensorEntity):
-    """Autorisations de la serrure (sans PIN) : état = total, attributs = par type et liste."""
-
-    _attr_translation_key = "authorizations"
-    _attr_entity_category = EntityCategory.DIAGNOSTIC
-    _unrecorded_attributes = frozenset({"items"})
+class _AuthSummaryEntity(LockEntityBase, SensorEntity):
+    """Base : résumé des autorisations d'une serrure, calculé par le coordinateur principal (sans PIN)."""
 
     def __init__(self, coordinator: NukiLockCoordinator, main: Any, lock_id: str) -> None:
         super().__init__(coordinator, lock_id)
         self._main = main
-        self._attr_unique_id = f"lock_{lock_id}_authorizations"
 
     def _summary(self) -> dict[str, Any] | None:
         for state in (self._main.data or {}).values():
             if self._lock_id in state.auth_summaries:
                 return state.auth_summaries[self._lock_id]
         return None
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        # Les résumés viennent du coordinateur principal : on suit aussi ses mises à jour.
+        self.async_on_remove(self._main.async_add_listener(self.async_write_ha_state))
+
+
+class AuthorizationsSensor(_AuthSummaryEntity):
+    """Autorisations de la serrure : état = total ; attributs = répartition par type/catégorie et liste.
+
+    Les noms des autorisations existantes (comptes de l'appli, empreintes, codes manuels) sont des
+    données locales à Home Assistant (option « afficher les noms »). Les codes ne sont jamais exposés.
+    """
+
+    _attr_translation_key = "authorizations"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _unrecorded_attributes = frozenset({"items"})
+
+    def __init__(self, coordinator: NukiLockCoordinator, main: Any, lock_id: str) -> None:
+        super().__init__(coordinator, main, lock_id)
+        self._attr_unique_id = f"lock_{lock_id}_authorizations"
 
     @property
     def native_value(self) -> int | None:
@@ -280,7 +299,80 @@ class AuthorizationsSensor(LockEntityBase, SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
         s = self._summary()
-        return {"by_type": s["by_type"], "managed": s["managed"], "items": s["items"]} if s else None
+        if not s:
+            return None
+        return {"by_type": s["by_type"], "by_category": s["by_category"], "managed": s["managed"],
+                "existing": s["existing"], "items": s["items"]}
+
+
+@dataclass(frozen=True, kw_only=True)
+class AuthCategoryDescription(SensorEntityDescription):
+    category: str
+
+
+AUTH_CATEGORY_SENSORS: tuple[AuthCategoryDescription, ...] = (
+    AuthCategoryDescription(key="auth_app", translation_key="auth_app", category="app", icon="mdi:cellphone-key"),
+    AuthCategoryDescription(key="auth_keypad_codes", translation_key="auth_keypad_codes", category="keypad_code", icon="mdi:dialpad"),
+    AuthCategoryDescription(key="auth_fingerprints", translation_key="auth_fingerprints", category="fingerprint", icon="mdi:fingerprint"),
+    AuthCategoryDescription(key="auth_badges", translation_key="auth_badges", category="badge", icon="mdi:nfc-variant"),
+)
+
+
+class AuthCategorySensor(_AuthSummaryEntity):
+    """Nombre d'autorisations d'une catégorie ; attributs : liste (nom local, état, dernier usage), sans code."""
+
+    entity_description: AuthCategoryDescription
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _unrecorded_attributes = frozenset({"items"})
+
+    def __init__(self, coordinator: NukiLockCoordinator, main: Any, lock_id: str, description: AuthCategoryDescription) -> None:
+        super().__init__(coordinator, main, lock_id)
+        self.entity_description = description
+        self._attr_unique_id = f"lock_{lock_id}_{description.key}"
+
+    @property
+    def native_value(self) -> int | None:
+        s = self._summary()
+        return s["by_category"].get(self.entity_description.category, 0) if s else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        s = self._summary()
+        if not s:
+            return None
+        cat = self.entity_description.category
+        keep = ("type", "origin", "status", "enabled", "last_active", "name", "fingerprints", "fingerprint_names")
+        if cat == "fingerprint":
+            rows = [{k: i[k] for k in keep if k in i} for i in s["items"] if i["fingerprints"]]
+        else:
+            rows = [{k: i[k] for k in keep if k in i} for i in s["items"] if i["category"] == cat]
+        return {"items": rows, "existing": sum(1 for r in rows if r["origin"] == "existing")}
+
+
+class AssistSummarySensor(_AuthSummaryEntity):
+    """Phrase prête à lire pour Assist (« Serrure verrouillée, batterie 82 %… »), sans code ni nom."""
+
+    _attr_translation_key = "assist_summary"
+
+    def __init__(self, coordinator: NukiLockCoordinator, main: Any, lock_id: str) -> None:
+        super().__init__(coordinator, main, lock_id)
+        self._attr_unique_id = f"lock_{lock_id}_assist_summary"
+
+    @property
+    def native_value(self) -> str | None:
+        st = self.lock_state
+        if st is None:
+            return None
+        occupancy = None
+        for p in self._main.properties_of_lock(self._lock_id):
+            if self._main.residence_type(p) == RESIDENCE_RENTAL:
+                info = self._main.current_occupancy(p[CONF_PROP_ID])
+                occupancy = "occupied" if info["current"] is not None else "vacant"
+                break
+        s = self._summary()
+        lang = (self.hass.config.language or "en")[:2]
+        return lock_sentence("fr" if lang == "fr" else "en", st.snapshot, occupancy, s["by_category"] if s else None)
 
 
 class AccountSensor(CoordinatorEntity[NukiLockCoordinator], SensorEntity):

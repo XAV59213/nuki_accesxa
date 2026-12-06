@@ -1,8 +1,9 @@
 """Journal d'activité Nuki : classification, arrivée réelle, cadence de sondage.
 
-Module pur (sans dépendance HA, sans I/O). **Aucun nom ni PIN** ne sort de ce
-module : le ``name`` d'une entrée de journal n'est utilisé que pour reconnaître
-un code géré (``<préfixe><clé 8 hex>``) ; les autres noms sont ignorés.
+Module pur (sans dépendance HA, sans I/O). **Aucun PIN** ne sort de ce module. Le ``name`` d'une
+entrée de journal sert à reconnaître un code géré (``<préfixe><clé 8 hex>``, jamais exposé) ; pour
+une autorisation existante (compte de l'appli, empreinte, code posé à la main), il n'est repris
+dans ``actor_name`` que si ``show_names`` est vrai (donnée locale à Home Assistant).
 """
 
 from __future__ import annotations
@@ -36,11 +37,12 @@ class ActivityEvent:
     trigger: str
     state: str
     source: str
-    actor_type: str  # managed_code | profile_code | keypad_code | app | fob | keypad_nfc | unknown | none
+    actor_type: str  # managed_code | profile_code | keypad_code | fingerprint | app | fob | keypad_nfc | unknown | none
     reservation_key: str | None
     success: bool
     profile_key: str | None = None  # clé du code d'un profil (jamais un nom)
     profile_kind: str | None = None
+    actor_name: str | None = None  # nom de l'autorisation existante (local) ; jamais pour un code géré
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -57,13 +59,16 @@ class ActivityEvent:
             "success": self.success,
             "profile_key": self.profile_key,
             "profile_kind": self.profile_kind,
+            "actor_name": self.actor_name,
         }
 
     def __repr__(self) -> str:
         return f"ActivityEvent({self.category}/{self.action} @ {self.date.isoformat()})"
 
 
-def classify(entry: dict[str, Any], auths_by_id: dict[str, dict[str, Any]], prefix: str) -> ActivityEvent | None:
+def classify(
+    entry: dict[str, Any], auths_by_id: dict[str, dict[str, Any]], prefix: str, *, show_names: bool = False,
+) -> ActivityEvent | None:
     """Convertit une entrée brute en ``ActivityEvent`` ; None si illisible."""
     date = parse_nuki_date(entry.get("date"))
     log_id = entry.get("id")
@@ -97,6 +102,12 @@ def classify(entry: dict[str, Any], auths_by_id: dict[str, dict[str, Any]], pref
         actor = "unknown"
     else:
         actor = "none"
+    if entry.get("source") == 2 and actor in ("keypad_code", "keypad_nfc", "unknown", "none"):
+        actor = "fingerprint"  # empreinte du Keypad 2 (source = 2 dans le journal)
+    actor_name = None
+    if show_names and key is None and pkey is None:
+        raw_name = (auth or {}).get("name") or entry.get("name")
+        actor_name = str(raw_name)[:64] if raw_name else None
     return ActivityEvent(
         log_id=str(log_id),
         date=date,
@@ -111,15 +122,16 @@ def classify(entry: dict[str, Any], auths_by_id: dict[str, dict[str, Any]], pref
         success=state_code == 0,
         profile_key=pkey,
         profile_kind=pkind,
+        actor_name=actor_name,
     )
 
 
 def parse_log(
-    entries: list[dict[str, Any]], auths: list[dict[str, Any]], prefix: str
+    entries: list[dict[str, Any]], auths: list[dict[str, Any]], prefix: str, *, show_names: bool = False,
 ) -> list[ActivityEvent]:
     """Entrées brutes -> événements, triés du plus ancien au plus récent."""
     by_id = {str(a.get("id")): a for a in auths if a.get("id")}
-    events = [e for e in (classify(x, by_id, prefix) for x in entries) if e is not None]
+    events = [e for e in (classify(x, by_id, prefix, show_names=show_names) for x in entries) if e is not None]
     events.sort(key=lambda e: (e.date, e.log_id))
     return events
 

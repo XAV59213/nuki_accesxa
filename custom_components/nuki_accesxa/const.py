@@ -20,6 +20,12 @@ CONF_ARRIVAL_INTERVAL: Final = "arrival_interval_minutes"
 CONF_ENABLE_LOCK: Final = "enable_lock_entity"
 CONF_OCCUPIED_MODE: Final = "occupied_mode"
 CONF_SHOW_AUTH_NAMES: Final = "show_auth_names"
+# Autorise l'intégration à activer / désactiver / supprimer les autorisations qu'elle n'a pas créées
+# (comptes de l'appli, télécommandes, codes et empreintes existants). Désactivé par défaut.
+CONF_MANAGE_EXISTING: Final = "manage_existing_auths"
+EXISTING_CHANGES_MAX: Final = 5  # modifications d'autorisations existantes par heure (garde-fou)
+EXISTING_CHANGES_WINDOW: Final = 3600
+ACCOUNT_USERS_REFRESH_MINUTES: Final = 60
 
 # Logement
 CONF_RESIDENCE_TYPE: Final = "residence_type"
@@ -60,6 +66,8 @@ AUTH_TYPE_KEYPAD_CODE: Final = 13
 KEYPAD_CODE_LIMIT: Final = 200
 # Garde-fou : on n'atteint jamais la limite matérielle
 KEYPAD_CODE_SOFT_LIMIT: Final = 190
+# Problème « limite proche » dans Réparations dès ce nombre de codes Keypad
+KEYPAD_CODE_WARN: Final = 180
 NUKI_NAME_MAX: Final = 32
 CODE_LENGTH: Final = 6
 

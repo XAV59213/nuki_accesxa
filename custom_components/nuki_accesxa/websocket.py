@@ -10,6 +10,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.util import dt as dt_util
 
+from .authz import auth_status
 from .codes import reservation_key
 from .const import CONF_LOCKS, CONF_PROP_ID, CONF_PROP_NAME, DOMAIN, KEYPAD_CODE_LIMIT
 from .data import NukiConfigEntry
@@ -47,12 +48,18 @@ def _profile(view: dict[str, Any]) -> dict[str, Any]:
     )}
 
 
+def _recent(event: dict[str, Any], is_admin: bool) -> dict[str, Any]:
+    """Entrée d'activité pour la carte : le nom d'une autorisation existante n'est montré qu'aux administrateurs."""
+    return event if is_admin else {**event, "actor_name": None}
+
+
 @callback
 def async_setup(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_overview)
     websocket_api.async_register_command(hass, ws_stays)
     websocket_api.async_register_command(hass, ws_get_code)
     websocket_api.async_register_command(hass, ws_profile_slots)
+    websocket_api.async_register_command(hass, ws_authorizations)
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/overview"})
@@ -82,8 +89,9 @@ def ws_overview(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
             summary = summaries[0] if summaries else None
             locks[lock_id] = {
                 "snapshot": st.snapshot if st else {}, "optimistic": bool(st and st.optimistic),
-                "recent": (st.recent[:15] if st else []),
+                "recent": [_recent(e, connection.user.is_admin) for e in (st.recent[:15] if st else [])],
                 "auths": ({"total": summary["total"], "by_type": summary["by_type"], "managed": summary["managed"],
+                           "by_category": summary["by_category"], "existing": summary["existing"],
                            "keypad_codes": summary["keypad_codes"], "limit": KEYPAD_CODE_LIMIT} if summary else None),
                 "lock_entity_enabled": bool(entry.options.get("enable_lock_entity")),
             }
@@ -157,3 +165,36 @@ def ws_profile_slots(hass: HomeAssistant, connection: websocket_api.ActiveConnec
                                 "profile_id": p.id, "kind": p.kind, "label": p.label})
     out.sort(key=lambda o: (o["date"], o["from"], o["profile_id"]))
     connection.send_result(msg["id"], {"slots": out})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/authorizations", vol.Optional("lock_id"): str})
+@callback
+def ws_authorizations(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Toutes les autorisations d'une serrure (comptes, codes, empreintes, badges), sans aucun code.
+
+    Réservé aux administrateurs : les noms (locaux à Home Assistant) y figurent si l'option est active.
+    ``fingerprints`` n'est qu'une propriété d'un code Keypad : l'API Nuki Web n'a pas de ressource « empreinte ».
+    """
+    now = dt_util.utcnow()
+    out: dict[str, Any] = {}
+    manage = False
+    names = True
+    for entry in _entries(hass):
+        main = entry.runtime_data.main
+        manage = manage or main.manage_existing
+        names = names and main.show_auth_names
+        users = main.users_view()
+        for lock_id in main.lock_ids():
+            if msg.get("lock_id") and msg["lock_id"] != lock_id:
+                continue
+            summary = next((st.auth_summaries[lock_id] for st in (main.data or {}).values() if lock_id in st.auth_summaries), None)
+            if summary is None:
+                continue
+            items = [{**i, "status": auth_status(i, now)} for i in summary["items"]]
+            out[lock_id] = {
+                "total": summary["total"], "by_category": summary["by_category"], "by_type": summary["by_type"],
+                "managed": summary["managed"], "existing": summary["existing"], "limit": KEYPAD_CODE_LIMIT,
+                "items": items, "users": users, "users_error": main.users_error,
+            }
+    connection.send_result(msg["id"], {"locks": out, "can_manage_existing": manage, "names_visible": names})

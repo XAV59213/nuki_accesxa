@@ -56,7 +56,10 @@ Les autres serrures du même compte sont visibles, mais seuls les **codes du Key
 | Adresse et carte | Adresse + coordonnées par logement (`zone.home` par défaut), liens Google Maps / Waze / Apple Plans, carte Leaflet |
 | Serrure | État, porte, batterie, Keypad, mode, connexion, firmware, journal d'activité ; entité `lock` **facultative** |
 | API Nuki Web | Couverture complète par services : voir [docs/API_COVERAGE.md](docs/API_COVERAGE.md) |
-| Cartes Lovelace | Trois cartes avec éditeur visuel : principale, calendrier, carte |
+| Toutes les autorisations | Comptes de l'appli, codes Keypad, **empreintes** (comme propriété d'un code Keypad), badges/télécommandes et utilisateurs du compte Nuki Web, listés **en lecture seule** par défaut (onglet *Autorisations* de la carte) |
+| Cartes Lovelace | Trois cartes avec éditeur visuel : principale (avec onglet *Autorisations*), calendrier, carte |
+| Blueprints | Batterie faible, message d'accueil avec liens de carte, rappel de fin d'accès |
+| Assist | Un capteur « Résumé (Assist) » avec une phrase prête à lire par la voix |
 | Sécurité | Jeton jamais journalisé, aucun nom de personne chez Nuki, diagnostics masqués, PIN lisible par un administrateur seulement |
 
 ## Prérequis
@@ -173,6 +176,31 @@ zoom: 15
 height: 280
 ```
 
+## Voir (et gérer) toutes les autorisations de la serrure
+
+Par défaut l'intégration ne **touche** qu'aux codes `NA-…` qu'elle crée, mais elle **affiche** tout ce que l'API Nuki Web
+expose pour la serrure :
+
+| Catégorie | Source dans l'API | Détails visibles |
+|---|---|---|
+| Comptes de l'appli (type 0) | `GET /smartlock/{id}/auth` | nom, actif ou non, accès à distance, nombre d'utilisations, dernier usage, jours et horaires |
+| Codes Keypad (type 13) | idem | nom, actif, dates et horaires, dernier usage ; **le code lui-même n'est jamais affiché** |
+| Empreintes du Keypad 2 | propriété `fingerprints` d'un code Keypad | nombre et noms (locaux) ; voir la FAQ |
+| Télécommandes et badges NFC (types 2 et 5) | idem | nom, actif, dernier usage |
+| Utilisateurs du compte Nuki Web | `GET /account/user` | nom (local), e-mail **masqué**, nombre d'accès liés |
+
+L'**onglet Autorisations** de la carte principale (visible des administrateurs) propose des filtres (catégorie, origine
+*Nuki Accès XA* ou *Existante*, état, recherche par nom). Les codes gérés par l'intégration (voyageurs, profils) sont
+marqués *Nuki Accès XA* et n'ont pas d'action manuelle. Pour les autorisations existantes, les actions
+*désactiver / activer / supprimer* n'apparaissent que si vous activez, dans *Options → Réglages généraux*, **« Autoriser
+l'activation, la désactivation et la suppression des autorisations existantes »**. Chaque action demande ensuite une
+confirmation (boîte de dialogue), porte sur **une seule** autorisation (jamais en lot), passe par `confirm_unmanaged` et est limitée
+à 5 modifications par heure pour les interrupteurs. Désactiver n'efface rien ; supprimer est définitif.
+
+Les noms des comptes, empreintes et codes existants restent **dans Home Assistant** (option *Afficher les noms des
+autorisations*) ; ils ne sont jamais envoyés ailleurs, sont absents des diagnostics et le journal d'activité les
+attribue à l'autorisation concernée (`actor_name`, vide pour un non-administrateur).
+
 ## Entités
 
 | Entité | Où | Rôle |
@@ -182,7 +210,10 @@ height: 280
 | `binary_sensor` Occupé | logement | selon l'option *mode d'occupation* : après l'**arrivée réelle** (par défaut) ou pendant la fenêtre du calendrier |
 | `sensor` Accès *\<profil\>* | profil | `active`, `pending`, `scheduled`, `suspended`, `expired` |
 | `switch` *\<profil\>* | profil | activer / suspendre |
-| `sensor` Codes Keypad | serrure | nombre de codes utilisés (limite 200) |
+| `sensor` Codes Keypad | logement / serrure | nombre de codes utilisés (limite 200) |
+| `sensor` Autorisations (total) ; Comptes de l'appli, Codes Keypad (tous), Empreintes, Télécommandes et badges NFC | serrure | comptage par catégorie ; l'attribut `items` liste chaque autorisation (type, origine, état, dernier usage, planning, nombre d'empreintes) — **jamais le code** |
+| `sensor` Résumé (Assist) | serrure | phrase courte (« Serrure verrouillée, porte fermée, batterie 82 %… »), en français ou en anglais selon la langue de Home Assistant |
+| `switch` *\<autorisation existante\>* | serrure | **uniquement si** l'option *Autoriser … les autorisations existantes* est activée (éteinte par défaut) : activer / désactiver un compte de l'appli, une télécommande ou un code manuel |
 | `sensor` État de la serrure, de la porte, Batterie, Mode, Connexion Nuki Web, Dernière activité | serrure | état courant |
 | `binary_sensor` En ligne, Batterie critique, Batterie du Keypad critique, En charge, Porte | serrure | alertes |
 | `sensor` Firmware, Matériel, Configuration, Autorisations, Compte Nuki Web | serrure / compte | diagnostic |
@@ -219,6 +250,17 @@ height: 280
 | `set_lock_config` | réglages de la serrure |
 
 Les services qui lisent ou écrivent un code sont **réservés aux administrateurs**.
+
+## Blueprints
+
+Trois blueprints d'automatisation sont fournis dans [`blueprints/automation/nuki_accesxa/`](blueprints/automation/nuki_accesxa)
+(HACS n'installe pas les blueprints : importez-les par leur adresse).
+
+| Blueprint | Rôle | Importer |
+|---|---|---|
+| Batterie faible | prévient quand la batterie de la serrure ou du Keypad est critique, puis rappelle tous les N jours | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Flow_battery.yaml) |
+| Message d'accueil | compose le message (code, adresse, liens Google Maps / Waze / Plans) à la création du code ou à l'arrivée et le passe à **votre** action d'envoi | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Fwelcome_message.yaml) |
+| Rappel de fin d'accès | prévient N jours avant la date de fin d'un profil d'accès | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Fprofile_expiry_reminder.yaml) |
 
 ## Exemples d'automatisations
 
@@ -279,6 +321,9 @@ location:
 
 ![Cartes — thème clair](docs/images/cards-light.png)
 
+![Onglet Autorisations — données fictives](docs/images/autorisations-light.png)
+*Onglet Autorisations (données de démonstration fictives) : comptes, codes, empreintes, badges, origine et état.*
+
 ![Cartes — thème sombre](docs/images/cards-dark.png)
 
 ![Carte des logements](docs/images/map-card.png)
@@ -288,7 +333,20 @@ location:
 **Faut-il un Bridge ?** Non pour un Smart Lock Pro (Wi-Fi intégré). Il en faut un pour un modèle plus ancien sans Wi-Fi.
 
 **Mes codes existants sont-ils touchés ?** Non. Seuls les codes dont le nom commence par `NA-` (préfixe configurable) et de type
-Keypad sont gérés ; les autres ne sont jamais modifiés ni supprimés.
+Keypad sont gérés ; les autres sont **affichés** (onglet *Autorisations*) mais jamais modifiés ni supprimés, sauf si vous activez
+l'option de gestion des autorisations existantes et confirmez chaque action.
+
+**Je ne vois pas mes comptes de l'appli et mes empreintes.** Ils apparaissent dans l'onglet *Autorisations* de la carte et dans les capteurs
+*Comptes de l'appli*, *Codes Keypad (tous)*, *Empreintes* et *Télécommandes et badges NFC*. Si la liste est vide, vérifiez que le jeton a la portée
+`smartlock.auth` ; pour les utilisateurs du compte, la portée `account` (sinon la liste d'utilisateurs reste vide, sans erreur).
+
+**Que montre l'API pour les empreintes ?** Uniquement la propriété `fingerprints` d'une autorisation de type *code Keypad* (13) : un objet
+`{identifiant de l'empreinte : nom}`. Il n'existe **aucune ressource « empreinte »** dans l'API Nuki Web : pas de liste séparée, pas de date de
+dernier usage ni d'activation par empreinte, pas d'ajout ni de suppression d'une empreinte isolée (à faire dans l'application Nuki). L'intégration
+affiche donc, pour chaque code Keypad, le **nombre** d'empreintes (icône ✋) et leurs noms (locaux) ; désactiver le code désactive aussi ses empreintes.
+Dans le journal d'activité, une ouverture par empreinte est reconnue grâce au champ `source` (2).
+
+**Pourquoi un compte de l'appli n'a-t-il pas de code ?** Seuls les codes Keypad (type 13) portent un `code` ; il n'est de toute façon jamais affiché ici.
 
 **Combien de codes ?** Le Keypad accepte 200 codes ; l'intégration s'arrête à **190** pour garder une marge.
 
@@ -315,7 +373,7 @@ ayant la portée `smartlock.action`. C'est désactivé par défaut.
 | Code absent du Keypad | synchronisation pas encore passée | attendre 20 s, ou service `sync_lock` |
 | Pas d'arrivée réelle | journal pas encore lu, ou ouverture sans code | vérifier la portée `smartlock.log` ; l'événement vient de la première ouverture par le code du séjour |
 | Carte vide | pas de réseau vers unpkg / OpenStreetMap | la liste des coordonnées et les liens restent affichés |
-| Réparation « limite de codes » | plus de 190 codes sur la serrure | supprimer des codes ou des profils |
+| Réparation « limite de codes bientôt atteinte » | 180 codes ou plus sur la serrure (blocage des nouveaux codes à 190) | supprimer les codes inutilisés dans l'onglet *Autorisations* ou l'application Nuki |
 
 Pour un rapport de bug, joignez les **diagnostics** de l'intégration (jeton, adresse, noms et PIN sont masqués).
 

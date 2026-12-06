@@ -15,6 +15,7 @@ TO_REDACT = {
     "id", "name", "property_id", "property_name", "reservation_key", "code", "notify_service",
     "log_id", "key", "latitude", "longitude", "email", "authId", "auth_id",
     "address", "location", "label", "members", "member", "member_name", "calendar_entity", "profile_id", "person", "links",
+    "actor_name", "fingerprint_names", "email_masked", "account_user_id", "accountUserId", "fingerprints", "profile_key",
 }
 
 

@@ -1,0 +1,67 @@
+blueprint:
+  name: Nuki Accès XA – Batterie faible (serrure et Keypad)
+  description: >-
+    Envoie une notification quand la batterie de la serrure ou du Keypad devient critique,
+    puis la répète tous les N jours tant que le problème persiste.
+    Aucune donnée personnelle n'est utilisée : seulement le nom de l'entité.
+  domain: automation
+  author: XAV59213
+  homeassistant:
+    min_version: 2026.8.0
+  source_url: https://github.com/XAV59213/nuki_accesxa/blob/main/blueprints/automation/nuki_accesxa/low_battery.yaml
+  input:
+    battery_sensors:
+      name: Capteurs « batterie critique »
+      description: Les capteurs binaires « Batterie critique » de la serrure et du Keypad (Nuki Accès XA).
+      selector:
+        entity:
+          filter:
+            - integration: nuki_accesxa
+              domain: binary_sensor
+              device_class: battery
+          multiple: true
+    notify_action:
+      name: Notification à envoyer
+      description: Actions exécutées (la variable `message` contient le texte), par exemple notify.mobile_app_xxx.
+      selector:
+        action: {}
+    repeat_days:
+      name: Répéter tous les (jours)
+      default: 2
+      selector:
+        number:
+          min: 1
+          max: 14
+          mode: box
+
+mode: queued
+max_exceeded: silent
+
+variables:
+  sensors: !input battery_sensors
+  repeat_days: !input repeat_days
+
+triggers:
+  - trigger: state
+    entity_id: !input battery_sensors
+    to: "on"
+  - trigger: time_pattern
+    hours: "9"
+    minutes: "0"
+
+conditions:
+  - condition: template
+    value_template: "{{ sensors | select('is_state', 'on') | list | count > 0 }}"
+  # Les rappels n'ont lieu que tous les N jours ; le changement d'état notifie toujours.
+  - condition: template
+    value_template: >-
+      {{ trigger.platform == 'state' or (now().timetuple().tm_yday % (repeat_days | int)) == 0 }}
+
+actions:
+  - variables:
+      message: >-
+        {% set low = sensors | select('is_state', 'on') | map('state_attr', 'friendly_name') | list %}
+        Batterie critique : {{ low | join(', ') }}. Pensez à changer les piles.
+  - alias: Notifier
+    choose: []
+    default: !input notify_action

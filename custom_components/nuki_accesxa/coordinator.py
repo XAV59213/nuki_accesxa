@@ -18,9 +18,9 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .api import NukiApi, NukiApiAuthError, NukiApiError, NukiApiRateLimitError, is_keypad_paired
+from .api import NukiApi, NukiApiAuthError, NukiApiError, NukiApiForbiddenError, NukiApiRateLimitError, is_keypad_paired
 from .activity import code_status
-from .authz import summarize_auths
+from .authz import UnmanagedAuthError, build_update_payload, is_managed, require_confirmation, summarize_auths, summarize_users
 from .codes import generate_code, managed_name, parse_managed_name, reservation_key
 from .const import (
     CONF_CALENDAR_ENTITIES, CONF_CHECKIN, CONF_CHECKOUT, CONF_CREATE_DAYS,
@@ -33,7 +33,8 @@ from .const import (
     EVENT_GUEST_ARRIVED, EVENT_PROFILE_ACCESS, EVENT_CODE_CREATED, CONF_PROFILES, CONF_ADDRESS, CONF_LOCATION,
     CONF_RESIDENCE_TYPE, RESIDENCE_RENTAL, RESIDENCE_PRIMARY, PROFILE_HISTORY_MAX,
     AUTH_PROPAGATION_INTERVAL, AUTH_PROPAGATION_TIMEOUT, KEYPAD_CODE_LIMIT,
-    KEYPAD_CODE_SOFT_LIMIT, PENDING_TTL_SECONDS, STORAGE_VERSION,
+    KEYPAD_CODE_SOFT_LIMIT, KEYPAD_CODE_WARN, PENDING_TTL_SECONDS, STORAGE_VERSION,
+    ACCOUNT_USERS_REFRESH_MINUTES, CONF_MANAGE_EXISTING, EXISTING_CHANGES_MAX, EXISTING_CHANGES_WINDOW,
 )
 from .ical import Reservation, parse_ics
 from .location import location_info
@@ -95,7 +96,12 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
             "codes": {}, "arrived": [], "departed": [], "pending": {}, "init": False,
             "real_arrivals": {}, "log_cursors": {}, "profile_last": {}, "profile_history": [],
         }
-        self.auth_index: dict[str, dict[str, dict[str, Any]]] = {}  # serrure -> id -> {type}
+        self.auth_index: dict[str, dict[str, dict[str, Any]]] = {}  # serrure -> id -> {type, name} (mémoire seule)
+        self._users_raw: list[dict[str, Any]] = []  # GET /account/user, mémoire seule (jamais écrit sur disque)
+        self._users_at: datetime | None = None
+        self.users_error: str | None = None
+        self._existing_changes: list[datetime] = []
+        self._auth_links: dict[str, list[dict[str, Any]]] = {}  # serrure -> [{accountUserId}] (liaisons seulement)
         self._unsub_tick = None
         self._only_deletes = False
         self._windows: dict[str, tuple[datetime, datetime] | None] = {}
@@ -110,6 +116,10 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
     @property
     def prefix(self) -> str:
         return self.entry.options.get(CONF_PREFIX, DEFAULT_PREFIX)
+
+    @property
+    def manage_existing(self) -> bool:
+        return bool(self.entry.options.get(CONF_MANAGE_EXISTING, False))
 
     @property
     def show_auth_names(self) -> bool:
@@ -255,6 +265,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
             except NukiApiError as err:
                 state.last_error = f"nuki_{err.status}"
                 _LOGGER.warning("Erreur API Nuki (%s) pour %s", err.status, state.name)
+        await self._refresh_users(now, data)
         self._prune_fired(data)
         self._prune_arrivals(now)
         self._clear_stale_issues()
@@ -262,6 +273,29 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
             st.real_arrivals = self._arrivals_of(st.property_id)
         await self._save()
         return data
+
+    def users_view(self) -> list[dict[str, Any]]:
+        """Utilisateurs du compte Nuki Web : nom (local, selon l'option), e-mail masqué, accès liés."""
+        links = [x for lst in self._auth_links.values() for x in lst]
+        return summarize_users(self._users_raw, links, show_names=self.show_auth_names)
+
+    async def _refresh_users(self, now: datetime, data: dict[str, PropertyState]) -> None:
+        """Utilisateurs du compte Nuki Web (au plus 1 appel/h) ; absence de portée = liste vide, sans erreur."""
+        if self._users_at and now - self._users_at < timedelta(minutes=ACCOUNT_USERS_REFRESH_MINUTES):
+            return
+        try:
+            users = await self.api.async_get_account_users()
+        except NukiApiForbiddenError:
+            self.users_error = "forbidden"
+            users = []
+        except NukiApiAuthError:
+            raise
+        except NukiApiError as err:
+            self.users_error = f"nuki_{err.status}"
+            return
+        self._users_at = now
+        self.users_error = None
+        self._users_raw = users
 
     def _arrivals_of(self, property_id: str) -> dict[str, str]:
         prefix = f"{property_id}:"
@@ -342,6 +376,11 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
                 plan.creates.clear()
                 plan.updates.clear()
             state.pending_guard += len(plan.blocked_by_guard)
+            if len(keypad_auths(auths)) >= KEYPAD_CODE_WARN:
+                self._raise_issue(
+                    f"nearlimit_{lock}", "code_limit_near",
+                    {"property": state.name, "lock": lock[-4:], "count": str(len(keypad_auths(auths))), "limit": str(KEYPAD_CODE_LIMIT)},
+                )
             if plan.blocked_by_guard:
                 self._raise_issue(
                     f"limit_{lock}", "code_limit",
@@ -359,8 +398,11 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
         """Résumés sans PIN, index des types et état du code de chaque séjour."""
         pending = self._stored.setdefault("pending", {})
         for lock, auths in auths_by_lock.items():
-            state.auth_summaries[lock] = summarize_auths(auths, settings.prefix, show_names=self.show_auth_names)
-            self.auth_index[lock] = {str(a["id"]): {"type": a.get("type")} for a in auths if a.get("id")}
+            state.auth_summaries[lock] = summarize_auths(auths, settings.prefix, show_names=self.show_auth_names, now=now)
+            self.auth_index[lock] = {
+                str(a["id"]): {"type": a.get("type"), "name": a.get("name")} for a in auths if a.get("id")
+            }
+            self._auth_links[lock] = [{"accountUserId": a["accountUserId"]} for a in auths if a.get("accountUserId") is not None]
         for res in state.reservations:
             key = reservation_key(settings.property_id, res.uid)
             name = managed_name(settings.prefix, key)
@@ -751,6 +793,35 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
         self._stored["codes"].pop(f"{property_id}:{key}", None)
         await self._save()
         await self.async_refresh()
+
+    async def async_set_auth_enabled(self, lock_id: str, auth_id: str, enabled: bool, *, confirm_unmanaged: bool = False) -> None:
+        """Active / désactive une autorisation, avec le garde-fou « non géré ».
+
+        Une autorisation qui n'est pas ``NA-`` exige ``confirm_unmanaged`` **et** l'option
+        « gérer les autorisations existantes » ; au plus ``EXISTING_CHANGES_MAX`` modifications par heure.
+        """
+        auth = await self.api.async_find_auth(lock_id, auth_id=auth_id)
+        if auth is None:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="auth_not_found")
+        if not is_managed(self.prefix, auth):
+            if not self.manage_existing:
+                raise HomeAssistantError(translation_domain=DOMAIN, translation_key="existing_auth_disabled")
+            try:
+                require_confirmation(self.prefix, auth, confirm_unmanaged)
+            except UnmanagedAuthError as err:
+                raise HomeAssistantError(translation_domain=DOMAIN, translation_key="unmanaged_auth") from err
+            now = dt_util.utcnow()
+            self._existing_changes = [t for t in self._existing_changes if (now - t).total_seconds() < EXISTING_CHANGES_WINDOW]
+            if len(self._existing_changes) >= EXISTING_CHANGES_MAX:
+                raise HomeAssistantError(translation_domain=DOMAIN, translation_key="too_many_changes",
+                                         translation_placeholders={"max": str(EXISTING_CHANGES_MAX)})
+            self._existing_changes.append(now)
+        await self.api.async_update_auth(lock_id, auth_id, build_update_payload({"enabled": enabled}))
+        self.hass.async_create_task(self._refresh_later())
+
+    async def _refresh_later(self) -> None:
+        await asyncio.sleep(20)  # propagation Nuki ≈ 11–16 s
+        await self.async_request_refresh()
 
     # ------------------------------------------------------------ notifications
     def _notify(self, message: str) -> None:

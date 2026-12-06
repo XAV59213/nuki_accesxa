@@ -22,9 +22,28 @@ const NAC_I18N = {
     ls: { uncalibrated: "Non calibrée", locked: "Verrouillée", unlocking: "Déverrouillage…", unlocked: "Déverrouillée", locking: "Verrouillage…", unlatched: "Porte ouverte", unlocked_lock_n_go: "Déverrouillée (lock'n'go)", unlatching: "Ouverture…", error_wrong_code: "Code erroné", error_wrong_fingerprint: "Empreinte erronée", motor_blocked: "Moteur bloqué", undefined: "Indéfini", unknown: "Inconnu" },
     ds: { unavailable: "Indisponible", deactivated: "Désactivé", closed: "Fermée", opened: "Ouverte", unknown: "Inconnu", calibrating: "Calibrage", uncalibrated: "Non calibré", removed: "Retiré" },
     ev: { lock: "Verrouillage", unlock: "Déverrouillage", unlatch: "Ouverture du loquet", lock_n_go: "Lock'n'Go", door_opened: "Porte ouverte", door_closed: "Porte fermée" },
-    actor: { profile_code: "code d'un intervenant", managed_code: "code d'un séjour", keypad_code: "code Keypad", app: "application", fob: "télécommande", keypad_nfc: "Keypad NFC", unknown: "inconnu", none: "" },
+    actor: { fingerprint: "empreinte", profile_code: "code d'un intervenant", managed_code: "code d'un séjour", keypad_code: "code Keypad", app: "application", fob: "télécommande", keypad_nfc: "Keypad NFC", unknown: "inconnu", none: "" },
     by_type: { app: "Appli", bridge: "Bridge", fob: "Télécommande", keypad: "Keypad", keypad_nfc: "Keypad NFC", keypad_code: "Codes", z_key: "Z-Key", virtual: "Virtuel" },
-    ed: { title: "Titre", property: "Logement", lock: "Serrure", auto: "Automatique", show_buttons: "Boutons de commande", show_stay: "Séjour", show_activity: "Journal d'activité", show_profiles: "Intervenants", show_map: "Section carte (repliable)", show_battery: "Batterie et état", activity_count: "Entrées d'activité", accent_color: "Couleur d'accent", language: "Langue" },
+    tab_main: "Vue d'ensemble", tab_auth: "Autorisations",
+    au: {
+      title: "Toutes les autorisations de la serrure", total: "au total", loading: "Chargement des autorisations…",
+      cat: { all: "Toutes les catégories", app: "Comptes de l'appli", keypad_code: "Codes Keypad", fingerprint: "Empreintes", badge: "Badges / télécommandes", other: "Autres" },
+      cat1: { app: "Compte de l'appli", keypad_code: "Code Keypad", badge: "Badge / télécommande", other: "Autre" },
+      origin: { all: "Toutes les origines", managed: "Nuki Accès XA", existing: "Existante" },
+      status: { all: "Tous les états", active: "Actif", disabled: "Désactivé", scheduled: "Planifié", expired: "Expiré" },
+      search: "Rechercher un nom…", last_use: "Dernier usage", never: "jamais", created: "Créé le", remote: "Accès à distance",
+      fingerprints: "empreinte(s)", fp_note: "Les empreintes ne sont visibles que comme propriété d'un code Keypad : l'API Nuki Web n'a pas de ressource « empreinte » (pas de liste, pas de suppression individuelle).",
+      fp_names: "Empreintes", managed_note: "Géré automatiquement (séjour ou profil) : pas d'action manuelle ici.", every_day: "tous les jours",
+      readonly: "Lecture seule pour les autorisations existantes. Pour activer, désactiver ou supprimer : options de l'intégration → « Autoriser … autorisations existantes ».",
+      names_hidden: "Les noms sont masqués (option « Afficher les noms des autorisations »).",
+      disable: "Désactiver", enable: "Activer", delete: "Supprimer", empty: "Aucune autorisation ne correspond.",
+      users: "Utilisateurs du compte Nuki Web", no_users: "Aucun utilisateur visible (portée account absente du jeton ?).", linked: "accès liés", company: "entreprise",
+      dlg_delete_t: "Supprimer cette autorisation ?", dlg_delete: "« {n} » sera supprimée définitivement de la serrure. Cette action ne peut pas être annulée et ne concerne qu'une seule autorisation.",
+      dlg_disable_t: "Désactiver cette autorisation ?", dlg_disable: "« {n} » ne pourra plus ouvrir la porte jusqu'à sa réactivation (rien n'est effacé).",
+      dlg_enable_t: "Réactiver cette autorisation ?", dlg_enable: "« {n} » pourra de nouveau ouvrir la porte.",
+      guest: "séjour voyageur", dlg_confirm: "Confirmer", from: "du", until: "au", between: "de", to: "à",
+    },
+    ed: { show_auth_tab: "Onglet Autorisations (administrateurs)", title: "Titre", property: "Logement", lock: "Serrure", auto: "Automatique", show_buttons: "Boutons de commande", show_stay: "Séjour", show_activity: "Journal d'activité", show_profiles: "Intervenants", show_map: "Section carte (repliable)", show_battery: "Batterie et état", activity_count: "Entrées d'activité", accent_color: "Couleur d'accent", language: "Langue" },
   },
   en: {
     title: "Nuki Accès XA", online: "Online", offline: "Offline", battery: "Battery", keypad: "Keypad",
@@ -45,9 +64,28 @@ const NAC_I18N = {
     ls: { uncalibrated: "Not calibrated", locked: "Locked", unlocking: "Unlocking…", unlocked: "Unlocked", locking: "Locking…", unlatched: "Door open", unlocked_lock_n_go: "Unlocked (lock'n'go)", unlatching: "Unlatching…", error_wrong_code: "Wrong code", error_wrong_fingerprint: "Wrong fingerprint", motor_blocked: "Motor blocked", undefined: "Undefined", unknown: "Unknown" },
     ds: { unavailable: "Unavailable", deactivated: "Deactivated", closed: "Closed", opened: "Open", unknown: "Unknown", calibrating: "Calibrating", uncalibrated: "Not calibrated", removed: "Removed" },
     ev: { lock: "Locked", unlock: "Unlocked", unlatch: "Unlatched", lock_n_go: "Lock'n'Go", door_opened: "Door opened", door_closed: "Door closed" },
-    actor: { profile_code: "access profile code", managed_code: "stay code", keypad_code: "Keypad code", app: "app", fob: "fob", keypad_nfc: "Keypad NFC", unknown: "unknown", none: "" },
+    actor: { fingerprint: "fingerprint", profile_code: "access profile code", managed_code: "stay code", keypad_code: "Keypad code", app: "app", fob: "fob", keypad_nfc: "Keypad NFC", unknown: "unknown", none: "" },
     by_type: { app: "App", bridge: "Bridge", fob: "Fob", keypad: "Keypad", keypad_nfc: "Keypad NFC", keypad_code: "Codes", z_key: "Z-Key", virtual: "Virtual" },
-    ed: { title: "Title", property: "Property", lock: "Lock", auto: "Automatic", show_buttons: "Control buttons", show_stay: "Stay", show_activity: "Activity log", show_profiles: "Visitors & services", show_map: "Map section (collapsible)", show_battery: "Battery and status", activity_count: "Activity entries", accent_color: "Accent color", language: "Language" },
+    tab_main: "Overview", tab_auth: "Authorizations",
+    au: {
+      title: "All authorizations of the lock", total: "in total", loading: "Loading authorizations…",
+      cat: { all: "All categories", app: "App accounts", keypad_code: "Keypad codes", fingerprint: "Fingerprints", badge: "Fobs / badges", other: "Other" },
+      cat1: { app: "App account", keypad_code: "Keypad code", badge: "Fob / badge", other: "Other" },
+      origin: { all: "All origins", managed: "Nuki Accès XA", existing: "Existing" },
+      status: { all: "All states", active: "Active", disabled: "Disabled", scheduled: "Scheduled", expired: "Expired" },
+      search: "Search a name…", last_use: "Last use", never: "never", created: "Created", remote: "Remote access",
+      fingerprints: "fingerprint(s)", fp_note: "Fingerprints are only visible as a property of a Keypad code: the Nuki Web API has no \"fingerprint\" resource (no list, no individual delete).",
+      fp_names: "Fingerprints", managed_note: "Managed automatically (stay or profile): no manual action here.", every_day: "every day",
+      readonly: "Read-only for existing authorizations. To enable, disable or delete: integration options → \"Allow … existing authorizations\".",
+      names_hidden: "Names are hidden (option \"Show authorization names\").",
+      disable: "Disable", enable: "Enable", delete: "Delete", empty: "No authorization matches.",
+      users: "Nuki Web account users", no_users: "No user visible (account scope missing from the token?).", linked: "linked accesses", company: "company",
+      dlg_delete_t: "Delete this authorization?", dlg_delete: "\"{n}\" will be permanently removed from the lock. This cannot be undone and only concerns this single authorization.",
+      dlg_disable_t: "Disable this authorization?", dlg_disable: "\"{n}\" will no longer be able to open the door until re-enabled (nothing is erased).",
+      dlg_enable_t: "Re-enable this authorization?", dlg_enable: "\"{n}\" will be able to open the door again.",
+      guest: "guest stay", dlg_confirm: "Confirm", from: "from", until: "until", between: "from", to: "to",
+    },
+    ed: { show_auth_tab: "Authorizations tab (administrators)", title: "Title", property: "Property", lock: "Lock", auto: "Automatic", show_buttons: "Control buttons", show_stay: "Stay", show_activity: "Activity log", show_profiles: "Visitors & services", show_map: "Map section (collapsible)", show_battery: "Battery and status", activity_count: "Activity entries", accent_color: "Accent color", language: "Language" },
   },
 };
 const NAC_ICON = {
@@ -66,9 +104,11 @@ class NukiAccesXaCard extends HTMLElement {
     this.attachShadow({ mode: "open" });
     this._data = null; this._error = null; this._timer = null; this._confirm = false;
     this._code = null; this._codeTimer = null; this._busy = false; this._lastFetch = 0; this._mapOpen = false; this._mapHandle = null;
+    this._tab = "main"; this._auth = null; this._authLoading = false; this._dialog = null;
+    this._flt = { cat: "all", origin: "all", status: "all", q: "" };
   }
   setConfig(config) {
-    this._config = { show_buttons: true, show_stay: true, show_activity: true, show_battery: true, show_profiles: true, show_map: true, activity_count: 5, ...config };
+    this._config = { show_auth_tab: true, show_buttons: true, show_stay: true, show_activity: true, show_battery: true, show_profiles: true, show_map: true, activity_count: 5, ...config };
     this._render();
   }
   set hass(hass) {
@@ -91,6 +131,18 @@ class NukiAccesXaCard extends HTMLElement {
       this._error = null; this._lastFetch = Date.now();
     } catch (e) { this._error = e?.message || String(e); }
     this._loading = false;
+    this._render();
+    if (this._tab === "auth") this._loadAuth();
+  }
+  async _loadAuth() {
+    if (!this._hass || this._authLoading) return;
+    this._authLoading = true;
+    const { lockId } = this._pick();
+    try {
+      this._auth = await this._hass.callWS({ type: "nuki_accesxa/authorizations", ...(lockId ? { lock_id: lockId } : {}) });
+      this._error = null;
+    } catch (e) { this._error = e?.message || String(e); }
+    this._authLoading = false;
     this._render();
   }
   _pick() {
@@ -218,6 +270,25 @@ class NukiAccesXaCard extends HTMLElement {
       details.mapsec summary{cursor:pointer;font-weight:600;font-size:.8rem;color:var(--secondary-text-color);text-transform:uppercase;letter-spacing:.04em}
       details.mapsec #nac-map{margin-top:8px}
       ${window.NukiAccesXaMap ? window.NukiAccesXaMap.css : ""}
+      .tabs{display:flex;gap:4px;margin-bottom:12px;border-bottom:1px solid var(--divider-color)}
+      .tabs button{background:transparent;color:var(--secondary-text-color);border-radius:8px 8px 0 0;padding:8px 14px;border-bottom:2px solid transparent}
+      .tabs button.on{color:var(--nac-accent);border-bottom-color:var(--nac-accent);font-weight:600}
+      .flt{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+      .flt select,.flt input{font:inherit;padding:6px 8px;border-radius:8px;border:1px solid var(--divider-color);background:var(--card-background-color,#fff);color:var(--primary-text-color);min-width:0}
+      .flt input{flex:1 1 140px}
+      .alist{display:flex;flex-direction:column;gap:8px}
+      .au{background:var(--secondary-background-color);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:4px}
+      .au .ah{display:flex;justify-content:space-between;align-items:center;gap:8px}
+      .au .an{display:flex;align-items:center;gap:8px;min-width:0;font-weight:500}
+      .au .an b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .au .acts{display:flex;gap:6px;margin-top:4px}
+      .au .acts button{padding:6px 12px;font-size:.85rem}
+      button.danger{background:var(--error-color,#db4437);color:#fff}
+      .note{font-size:.8rem;color:var(--secondary-text-color);padding:6px 0}
+      .overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:9;padding:16px}
+      .dlg{background:var(--card-background-color,#fff);color:var(--primary-text-color);border-radius:16px;padding:20px;max-width:420px;width:100%;box-shadow:0 8px 32px rgba(0,0,0,.4)}
+      .dlg h3{margin:0 0 8px;font-size:1.1rem}
+      .dlg .dbtn{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
       .err{color:var(--error-color,#db4437);font-size:.85rem;padding:6px 0}
       .muted{color:var(--secondary-text-color);font-size:.9rem}
     </style>`;
@@ -227,11 +298,18 @@ class NukiAccesXaCard extends HTMLElement {
     else {
       const { prop, lockId, lock } = this._pick();
       if (!lock) body = `<div class="muted">${t.not_found}</div>`;
-      else body = this._body(t, prop, lockId, lock);
+      else {
+        const tabs = this._data.is_admin && this._config.show_auth_tab !== false;
+        if (!tabs && this._tab === "auth") this._tab = "main";
+        body = (tabs ? `<div class="tabs"><button data-act="tab" data-tab="main" class="${this._tab === "main" ? "on" : ""}">${t.tab_main}</button><button data-act="tab" data-tab="auth" class="${this._tab === "auth" ? "on" : ""}"><ha-icon icon="mdi:account-key"></ha-icon> ${t.tab_auth}</button></div>` : "")
+          + (this._tab === "auth" ? this._authHtml(t, lockId) : this._body(t, prop, lockId, lock));
+      }
     }
     const title = this._config.title ?? ((this._pick().prop && this._pick().prop.name) || t.title);
+    const focus = this.shadowRoot.activeElement && this.shadowRoot.activeElement.id === "au-q" ? this.shadowRoot.activeElement.selectionStart : null;
     this.shadowRoot.innerHTML = `${style}<ha-card><div class="hd"><h2>${nacEsc(title)}</h2>${this._head(t)}</div>${body}${this._error && this._data ? `<div class="err">${nacEsc(this._error)}</div>` : ""}</ha-card>`;
     this._bind();
+    if (focus !== null) { const q = this.shadowRoot.getElementById("au-q"); if (q) { q.focus(); q.setSelectionRange(focus, focus); } }
   }
   _head(t) {
     const { lock } = this._pick(); if (!lock) return "";
@@ -284,29 +362,142 @@ class NukiAccesXaCard extends HTMLElement {
       const a = lock.auths;
       h += `<div class="sec-t">${t.accesses}</div><div class="chips">
         <span class="chip ${a.keypad_codes >= a.limit - 10 ? "warn" : ""}">${t.keypad_codes}: ${a.keypad_codes}/${a.limit}</span>
-        ${Object.entries(a.by_type).filter(([k]) => k !== "keypad_code").map(([k, n]) => `<span class="chip">${nacEsc(t.by_type[k] || k)}: ${n}</span>`).join("")}</div>`;
+        ${a.by_category ? Object.entries(a.by_category).filter(([k, n]) => k !== "keypad_code" && n > 0).map(([k, n]) => `<span class="chip">${nacEsc(t.au.cat[k] || k)}: ${n}</span>`).join("")
+          : Object.entries(a.by_type).filter(([k]) => k !== "keypad_code").map(([k, n]) => `<span class="chip">${nacEsc(t.by_type[k] || k)}: ${n}</span>`).join("")}</div>`;
     }
     if (c.show_activity) {
       const items = (lock.recent || []).slice(0, Number(c.activity_count) || 5);
       h += `<div class="sec-t">${t.activity}</div>`;
       h += items.length ? `<ul class="log">${items.map((e) => {
         const lbl = t.ev[e.action] || e.action;
-        const who = t.actor[e.actor_type] ?? "";
-        return `<li><time>${this._fmt(e.date)}</time><span>${nacEsc(lbl)}${who ? ` · ${nacEsc(who)}` : ""}${e.success === false ? " ⚠" : ""}</span></li>`;
+        const who = (e.actor_name ? e.actor_name : "") || (t.actor[e.actor_type] ?? "");
+        return `<li><time>${this._fmt(e.date)}</time><span>${nacEsc(lbl)}${who ? ` · ${nacEsc(who)}` : ""}${e.source === "fingerprint" ? " · 🖐" : ""}${e.success === false ? " ⚠" : ""}</span></li>`;
       }).join("")}</ul>` : `<div class="muted">${t.no_activity}</div>`;
     }
     return h;
   }
+  // ------------------------------------------------------------ onglet Autorisations
+  _authLock(lockId) { return this._auth?.locks?.[lockId] || Object.values(this._auth?.locks || {})[0] || null; }
+  _authName(t, it) {
+    if (it.managed) return `${t.au.origin.managed} · ${it.kind === "guest" ? t.au.guest : (t.kind[it.kind] || it.kind)}`;
+    return it.name || `${t.au.cat1[it.category] || it.category}`;
+  }
+  _authSchedule(t, it) {
+    const bits = [];
+    if (it.weekdays) bits.push(it.weekdays.map((d) => t.wd[d] || d).join(" "));
+    if (it.time_from && it.time_until) bits.push(`${t.au.between} ${it.time_from} ${t.au.to} ${it.time_until}`);
+    if (it.allowed_from) bits.push(`${t.au.from} ${this._fmt(it.allowed_from)}`);
+    if (it.allowed_until) bits.push(`${t.au.until} ${this._fmt(it.allowed_until)}`);
+    return bits.length ? bits.join(" · ") : t.au.every_day;
+  }
+  _authFiltered(L) {
+    const f = this._flt, q = (f.q || "").trim().toLowerCase();
+    return (L.items || []).filter((it) => {
+      if (f.cat === "fingerprint" ? !it.fingerprints : (f.cat !== "all" && it.category !== f.cat)) return false;
+      if (f.origin !== "all" && it.origin !== f.origin) return false;
+      if (f.status !== "all" && it.status !== f.status) return false;
+      if (q && !String(it.name || "").toLowerCase().includes(q) && !(it.fingerprint_names || []).some((n) => String(n).toLowerCase().includes(q))) return false;
+      return true;
+    });
+  }
+  _authRow(t, it, lockId, canManage) {
+    const ICON = { app: "mdi:cellphone-key", keypad_code: "mdi:dialpad", badge: "mdi:nfc-variant", other: "mdi:help-circle-outline" };
+    const scls = it.status === "active" ? "ok" : it.status === "disabled" || it.status === "expired" ? "bad" : "warn";
+    const fp = it.fingerprints ? `<span class="chip" title="${nacEsc((it.fingerprint_names || []).join(", "))}"><ha-icon icon="mdi:fingerprint"></ha-icon>${it.fingerprints} ${t.au.fingerprints}</span>` : "";
+    const names = it.fingerprint_names && it.fingerprint_names.length ? `<div class="muted">${t.au.fp_names} : ${nacEsc(it.fingerprint_names.join(", "))}</div>` : "";
+    const busy = this._busy ? "disabled" : "";
+    let acts = "";
+    if (it.managed) acts = `<div class="note">${t.au.managed_note}</div>`;
+    else if (canManage) acts = `<div class="acts">
+        <button class="sec" data-act="au_ask" data-kind="${it.enabled ? "disable" : "enable"}" data-id="${nacEsc(it.id)}" ${busy}><ha-icon icon="${it.enabled ? "mdi:pause-circle-outline" : "mdi:play-circle-outline"}"></ha-icon> ${it.enabled ? t.au.disable : t.au.enable}</button>
+        <button class="danger" data-act="au_ask" data-kind="delete" data-id="${nacEsc(it.id)}" ${busy}><ha-icon icon="mdi:delete-outline"></ha-icon> ${t.au.delete}</button></div>`;
+    return `<div class="au"><div class="ah"><span class="an"><ha-icon icon="${ICON[it.category] || ICON.other}"></ha-icon><b>${nacEsc(this._authName(t, it))}</b></span>
+      <span class="chips"><span class="chip ${it.managed ? "" : "warn"}">${nacEsc(t.au.origin[it.origin])}</span><span class="chip ${scls}">${nacEsc(t.au.status[it.status] || it.status)}</span></span></div>
+      <div class="chips"><span class="chip">${nacEsc(t.au.cat1[it.category] || it.category)}</span>${fp}${it.remote_allowed ? `<span class="chip"><ha-icon icon="mdi:cloud-outline"></ha-icon>${t.au.remote}</span>` : ""}</div>
+      ${names}
+      <div class="muted">${t.au.last_use} : ${it.last_active ? nacEsc(this._fmt(it.last_active)) : t.au.never} · ${nacEsc(this._authSchedule(t, it))}</div>
+      ${acts}</div>`;
+  }
+  _authListHtml(t, lockId) {
+    const L = this._authLock(lockId); if (!L) return "";
+    const rows = this._authFiltered(L);
+    const canManage = !!this._auth.can_manage_existing;
+    return rows.length ? rows.map((it) => this._authRow(t, it, lockId, canManage)).join("") : `<div class="muted">${t.au.empty}</div>`;
+  }
+  _paintAuthList() {
+    const el = this.shadowRoot.getElementById("au-list"); if (!el) return;
+    el.innerHTML = this._authListHtml(NAC_I18N[nacLang(this._hass, this._config)], this._pick().lockId);
+    this.shadowRoot.querySelectorAll("#au-list button[data-act]").forEach((b) => b.addEventListener("click", () => this._askAuth(b.dataset.kind, b.dataset.id)));
+  }
+  _authHtml(t, lockId) {
+    if (!this._auth) return `<div class="muted">${t.au.loading}</div>`;
+    const L = this._authLock(lockId);
+    if (!L) return `<div class="muted">${t.au.empty}</div>`;
+    const c = L.by_category, f = this._flt;
+    const opts = (obj, cur) => Object.entries(obj).map(([k, v]) => `<option value="${nacEsc(k)}" ${k === cur ? "selected" : ""}>${nacEsc(v)}</option>`).join("");
+    let h = `<div class="sec-t">${t.au.title}</div>
+      <div class="chips"><span class="chip"><b>${L.total}</b>&nbsp;${t.au.total}</span>
+        <span class="chip"><ha-icon icon="mdi:cellphone-key"></ha-icon>${c.app} ${t.au.cat.app.toLowerCase()}</span>
+        <span class="chip ${L.by_category.keypad_code >= L.limit - 10 ? "warn" : ""}"><ha-icon icon="mdi:dialpad"></ha-icon>${c.keypad_code}/${L.limit} ${t.au.cat.keypad_code.toLowerCase()}</span>
+        <span class="chip"><ha-icon icon="mdi:fingerprint"></ha-icon>${c.fingerprint} ${t.au.cat.fingerprint.toLowerCase()}</span>
+        <span class="chip"><ha-icon icon="mdi:nfc-variant"></ha-icon>${c.badge} ${t.au.cat.badge.toLowerCase()}</span>
+        ${c.other ? `<span class="chip">${c.other} ${t.au.cat.other.toLowerCase()}</span>` : ""}</div>
+      <div class="note">${t.au.fp_note}</div>
+      ${this._auth.can_manage_existing ? "" : `<div class="note">${t.au.readonly}</div>`}
+      ${this._auth.names_visible ? "" : `<div class="note">${t.au.names_hidden}</div>`}
+      <div class="flt">
+        <select data-flt="cat">${opts(t.au.cat, f.cat)}</select>
+        <select data-flt="origin">${opts(t.au.origin, f.origin)}</select>
+        <select data-flt="status">${opts(t.au.status, f.status)}</select>
+        <input id="au-q" data-flt="q" type="search" placeholder="${nacEsc(t.au.search)}" value="${nacEsc(f.q)}">
+      </div>
+      <div class="alist" id="au-list">${this._authListHtml(t, lockId)}</div>`;
+    h += `<div class="sec-t">${t.au.users}</div>`;
+    h += (L.users && L.users.length) ? `<div class="alist">${L.users.map((u) => `<div class="au"><div class="ah"><span class="an"><ha-icon icon="mdi:account"></ha-icon><b>${nacEsc(u.name)}</b></span>
+        <span class="chips">${u.kind === "company" ? `<span class="chip">${t.au.company}</span>` : ""}<span class="chip">${u.auths} ${t.au.linked}</span></span></div>
+        ${u.email_masked ? `<div class="muted">${nacEsc(u.email_masked)}</div>` : ""}</div>`).join("")}</div>` : `<div class="muted">${t.au.no_users}</div>`;
+    if (this._dialog) {
+      const it = (L.items || []).find((x) => String(x.id) === this._dialog.id);
+      if (it) {
+        const k = this._dialog.kind, n = this._authName(t, it);
+        const title = t.au[`dlg_${k}_t`], text = t.au[`dlg_${k}`].replace("{n}", nacEsc(n));
+        h += `<div class="overlay"><div class="dlg" role="alertdialog"><h3>${title}</h3><div>${text}</div>
+          <div class="dbtn"><button class="sec" data-act="au_no">${t.cancel}</button><button class="${k === "delete" ? "danger" : ""}" data-act="au_yes" ${this._busy ? "disabled" : ""}>${k === "delete" ? t.au.delete : t.au.dlg_confirm}</button></div></div></div>`;
+      }
+    }
+    return h;
+  }
+  _askAuth(kind, id) { this._dialog = { kind, id }; this._render(); }
+  async _doAuth() {
+    const d = this._dialog, { lockId } = this._pick();
+    if (!d || !lockId || this._busy) return;
+    this._busy = true; this._render();
+    try {
+      // Une seule autorisation à la fois, jamais en lot ; « confirm_unmanaged » = la boîte de dialogue vient d'être confirmée.
+      if (d.kind === "delete") await this._hass.callService("nuki_accesxa", "delete_authorization", { smartlock_id: lockId, auth_id: d.id, confirm_unmanaged: true });
+      else await this._hass.callService("nuki_accesxa", "update_authorization", { smartlock_id: lockId, auth_id: d.id, enabled: d.kind === "enable", confirm_unmanaged: true });
+      [3000, 20000].forEach((ms) => setTimeout(() => this._loadAuth(), ms));
+    } catch (e) { this._error = e?.message || String(e); }
+    this._dialog = null; this._busy = false; this._loadAuth();
+  }
   _bind() {
     this.shadowRoot.querySelectorAll("button[data-act]").forEach((b) => b.addEventListener("click", () => {
       const a = b.dataset.act;
-      if (a === "unlatch") { this._confirm = true; this._render(); }
+      if (a === "tab") { this._tab = b.dataset.tab; this._dialog = null; this._render(); if (this._tab === "auth") this._loadAuth(); }
+      else if (a === "au_ask") this._askAuth(b.dataset.kind, b.dataset.id);
+      else if (a === "au_no") { this._dialog = null; this._render(); }
+      else if (a === "au_yes") this._doAuth();
+      else if (a === "unlatch") { this._confirm = true; this._render(); }
       else if (a === "cancel") { this._confirm = false; this._render(); }
       else if (a === "unlatch_yes") this._action("unlatch");
       else if (a === "code") this._showCode(b.dataset.prop, b.dataset.key);
       else if (a === "profile") this._toggleProfile(b.dataset.prop, b.dataset.pid, b.dataset.enable === "1");
       else this._action(a);
     }));
+    this.shadowRoot.querySelectorAll("[data-flt]").forEach((el) => {
+      const k = el.dataset.flt;
+      el.addEventListener(k === "q" ? "input" : "change", () => { this._flt[k] = el.value; this._paintAuthList(); });
+    });
     const det = this.shadowRoot.querySelector("details.mapsec");
     if (det) det.addEventListener("toggle", () => { this._mapOpen = det.open; this._mountMap(); });
     this._mountMap();
@@ -335,7 +526,8 @@ class NukiAccesXaCardEditor extends HTMLElement {
       { type: "grid", name: "", schema: [
         { name: "show_battery", selector: { boolean: {} } }, { name: "show_buttons", selector: { boolean: {} } },
         { name: "show_stay", selector: { boolean: {} } }, { name: "show_activity", selector: { boolean: {} } },
-        { name: "show_profiles", selector: { boolean: {} } }, { name: "show_map", selector: { boolean: {} } } ] },
+        { name: "show_profiles", selector: { boolean: {} } }, { name: "show_map", selector: { boolean: {} } },
+        { name: "show_auth_tab", selector: { boolean: {} } } ] },
       { name: "activity_count", selector: { number: { min: 1, max: 15, mode: "box" } } },
       { name: "accent_color", selector: { text: {} } },
       { name: "language", selector: { select: { options: [{ value: "", label: t.auto }, { value: "fr", label: "Français" }, { value: "en", label: "English" }], mode: "dropdown" } } },
@@ -353,7 +545,7 @@ class NukiAccesXaCardEditor extends HTMLElement {
     this._form.hass = this._hass;
     this._form.computeLabel = (s) => t[s.name] || s.name;
     this._form.schema = schema;
-    this._form.data = { show_battery: true, show_buttons: true, show_stay: true, show_activity: true, show_profiles: true, show_map: true, activity_count: 5, property: "", lock: "", language: "", ...this._config };
+    this._form.data = { show_auth_tab: true, show_battery: true, show_buttons: true, show_stay: true, show_activity: true, show_profiles: true, show_map: true, activity_count: 5, property: "", lock: "", language: "", ...this._config };
   }
 }
 

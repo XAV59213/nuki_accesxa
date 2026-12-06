@@ -1,0 +1,94 @@
+blueprint:
+  name: Nuki Accès XA – Message d'accueil avec carte et liens
+  description: >-
+    Prépare un message d'accueil (code, adresse, liens Google Maps / Waze / Plans) pour le voyageur,
+    à la création du code ou à l'arrivée. Le message est transmis à l'action de votre choix
+    (variable `message`) ; **le code n'est jamais enregistré** dans le blueprint ni dans le dépôt.
+    Vérifiez votre action avant de l'activer : c'est elle qui envoie le message au voyageur.
+  domain: automation
+  author: XAV59213
+  homeassistant:
+    min_version: 2026.8.0
+  source_url: https://github.com/XAV59213/nuki_accesxa/blob/main/blueprints/automation/nuki_accesxa/welcome_message.yaml
+  input:
+    property_id:
+      name: Identifiant du logement
+      description: Visible dans l'attribut `property_id` des capteurs du logement ou dans le service get_access_info.
+      selector:
+        text: {}
+    when:
+      name: Envoyer
+      default: code_created
+      selector:
+        select:
+          options:
+            - label: À la création du code (quelques jours avant)
+              value: code_created
+            - label: À l'arrivée prévue
+              value: arrival
+    intro:
+      name: Début du message
+      default: "Bienvenue ! Voici les informations pour votre séjour."
+      selector:
+        text:
+          multiline: true
+    outro:
+      name: Fin du message
+      default: "Bon séjour !"
+      selector:
+        text:
+          multiline: true
+    send_action:
+      name: Action d'envoi
+      description: Actions exécutées avec les variables `message` et `info` (par exemple un notify.* vers la messagerie du voyageur).
+      selector:
+        action: {}
+
+mode: queued
+max_exceeded: silent
+
+variables:
+  wanted_property: !input property_id
+  wanted_when: !input when
+  intro: !input intro
+  outro: !input outro
+
+triggers:
+  - trigger: event
+    event_type: nuki_accesxa_code_created
+    id: code_created
+    event_data:
+      kind: guest
+  - trigger: event
+    event_type: nuki_accesxa_arrival
+    id: arrival
+
+conditions:
+  - condition: template
+    value_template: "{{ trigger.id == wanted_when and trigger.event.data.property_id == wanted_property }}"
+
+actions:
+  - action: nuki_accesxa.get_access_info
+    data:
+      property_id: "{{ wanted_property }}"
+      reservation_key: "{{ trigger.event.data.reservation_key | default(trigger.event.data.key) }}"
+    response_variable: info
+  - variables:
+      links: "{{ info.location.links | default({}) }}"
+      message: >-
+        {{ intro }}
+        {% if info.code %}
+        Code du clavier : {{ info.code }}
+        {% endif %}
+        {% if info.location.address %}
+        Adresse : {{ info.location.address }}
+        {% endif %}
+        {% if links.google_maps %}
+        Google Maps : {{ links.google_maps }}
+        Waze : {{ links.waze }}
+        Plans : {{ links.apple_maps }}
+        {% endif %}
+        {{ outro }}
+  - alias: Envoyer le message
+    choose: []
+    default: !input send_action

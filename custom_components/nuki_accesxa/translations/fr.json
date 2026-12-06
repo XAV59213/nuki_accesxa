@@ -169,9 +169,14 @@
           "arrival_interval_minutes": "Intervalle autour de l'arrivée (min)",
           "occupied_mode": "Capteur « occupé » basé sur",
           "enable_lock_entity": "Créer l'entité serrure (verrouiller/déverrouiller via l'API)",
-          "show_auth_names": "Afficher les noms des autorisations aux administrateurs"
+          "show_auth_names": "Afficher les noms des autorisations aux administrateurs",
+          "manage_existing_auths": "Autoriser l'activation, la désactivation et la suppression des autorisations existantes (comptes de l'appli, télécommandes, codes manuels)"
         },
-        "description": "Les intervalles respectent les limites de débit de Nuki (backoff sur HTTP 429). L'entité serrure est désactivée par défaut : votre serrure est peut-être déjà pilotée par Matter."
+        "description": "Les intervalles respectent les limites de débit de Nuki (backoff sur HTTP 429). L'entité serrure est désactivée par défaut : votre serrure est peut-être déjà pilotée par Matter.",
+        "data_description": {
+          "manage_existing_auths": "Désactivé par défaut. Les autorisations non créées par l'intégration sont alors seulement listées. Activé, chaque changement demande encore une confirmation (boîte de dialogue de la carte / confirm_unmanaged) et reste limité à 5 par heure.",
+          "show_auth_names": "Les noms des comptes de l'appli, des empreintes et des codes manuels restent dans Home Assistant (jamais envoyés ailleurs). Les codes eux-mêmes ne sont jamais affichés."
+        }
       },
       "add_property_form": {
         "title": "Nouveau logement",
@@ -402,10 +407,28 @@
           "suspended": "Suspendu",
           "expired": "Expiré"
         }
+      },
+      "auth_app": {
+        "name": "Comptes de l'appli"
+      },
+      "auth_keypad_codes": {
+        "name": "Codes Keypad (tous)"
+      },
+      "auth_fingerprints": {
+        "name": "Empreintes"
+      },
+      "auth_badges": {
+        "name": "Télécommandes et badges NFC"
+      },
+      "assist_summary": {
+        "name": "Résumé (Assist)"
       }
     },
     "switch": {
       "profile_enabled": {
+        "name": "{label}"
+      },
+      "existing_auth": {
         "name": "{label}"
       }
     }
@@ -836,6 +859,10 @@
     "code_limit": {
       "title": "Limite de codes Keypad bientôt atteinte ({property})",
       "description": "La serrure …{lock} contient {count}/{limit} codes Keypad : les nouveaux codes sont différés. Supprimez les codes inutilisés."
+    },
+    "code_limit_near": {
+      "title": "Limite de codes Keypad bientôt atteinte ({property})",
+      "description": "La serrure …{lock} contient {count}/{limit} codes Keypad. Nuki refuse les nouveaux codes à 200 : supprimez les codes inutilisés avant que les prochains séjours soient bloqués."
     }
   },
   "exceptions": {
@@ -901,6 +928,12 @@
     },
     "profile_not_found": {
       "message": "Profil d'accès introuvable."
+    },
+    "existing_auth_disabled": {
+      "message": "La gestion des autorisations créées hors de l'intégration est désactivée. Activez-la d'abord dans les options de l'intégration."
+    },
+    "too_many_changes": {
+      "message": "Trop de modifications d'autorisations existantes (maximum {max} par heure). Réessayez plus tard."
     }
   },
   "selector": {

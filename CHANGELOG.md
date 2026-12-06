@@ -2,6 +2,36 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 
+## [Unreleased]
+
+### Ajouté
+- **Toutes les autorisations de la serrure** (et plus seulement les codes `NA-`) : comptes de l'appli (type 0),
+  codes Keypad (13), empreintes, télécommandes et badges NFC (types 2 et 5), autres types, plus les utilisateurs du
+  compte Nuki Web (`GET /account/user`, e-mail masqué, au plus une lecture par heure, liste vide sans erreur si la portée manque).
+  Les **empreintes** ne sont exposées par l'API que comme propriété `fingerprints` d'un code Keypad : l'intégration en donne le
+  nombre et les noms (locaux) ; documenté dans la FAQ et dans la carte.
+- **Capteurs** par serrure : *Comptes de l'appli*, *Codes Keypad (tous)*, *Empreintes*, *Télécommandes et badges NFC*
+  (comptage par catégorie, liste en attribut sans code) ; le capteur *Autorisations* gagne `by_category`, `existing` et des
+  champs (origine, état, dernier usage, planning, accès à distance, nombre d'empreintes).
+- **Onglet « Autorisations »** dans `nuki-accesxa-card` (administrateurs) : icône par type, origine (Nuki Accès XA ou existante),
+  état, dernier usage, planning, nombre d'empreintes, filtres (catégorie, origine, état, recherche), utilisateurs du compte Nuki Web ;
+  actions activer / désactiver / supprimer **une** autorisation existante après une boîte de dialogue de confirmation, jamais en lot.
+  Nouvelle commande WebSocket `nuki_accesxa/authorizations` (administrateurs seulement, sans aucun code).
+- **Option « Autoriser … les autorisations existantes »** (éteinte par défaut) : active les actions de la carte et des
+  **interrupteurs** par autorisation existante, avec `confirm_unmanaged`, au plus 5 modifications par heure et erreurs traduites.
+- **Journal d'activité attribué** : `actor_name` (nom de l'autorisation existante, local, selon l'option d'affichage des noms, vide
+  pour un non-administrateur et pour les codes gérés) et acteur `fingerprint` (source 2) dans les événements et la carte.
+- **Capteur « Résumé (Assist) »** par serrure : phrase courte en français ou en anglais (état, porte, batterie, occupation, nombre d'accès).
+- **Réparation « limite de codes bientôt atteinte »** dès 180 codes Keypad (avant le blocage à 190).
+- **Blueprints** (`blueprints/automation/nuki_accesxa/`) : batterie faible (serrure et Keypad), message d'accueil avec adresse et liens
+  Google Maps / Waze / Plans, rappel avant la fin d'un profil d'accès.
+- Tests : catégories et comptages, absence de code et de noms, utilisateurs masqués, attribution du journal, phrases Assist,
+  redaction des diagnostics, validité des blueprints, garde-fous de la carte et de la commande WebSocket.
+
+### Modifié
+- Diagnostics : masquage ajouté pour `actor_name`, `fingerprint_names`, `email_masked`, `accountUserId`, `profile_key`.
+- Documentation : README (section *Voir et gérer toutes les autorisations*, FAQ empreintes, blueprints), `docs/API_COVERAGE.md`.
+
 ## [0.3.1] — 2026-12-05
 
 ### Ajouté

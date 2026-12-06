@@ -276,6 +276,11 @@ class NukiApi:
         """GET /account (e-mail et nom : ne jamais les exposer)."""
         return await self._request("GET", "/account") or {}
 
+    async def async_get_account_users(self) -> list[dict[str, Any]]:
+        """GET /account/user : comptes rattachés (nom, e-mail : à masquer avant tout affichage)."""
+        data = await self._request("GET", "/account/user")
+        return data if isinstance(data, list) else []
+
     # ----------------------------------------------------------- autorisations
     async def async_get_auths_paged(self, page: int = 0, size: int = 50, types: str | None = None) -> dict[str, Any]:
         """GET /smartlock/auth/paged (toutes serrures, pagination ``page`` à partir de 0)."""

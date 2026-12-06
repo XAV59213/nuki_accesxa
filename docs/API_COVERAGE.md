@@ -28,7 +28,7 @@ exécutée sur une vraie serrure** : ces appels sont vérifiés contre un faux s
 
 | Opération | Statut | Où |
 |---|---|---|
-| `GET /smartlock/{id}/auth` | ✅ | cycle de synchro (codes voyageurs et profils), `list_authorizations` |
+| `GET /smartlock/{id}/auth` | ✅ | cycle de synchro (codes voyageurs et profils), `list_authorizations`, onglet *Autorisations*, capteurs par catégorie. Champs lus : `id`, `type`, `name`, `enabled`, `remoteAllowed`, `lockCount`, `lastActiveDate`, `creationDate`, `allowedFromDate`, `allowedUntilDate`, `allowedWeekDays`, `allowedFromTime`, `allowedUntilTime`, `accountUserId`, `fingerprints` (le `code` n'est jamais exposé) |
 | `GET /smartlock/{id}/auth/{id}` | ⛔ | la liste suffit |
 | `PUT /smartlock/{id}/auth` | ✅ | création des codes Keypad (type 13) : voyageurs, profils, `create_keypad_code` |
 | `POST /smartlock/{id}/auth/{id}` | ✅ | mise à jour : dates, horaires, jours, `enabled` (suspension), `update_authorization` |
@@ -36,6 +36,18 @@ exécutée sur une vraie serrure** : ces appels sont vérifiés contre un faux s
 | `GET /smartlock/auth/paged` | 🔧 | méthode `async_get_auths_paged` |
 | `GET/PUT/POST/DELETE /smartlock/auth` (multi-serrures) | ⛔ | une écriture par serrure suffit et reste plus lisible |
 | `PUT /smartlock/auth/advanced`, `POST …/auth/advanced/sharedkey` | ⛔ | clés partagées : hors périmètre |
+
+### Empreintes (Keypad 2)
+
+L'API Nuki Web n'a **pas de ressource « empreinte »** : le Swagger décrit seulement `SmartlockAuth.fingerprints` (type `object`, sans
+schéma). Observé le 06/12/2026 en lecture seule : l'objet est porté **uniquement par les autorisations de type 13 (code Keypad)** et associe
+l'identifiant de chaque empreinte à son nom. Il n'existe ni liste d'empreintes séparée, ni dernier usage par empreinte, ni activation,
+ajout ou suppression d'une empreinte isolée. Une ouverture par empreinte se reconnaît dans le journal (`source` = 2, `state` 225 si
+refusée). L'intégration compte donc les empreintes par code Keypad, les affiche et les attribue au journal quand c'est possible.
+
+Observé sur un vrai compte (comptages seulement) : 16 autorisations = 8 de type 0 (comptes de l'appli), 1 de type 2 (télécommande), 1 de
+type 5 (accessoire NFC, absent du Swagger), 6 de type 13 dont 4 portent des empreintes (6 empreintes au total) ; `GET /account/user` renvoie 1 utilisateur.
+Dans le journal, 30 entrées sur 50 portent un `name` et seulement 1 sur 50 un `authId` : l'attribution se fait donc par `authId` puis, à défaut, par `name`.
 
 Contraintes observées et prises en compte :
 - `SmartlockAuthCreate` n'a **pas** de champ `enabled` : un profil suspendu n'est jamais créé ; un profil qui
@@ -62,7 +74,9 @@ Contraintes observées et prises en compte :
 | `GET /account` | ✅ | capteur « Compte » |
 | `GET/PUT/POST/DELETE /notification…` (webhooks) | 🔧 | méthodes `async_get_notifications`, `async_create_webhook`, `async_delete_notification` ; non utilisées (les webhooks exigent une URL publique) |
 | `GET/PUT/DELETE /api/decentralWebhook…`, `/api/key…` | ⛔ | gestion des clés et webhooks avancés |
-| `/account/*` (utilisateurs, sous-comptes, OTP, e-mail, mot de passe) | ⛔ | gestion de compte : hors périmètre, risque élevé |
+| `GET /account/user` | ✅ | lecture seule des utilisateurs du compte (nom local, e-mail masqué, accès liés), 1 appel/h, onglet *Autorisations* |
+| `PUT /account/user`, `GET/POST/DELETE /account/user/{id}` | ⛔ | création / modification / suppression d'utilisateurs : risque élevé |
+| `/account/*` (OTP, e-mail, mot de passe, sous-comptes) | ⛔ | gestion de compte : hors périmètre, risque élevé |
 | `/address/*` (adresses, unités, réservations, jetons) | ⛔ | produit Nuki Hospitality, non concerné |
 | `/opener/*`, `/service/*`, `/company` | ⛔ | catalogues et services tiers |
 

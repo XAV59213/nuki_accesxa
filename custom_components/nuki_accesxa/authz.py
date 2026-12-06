@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 
 from .codes import NAME_MAX, is_valid_code, parse_managed
 from .nuki_map import AUTH_TYPE_KEYPAD_CODE, AUTH_TYPES, name_of
+from .rotation import parse_nuki_date
 
 
 class AuthzError(ValueError):
@@ -21,41 +22,135 @@ def is_managed(prefix: str, auth: dict[str, Any]) -> bool:
     return auth.get("type") == AUTH_TYPE_KEYPAD_CODE and parse_managed(prefix, auth.get("name")) is not None
 
 
-def summarize_auths(auths: list[dict[str, Any]], prefix: str, *, show_names: bool = True) -> dict[str, Any]:
-    """Résumé exposable (jamais de ``code``). Noms masqués pour les codes gérés."""
+# Catégories d'affichage (cartes, capteurs). Les empreintes ne sont pas des autorisations : l'API
+# les expose uniquement comme propriété ``fingerprints`` d'un code Keypad (type 13) — on les compte à part.
+CATEGORIES = ("app", "keypad_code", "fingerprint", "badge", "other")
+AUTH_CATEGORY = {0: "app", 13: "keypad_code", 2: "badge", 5: "badge"}  # 5 : observé (NFC Keypad 2), absent du Swagger
+WEEKDAY_ORDER = (("mon", 64), ("tue", 32), ("wed", 16), ("thu", 8), ("fri", 4), ("sat", 2), ("sun", 1))
+STATUSES = ("active", "disabled", "scheduled", "expired")
+
+
+def category_of(auth: dict[str, Any]) -> str:
+    """Catégorie d'une autorisation brute : app | keypad_code | badge | other."""
+    return AUTH_CATEGORY.get(auth.get("type"), "other")
+
+
+def weekdays_list(mask: Any) -> list[str] | None:
+    """Masque Nuki -> jours (mon..sun) ; None si absent (= tous les jours) ou complet."""
+    if not isinstance(mask, int) or isinstance(mask, bool) or mask in (0, 127):
+        return None
+    return [d for d, bit in WEEKDAY_ORDER if mask & bit]
+
+
+def minutes_to_hhmm(value: Any) -> str | None:
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 1439:
+        return None
+    return f"{value // 60:02d}:{value % 60:02d}"
+
+
+def auth_status(item: dict[str, Any], now: datetime | None = None) -> str:
+    """État d'une entrée de résumé : disabled | scheduled | expired | active (fenêtre de dates)."""
+    if not item.get("enabled"):
+        return "disabled"
+    now = now or datetime.now(timezone.utc)
+    start = parse_nuki_date(item.get("allowed_from"))
+    end = parse_nuki_date(item.get("allowed_until"))
+    if start is not None and now < start:
+        return "scheduled"
+    if end is not None and now > end:
+        return "expired"
+    return "active"
+
+
+def mask_email(email: Any) -> str | None:
+    """``jean@exemple.fr`` -> ``j***@e***.fr`` (jamais l'adresse complète)."""
+    if not isinstance(email, str) or "@" not in email:
+        return None
+    local, _, domain = email.partition("@")
+    host, dot, tld = domain.rpartition(".")
+    return f"{local[:1]}***@{host[:1]}***{dot}{tld}" if host else f"{local[:1]}***@***"
+
+
+def summarize_auths(
+    auths: list[dict[str, Any]], prefix: str, *, show_names: bool = True, now: datetime | None = None,
+) -> dict[str, Any]:
+    """Résumé exposable : **jamais de ``code``** (seulement ``has_code``).
+
+    Les noms des codes gérés (``NA-…``) sont toujours masqués ; ceux des autorisations existantes
+    (comptes de l'appli, télécommandes, codes et empreintes posés à la main) ne sortent que si
+    ``show_names`` (données locales à Home Assistant, jamais envoyées ailleurs).
+    """
     by_type: dict[str, int] = {}
+    by_category = {c: 0 for c in CATEGORIES}
     items: list[dict[str, Any]] = []
     for a in auths:
         tname = name_of(AUTH_TYPES, a.get("type"), f"type_{a.get('type')}")
         by_type[tname] = by_type.get(tname, 0) + 1
         managed = is_managed(prefix, a)
         fps = a.get("fingerprints")
-        item = {
+        fingerprints = fps if isinstance(fps, dict) else {}
+        category = category_of(a)
+        by_category[category] += 1
+        by_category["fingerprint"] += len(fingerprints)
+        item: dict[str, Any] = {
             "id": a.get("id"),
             "type": tname,
+            "category": category,
+            "origin": "managed" if managed else "existing",
             "enabled": bool(a.get("enabled")),
             "managed": managed,
-            "fingerprints": len(fps) if isinstance(fps, dict) else 0,
+            "has_code": a.get("code") is not None,
+            "fingerprints": len(fingerprints),
             "remote_allowed": a.get("remoteAllowed"),
+            "lock_count": a.get("lockCount"),
             "allowed_from": a.get("allowedFromDate"),
             "allowed_until": a.get("allowedUntilDate"),
             "allowed_weekdays": a.get("allowedWeekDays"),
+            "weekdays": weekdays_list(a.get("allowedWeekDays")),
+            "time_from": minutes_to_hhmm(a.get("allowedFromTime")),
+            "time_until": minutes_to_hhmm(a.get("allowedUntilTime")),
             "last_active": a.get("lastActiveDate"),
+            "created": a.get("creationDate"),
+            "account_user_id": a.get("accountUserId"),
         }
+        item["status"] = auth_status(item, now)
         if managed:
             kind, key = parse_managed(prefix, a.get("name")) or ("guest", None)
             item["kind"] = kind
             item["reservation_key" if kind == "guest" else "profile_key"] = key
         elif show_names:
             item["name"] = a.get("name")
+            if fingerprints:
+                item["fingerprint_names"] = sorted(str(v) for v in fingerprints.values())
         items.append(item)
     return {
         "total": len(auths),
         "by_type": by_type,
+        "by_category": by_category,
         "keypad_codes": by_type.get("keypad_code", 0),
         "managed": sum(1 for i in items if i["managed"]),
+        "existing": sum(1 for i in items if not i["managed"]),
         "items": items,
     }
+
+
+def summarize_users(users: list[dict[str, Any]], auths: list[dict[str, Any]], *, show_names: bool = True) -> list[dict[str, Any]]:
+    """Utilisateurs du compte Nuki Web (``GET /account/user``) : nom (local), e-mail masqué, nombre d'accès liés."""
+    linked: dict[Any, int] = {}
+    for a in auths:
+        if a.get("accountUserId") is not None:
+            linked[a["accountUserId"]] = linked.get(a["accountUserId"], 0) + 1
+    out: list[dict[str, Any]] = []
+    for i, u in enumerate(users, start=1):
+        uid = u.get("accountUserId")
+        row: dict[str, Any] = {
+            "id": uid, "kind": "company" if u.get("type") == 1 else "user",
+            "email_masked": mask_email(u.get("email")) if show_names else None,
+            "auths": linked.get(uid, 0), "language": u.get("language"),
+        }
+        row["name"] = u.get("name") if show_names else f"#{i}"
+        out.append(row)
+    return out
 
 
 def require_confirmation(prefix: str, auth: dict[str, Any], confirm_unmanaged: bool) -> None:

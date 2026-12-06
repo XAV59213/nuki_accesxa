@@ -151,7 +151,7 @@ class NukiLockCoordinator(DataUpdateCoordinator[dict[str, LockState]]):
             # sans publier d'événements (pas de rejeu de l'historique).
             entries = await self.api.async_get_logs_since(lock_id, None, max_pages=1)
             select_new(entries, cursor)
-            events = parse_log(entries, auth_index, self.main.prefix)
+            events = parse_log(entries, auth_index, self.main.prefix, show_names=self.main.show_auth_names)
             self._recent[lock_id] = events[-RECENT_MAX:]
             st.recent = [e.as_dict() for e in reversed(self._recent[lock_id])]
             await self._detect_arrivals(lock_id, events, silent=True)
@@ -163,7 +163,7 @@ class NukiLockCoordinator(DataUpdateCoordinator[dict[str, LockState]]):
         fresh = select_new(entries, cursor)
         if not fresh:
             return
-        events = parse_log(fresh, auth_index, self.main.prefix)
+        events = parse_log(fresh, auth_index, self.main.prefix, show_names=self.main.show_auth_names)
         recent = self._recent[lock_id]
         recent.extend(events)
         recent.sort(key=lambda e: (e.date, e.log_id))

@@ -169,9 +169,14 @@
           "arrival_interval_minutes": "Polling interval around arrival (min)",
           "occupied_mode": "Occupied sensor based on",
           "enable_lock_entity": "Create the lock entity (lock/unlock via the API)",
-          "show_auth_names": "Show authorization names to administrators"
+          "show_auth_names": "Show authorization names to administrators",
+          "manage_existing_auths": "Allow enabling, disabling and deleting existing authorizations (app accounts, fobs, manual codes)"
         },
-        "description": "Intervals respect Nuki's rate limits (backoff on HTTP 429). The lock entity is off by default: your lock may already be driven by Matter."
+        "description": "Intervals respect Nuki's rate limits (backoff on HTTP 429). The lock entity is off by default: your lock may already be driven by Matter.",
+        "data_description": {
+          "manage_existing_auths": "Off by default. Authorizations not created by this integration are only listed. When on, each change still needs a confirmation (card dialog / confirm_unmanaged) and is limited to 5 per hour.",
+          "show_auth_names": "Names of app accounts, fingerprints and manual codes stay inside Home Assistant (never sent anywhere). Codes themselves are never shown."
+        }
       },
       "add_property_form": {
         "title": "New property",
@@ -402,10 +407,28 @@
           "suspended": "Suspended",
           "expired": "Expired"
         }
+      },
+      "auth_app": {
+        "name": "App accounts"
+      },
+      "auth_keypad_codes": {
+        "name": "Keypad codes (all)"
+      },
+      "auth_fingerprints": {
+        "name": "Fingerprints"
+      },
+      "auth_badges": {
+        "name": "Fobs and NFC tags"
+      },
+      "assist_summary": {
+        "name": "Summary (Assist)"
       }
     },
     "switch": {
       "profile_enabled": {
+        "name": "{label}"
+      },
+      "existing_auth": {
         "name": "{label}"
       }
     }
@@ -836,6 +859,10 @@
     "code_limit": {
       "title": "Keypad code limit nearly reached ({property})",
       "description": "The lock …{lock} holds {count}/{limit} Keypad codes: new codes are postponed. Delete unused codes."
+    },
+    "code_limit_near": {
+      "title": "Keypad code limit approaching ({property})",
+      "description": "The lock …{lock} holds {count}/{limit} Keypad codes. Nuki refuses new codes at 200: delete codes you no longer use before new stays are blocked."
     }
   },
   "exceptions": {
@@ -901,6 +928,12 @@
     },
     "profile_not_found": {
       "message": "Access profile not found."
+    },
+    "existing_auth_disabled": {
+      "message": "Managing authorizations created outside this integration is disabled. Enable it in the integration options first."
+    },
+    "too_many_changes": {
+      "message": "Too many changes to existing authorizations (maximum {max} per hour). Try again later."
     }
   },
   "selector": {

@@ -14,7 +14,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .api import NukiApi, NukiApiAuthError, NukiApiError, is_keypad_paired
 from .const import (
     CONF_CALENDAR_ENTITIES, CONF_CHECKIN, CONF_CHECKOUT, CONF_CREATE_DAYS, CONF_ICAL_URLS,
-    CONF_ACTIVITY_INTERVAL, CONF_ARRIVAL_INTERVAL, CONF_ENABLE_LOCK, CONF_OCCUPIED_MODE, CONF_SHOW_AUTH_NAMES,
+    CONF_ACTIVITY_INTERVAL, CONF_ARRIVAL_INTERVAL, CONF_ENABLE_LOCK, CONF_MANAGE_EXISTING, CONF_OCCUPIED_MODE, CONF_SHOW_AUTH_NAMES,
     DEFAULT_ACTIVITY_INTERVAL, DEFAULT_ARRIVAL_INTERVAL, OCCUPIED_CALENDAR, OCCUPIED_REAL,
     CONF_LOCKS, CONF_MARGIN_AFTER, CONF_MARGIN_BEFORE, CONF_NOTIFY_SERVICE, CONF_PREFIX,
     CONF_PROP_ID, CONF_PROP_NAME, CONF_PROPERTIES, CONF_SCAN_INTERVAL, CONF_TOKEN,
@@ -498,5 +498,6 @@ class NukiAccesOptionsFlow(OptionsFlowWithReload):
                         mode=selector.SelectSelectorMode.DROPDOWN)),
                 vol.Required(CONF_ENABLE_LOCK, default=o.get(CONF_ENABLE_LOCK, False)): bool,
                 vol.Required(CONF_SHOW_AUTH_NAMES, default=o.get(CONF_SHOW_AUTH_NAMES, True)): bool,
+                vol.Required(CONF_MANAGE_EXISTING, default=o.get(CONF_MANAGE_EXISTING, False)): bool,
             }
         )

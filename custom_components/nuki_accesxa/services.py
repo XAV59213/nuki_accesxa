@@ -236,7 +236,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
             filters["fromDate"] = _nuki_dt(start)
         entries = await _guard(hass, entry, main.api.async_get_logs(lock_id, call.data["limit"], **filters))
         auth_index = [{"id": i, **v} for i, v in main.auth_index.get(lock_id, {}).items()]
-        events = parse_log(entries, auth_index, main.prefix)
+        events = parse_log(entries, auth_index, main.prefix, show_names=main.show_auth_names)
         return {"events": [e.as_dict() for e in reversed(events)]}
 
     async def list_auths(call: ServiceCall) -> dict[str, Any]:
