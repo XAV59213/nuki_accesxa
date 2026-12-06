@@ -186,6 +186,9 @@ access by 1 or 7 days (`extend_profile_access`). Existing accesses not yet attac
 then **Primary home** (or **Rental**) and confirm. When a property is created, the type is asked **first**, with an explanation of each
 choice.
 
+The **current type is preselected**: confirming without changing has no effect (a message says so). In the device list, “Primary home” /
+“Rental” only appears on **properties**; the account is “Nuki Web account” and the lock shows its real model (e.g. “Smart Lock Pro (5th gen)”).
+
 - Entities specific to the old type are **removed from the registry** (no orphans); those of the new type are created.
 - Rental → primary home: bookings are no longer read; guest codes managed by the integration are deleted on the next cycle (the
   confirmation says so). Calendars and times are kept if you switch back to *Rental*.

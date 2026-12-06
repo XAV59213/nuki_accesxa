@@ -4,6 +4,22 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Les notes sont rédigées en français ; chaque version porte un **résumé en anglais** (`> 🇬🇧`).
 *Notes are written in French; every version carries an English summary (`> 🇬🇧`).*
 
+## [Non publié]
+
+> 🇬🇧 **Unreleased — fixes for 0.10.0.** The "Primary home" / "Rental" label now applies to **home devices only**: the Nuki Web account device reads
+> "Nuki Web account" and each lock shows its real model (e.g. "Smart Lock Pro (5th gen)", model id `smartlock_5`, with firmware and hardware
+> versions), all translated; existing devices are relabelled at startup. In *Change a property's type* the **current type is preselected**, and
+> choosing it again is a plain information message (nothing changes), no longer an error.
+
+### Corrigé
+
+- **Libellés des appareils** : « Maison principale » / « Location » ne qualifient plus que les appareils **logement**. L'appareil du compte indique
+  « Compte Nuki Web » (`model_id` `nuki_web_api`) ; chaque serrure indique son vrai modèle (« Smart Lock Pro (5e gén.) », `model_id` `smartlock_5`,
+  avec les versions du micrologiciel et du matériel). Libellés traduits (français / anglais) ; les appareils existants sont **remis à jour au
+  démarrage** (modèle, `model_id`, versions), y compris un registre déjà faussé.
+- **Changer le type d'un logement** : le **type actuel est présélectionné** (avant, le type opposé l'était et un simple « Valider » aurait basculé le
+  logement). Valider sans changer affiche une **information** (« déjà en … : rien n'a été modifié »), plus une erreur.
+
 ## [0.10.0] — 2026-12-06
 
 > 🇬🇧 **Released 2026-12-06 — a real primary-home mode.** A primary home no longer looks like a rental: no stays, guests or bookings; instead family

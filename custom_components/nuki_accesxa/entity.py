@@ -6,7 +6,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN, NAME, RESIDENCE_PRIMARY
-from .messages import tr
+from .devices import home_model, lock_model
 from .coordinator import NukiLocationCoordinator, PropertyState
 from .lock_coordinator import LockState, NukiLockCoordinator
 
@@ -21,9 +21,9 @@ class PropertyEntity(CoordinatorEntity[NukiLocationCoordinator]):
         self._property_id = property_id
         prop = coordinator.prop_by_id(property_id)
         primary = bool(prop) and coordinator.residence_type(prop) == RESIDENCE_PRIMARY
+        model, model_id = home_model(coordinator.lang, primary)  # « Maison principale » / « Location » : appareils logement seulement
         self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, property_id)}, name=name, manufacturer=NAME,
-            model=tr(coordinator.lang, "model_primary" if primary else "model_rental"),
+            identifiers={(DOMAIN, property_id)}, name=name, manufacturer=NAME, model=model, model_id=model_id,
         )
 
     @property
@@ -44,14 +44,13 @@ class LockEntityBase(CoordinatorEntity[NukiLockCoordinator]):
         super().__init__(coordinator)
         self._lock_id = lock_id
         snap = self.lock_state.snapshot if self.lock_state else {}
-        model = snap.get("type_name") or "smartlock"
-        if snap.get("variant"):
-            model = f"{model} ({snap['variant']})"
+        model, model_id = lock_model(coordinator.hass.config.language, snap)
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, f"lock_{lock_id}")},
             name=snap.get("name") or f"Nuki {lock_id}",
             manufacturer="Nuki Home Solutions",
             model=model,
+            model_id=model_id,
             sw_version=snap.get("firmware"),
             hw_version=snap.get("hardware"),
         )

@@ -457,21 +457,17 @@ class NukiAccesOptionsFlow(OptionsFlowWithReload):
         return next(p for p in self._props() if p[CONF_PROP_ID] == self._edit_id)
 
     async def async_step_change_type_form(self, user_input: dict[str, Any] | None = None) -> Any:
-        """Étape 2 : nouveau type (le type actuel est indiqué dans la description)."""
+        """Étape 2 : nouveau type. Le type actuel est présélectionné : valider sans changer ne modifie rien."""
         current = self._edit_prop()
         now_type = current.get(CONF_RESIDENCE_TYPE, RESIDENCE_RENTAL)
-        errors: dict[str, str] = {}
+        placeholders = {"property": current[CONF_PROP_NAME], "current": tr(self.hass.config.language, f"type_{now_type}")}
         if user_input is not None:
             self._residence = user_input[CONF_RESIDENCE_TYPE]
-            if self._residence == now_type:
-                errors["base"] = "same_type"
-            else:
-                return await self.async_step_change_type_confirm()
-        other = RESIDENCE_RENTAL if now_type == RESIDENCE_PRIMARY else RESIDENCE_PRIMARY
+            if self._residence == now_type:  # simple information (pas une erreur) : rien à faire
+                return self.async_abort(reason="same_type", description_placeholders=placeholders)
+            return await self.async_step_change_type_confirm()
         return self.async_show_form(
-            step_id="change_type_form", data_schema=_residence_schema(other), errors=errors,
-            description_placeholders={"property": current[CONF_PROP_NAME], "current": tr(self.hass.config.language, f"type_{now_type}")},
-        )
+            step_id="change_type_form", data_schema=_residence_schema(now_type), description_placeholders=placeholders)
 
     async def async_step_change_type_confirm(self, user_input: dict[str, Any] | None = None) -> Any:
         """Étape 3 : ce qui change, puis confirmation ou annulation."""

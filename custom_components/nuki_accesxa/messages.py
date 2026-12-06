@@ -23,8 +23,6 @@ MESSAGES: dict[str, dict[str, str]] = {
         "out_of_hours": "{who} : passage à {time} hors du créneau prévu ({name}).",
         "missed_visit": "Visite non constatée : {who} était attendu(e) de {start} à {end} ({name}).",
         "who_existing": "Accès existant",
-        "model_primary": "Maison principale",
-        "model_rental": "Location",
         "type_effects_primary": (
             "Les entités de séjours (Arrivée réelle, Prochaine arrivée, Réservations, Séjour en cours, Occupation et Occupé) "
             "seront retirées ; vous obtiendrez la présence de la famille, la dernière ouverture et la vue des visiteurs. "
@@ -53,6 +51,18 @@ MESSAGES: dict[str, dict[str, str]] = {
         "ref": "Réf. {key}",
         "cat_app": "compte de l'appli", "cat_keypad_code": "code Keypad", "cat_fob": "télécommande",
         "cat_badge": "badge NFC", "cat_other": "autre", "cat_fingerprint": "empreinte",
+        "model_home_primary": "Maison principale",
+        "model_home_rental": "Location",
+        "model_account": "Compte Nuki Web",
+        "model_lock_smartlock_1_2": "Smart Lock (1re / 2e gén.)",
+        "model_lock_smartlock_3_4": "Smart Lock (3e / 4e gén.)",
+        "model_lock_smartlock_5": "Smart Lock (5e gén.)",
+        "model_lock_smartlock_5_go": "Smart Lock Go (5e gén.)",
+        "model_lock_smartlock_5_pro": "Smart Lock Pro (5e gén.)",
+        "model_lock_smartlock_5_ultra": "Smart Lock Ultra (5e gén.)",
+        "model_lock_opener": "Nuki Opener",
+        "model_lock_box": "Nuki Bridge",
+        "model_lock_smartdoor": "Nuki Smart Door (porte connectée)",
     },
     "en": {
         "real_arrival": "Actual arrival detected at {name}.",
@@ -65,8 +75,6 @@ MESSAGES: dict[str, dict[str, str]] = {
         "out_of_hours": "{who}: passage at {time} outside the planned slot ({name}).",
         "missed_visit": "No visit seen: {who} was expected from {start} to {end} ({name}).",
         "who_existing": "Existing access",
-        "model_primary": "Primary home",
-        "model_rental": "Rental",
         "type_effects_primary": (
             "The stay entities (Actual arrival, Next arrival, Reservations, Current stay, Occupancy and Occupied) "
             "will be removed; you get family presence, the last opening and the visitors view instead. "
@@ -95,6 +103,18 @@ MESSAGES: dict[str, dict[str, str]] = {
         "ref": "Ref. {key}",
         "cat_app": "app account", "cat_keypad_code": "Keypad code", "cat_fob": "fob",
         "cat_badge": "NFC badge", "cat_other": "other", "cat_fingerprint": "fingerprint",
+        "model_home_primary": "Primary home",
+        "model_home_rental": "Rental",
+        "model_account": "Nuki Web account",
+        "model_lock_smartlock_1_2": "Smart Lock (1st / 2nd gen)",
+        "model_lock_smartlock_3_4": "Smart Lock (3rd / 4th gen)",
+        "model_lock_smartlock_5": "Smart Lock (5th gen)",
+        "model_lock_smartlock_5_go": "Smart Lock Go (5th gen)",
+        "model_lock_smartlock_5_pro": "Smart Lock Pro (5th gen)",
+        "model_lock_smartlock_5_ultra": "Smart Lock Ultra (5th gen)",
+        "model_lock_opener": "Nuki Opener",
+        "model_lock_box": "Nuki Bridge",
+        "model_lock_smartdoor": "Nuki Smart Door",
     },
 }
 

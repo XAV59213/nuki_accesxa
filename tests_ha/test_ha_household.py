@@ -110,8 +110,6 @@ async def test_options_flow_switches_type_with_confirmation(hass: HomeAssistant,
     step = await hass.config_entries.options.async_configure(flow["flow_id"], {"next_step_id": "change_type"})
     step = await hass.config_entries.options.async_configure(step["flow_id"], {"property": "maison"})
     assert step["step_id"] == "change_type_form"
-    same = await hass.config_entries.options.async_configure(step["flow_id"], {"residence_type": "rental"})
-    assert same["errors"] == {"base": "same_type"}
     confirm = await hass.config_entries.options.async_configure(step["flow_id"], {"residence_type": "primary"})
     assert confirm["type"] is FlowResultType.MENU and confirm["step_id"] == "change_type_confirm"
     assert "effects" in confirm["description_placeholders"] and confirm["description_placeholders"]["property"] == "Maison"
@@ -397,3 +395,92 @@ async def test_primary_mode_exposes_no_rental_entities_or_vocabulary(hass: HomeA
     assert not RENTAL_WORDS.search(" ".join(names)), names
     for key in ("family_arrived", "family_left", "family_empty", "out_of_hours", "missed_visit"):
         assert not RENTAL_WORDS.search(tr(language, key, who="x", name="y", time="09:00", names="z", label="l", slot="s")), key
+
+
+def _current_default(form) -> str:
+    key = next(k for k in form["data_schema"].schema if k == "residence_type")
+    return key.default()
+
+
+@pytest.mark.parametrize("current", ["primary", "rental"])
+async def test_change_type_preselects_the_current_type_and_same_choice_is_plain_info(
+    hass: HomeAssistant, fake_nuki, current: str,
+) -> None:
+    extra = {} if current == "primary" else {"calendar_entities": [], "ical_urls": []}
+    entry = make_entry([home(residence_type=current, **extra)])
+    await _load(hass, entry)
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    step = await hass.config_entries.options.async_configure(flow["flow_id"], {"next_step_id": "change_type"})
+    form = await hass.config_entries.options.async_configure(step["flow_id"], {"property": "maison"})
+    assert form["step_id"] == "change_type_form" and _current_default(form) == current  # présélection = type actuel
+    assert not form.get("errors")
+    # Valider sans rien changer : information simple (abandon avec message), jamais une erreur, et rien n'est modifié
+    done = await hass.config_entries.options.async_configure(form["flow_id"], {"residence_type": _current_default(form)})
+    assert done["type"] is FlowResultType.ABORT and done["reason"] == "same_type" and "errors" not in done
+    assert done["description_placeholders"]["property"] == "Maison"
+    await hass.async_block_till_done()
+    assert entry.options["properties"][0].get("residence_type", "rental") == current
+
+
+async def test_same_type_message_is_in_abort_strings_not_errors() -> None:
+    import json
+    from pathlib import Path
+    base = Path(__file__).resolve().parent.parent / "custom_components" / "nuki_accesxa"
+    for name in ("strings.json", "translations/en.json", "translations/fr.json"):
+        opts = json.loads((base / name).read_text(encoding="utf-8"))["options"]
+        assert "same_type" in opts["abort"] and "same_type" not in opts["error"]
+        assert "{property}" in opts["abort"]["same_type"] and "{current}" in opts["abort"]["same_type"]
+
+
+def _devices(hass: HomeAssistant, entry) -> dict[str, dr.DeviceEntry]:
+    out = {}
+    for dev in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id):
+        ident = next(i for d, i in dev.identifiers if d == DOMAIN)
+        out["account" if ident.startswith("account_") else "lock" if ident.startswith("lock_") else ident] = dev
+    return out
+
+
+@pytest.mark.parametrize("language,home_label,account_label,lock_label", [
+    ("fr", "Maison principale", "Compte Nuki Web", "Smart Lock Pro (5e gén.)"),
+    ("en", "Primary home", "Nuki Web account", "Smart Lock Pro (5th gen)"),
+])
+async def test_device_labels_apply_to_the_right_devices(
+    hass: HomeAssistant, fake_nuki, language: str, home_label: str, account_label: str, lock_label: str,
+) -> None:
+    from . import conftest
+
+    base = conftest.smartlock
+
+    def pro() -> dict:
+        return {**base(), "type": 5, "firmwareVersion": 0x050203, "hardwareVersion": 0x0A18,
+                "config": {"name": "Porte test", "productVariant": 2, "keypad2Paired": True}}
+
+    hass.config.language = language
+    with patch("tests_ha.conftest.smartlock", new=pro):
+        entry = make_entry([home(profiles=[FAMILY])])
+        await _load(hass, entry)
+    dev = _devices(hass, entry)
+    assert dev["maison"].model == home_label and dev["maison"].model_id == "primary_home"
+    assert dev["account"].model == account_label and dev["account"].model_id == "nuki_web_api"
+    assert dev["lock"].model == lock_label and dev["lock"].model_id == "smartlock_5"
+    assert dev["lock"].sw_version == "5.2.3" and dev["lock"].hw_version == "10.24"
+    for key in ("account", "lock"):
+        assert dev[key].model not in ("Maison principale", "Location", "Primary home", "Rental")
+
+
+async def test_existing_devices_are_relabelled_at_startup(hass: HomeAssistant, fake_nuki) -> None:
+    """Un registre déjà faussé (ancienne version) est corrigé au démarrage : le compte et la serrure ne portent plus un libellé de logement."""
+    hass.config.language = "fr"
+    entry = make_entry([home(profiles=[FAMILY]), home("loc", residence_type="rental", calendar_entities=[], ical_urls=[], name="Gîte")])
+    entry.add_to_hass(hass)
+    reg = dr.async_get(hass)
+    for ident, model in ((f"account_{entry.entry_id}", "Location"), ("lock_1111111111", "Location"), ("maison", "Location"), ("loc", "Maison principale")):
+        reg.async_get_or_create(config_entry_id=entry.entry_id, identifiers={(DOMAIN, ident)}, name=ident, model=model, model_id="ancien")
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    dev = _devices(hass, entry)
+    assert (dev["account"].model, dev["account"].model_id) == ("Compte Nuki Web", "nuki_web_api")
+    assert dev["lock"].model == "Smart Lock (3e / 4e gén.)" and dev["lock"].model_id == "smartlock_3_4"
+    assert dev["lock"].model_id != "ancien" and dev["account"].model_id != "ancien"
+    assert (dev["maison"].model, dev["maison"].model_id) == ("Maison principale", "primary_home")
+    assert (dev["loc"].model, dev["loc"].model_id) == ("Location", "rental_home")

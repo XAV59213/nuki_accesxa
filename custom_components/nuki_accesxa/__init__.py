@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from typing import Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -16,6 +17,7 @@ from .api import NukiApi
 from .const import CONF_PROP_ID, CONF_TOKEN, DOMAIN, RESIDENCE_PRIMARY, STORAGE_VERSION
 from .coordinator import NukiLocationCoordinator
 from .data import NukiConfigEntry, NukiRuntimeData
+from .devices import account_model, home_model, lock_model
 from .frontend import async_register_cards
 from .household_ha import family_entities
 from .hygiene import device_is_current, mode_stale_unique_ids, stale_unique_ids
@@ -50,6 +52,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: NukiConfigEntry) -> bool
     locks.update_interval = locks.target_interval()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     _async_remove_stale_entities(hass, entry)
+    _async_sync_devices(hass, entry)
     return True
 
 
@@ -81,6 +84,39 @@ def _async_remove_stale_entities(hass: HomeAssistant, entry: NukiConfigEntry) ->
     for dev in dr.async_entries_for_config_entry(devices, entry.entry_id):
         if not device_is_current(dev.identifiers, DOMAIN, entry.entry_id, property_ids, lock_ids):
             devices.async_remove_device(dev.id)
+
+
+def _async_sync_devices(hass: HomeAssistant, entry: NukiConfigEntry) -> None:
+    """Remet à jour les appareils existants : « Maison principale » / « Location » pour les logements seulement,
+    « Compte Nuki Web » pour le compte, vrai modèle (et versions) pour chaque serrure ; libellés dans la langue de Home Assistant."""
+    main, locks = entry.runtime_data.main, entry.runtime_data.locks
+    lang = hass.config.language
+    devices = dr.async_get(hass)
+    for dev in dr.async_entries_for_config_entry(devices, entry.entry_id):
+        wanted: dict[str, Any] | None = None
+        for dom, ident in dev.identifiers:
+            if dom != DOMAIN:
+                continue
+            if ident == f"account_{entry.entry_id}":
+                model, model_id = account_model(lang)
+                wanted = {"model": model, "model_id": model_id}
+            elif ident.startswith("lock_"):
+                state = (locks.data or {}).get(ident[len("lock_"):])
+                if state is None:
+                    continue
+                snap = state.snapshot
+                model, model_id = lock_model(lang, snap)
+                wanted = {"model": model, "model_id": model_id}
+                if snap.get("firmware"):
+                    wanted["sw_version"] = snap["firmware"]
+                if snap.get("hardware"):
+                    wanted["hw_version"] = snap["hardware"]
+            elif (prop := main.prop_by_id(ident)) is not None:
+                model, model_id = home_model(lang, main.residence_type(prop) == RESIDENCE_PRIMARY)
+                wanted = {"model": model, "model_id": model_id}
+        changes = {k: v for k, v in (wanted or {}).items() if getattr(dev, k) != v}
+        if changes:
+            devices.async_update_device(dev.id, **changes)
 
 
 async def async_remove_config_entry_device(hass: HomeAssistant, entry: NukiConfigEntry, device_entry: dr.DeviceEntry) -> bool:

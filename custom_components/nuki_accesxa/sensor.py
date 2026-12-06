@@ -19,6 +19,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import CONF_LOCKS, CONF_PROP_ID, CONF_PROP_NAME, DOMAIN, KEYPAD_CODE_LIMIT, NAME, RESIDENCE_PRIMARY, RESIDENCE_RENTAL
 from .data import NukiConfigEntry
+from .devices import account_model
 from .entity import LockEntityBase, PropertyEntity
 from .household_ha import household as household_view
 from .lock_coordinator import LockState, NukiLockCoordinator
@@ -525,8 +526,9 @@ class AccountSensor(CoordinatorEntity[NukiLockCoordinator], SensorEntity):
     def __init__(self, coordinator: NukiLockCoordinator, entry_id: str) -> None:
         super().__init__(coordinator)
         self._attr_unique_id = f"{entry_id}_account"
+        model, model_id = account_model(coordinator.hass.config.language)
         self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"account_{entry_id}")}, name=NAME, manufacturer="Nuki Home Solutions", model="Nuki Web API",
+            identifiers={(DOMAIN, f"account_{entry_id}")}, name=NAME, manufacturer="Nuki Home Solutions", model=model, model_id=model_id,
         )
 
     @property

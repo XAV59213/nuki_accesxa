@@ -356,7 +356,7 @@
       },
       "change_type_form": {
         "title": "Nouveau type — {property}",
-        "description": "Type actuel : {current}.",
+        "description": "Type actuel : {current}. Le type actuel est présélectionné ; choisissez l'autre pour changer (sinon rien ne change).",
         "data": {
           "residence_type": "Nouveau type"
         }
@@ -380,13 +380,13 @@
       "turnover_profile_required": "Choisissez le profil ménage.",
       "lock_shared": "Un autre logement utilise déjà l'une de ces serrures. Plusieurs logements sur une même serrure sont possibles (chacun garde ses propres codes), mais ne déclarez jamais deux fois le même séjour. Validez à nouveau pour confirmer.",
       "calendar_unreachable": "Source injoignable ou illisible : vérifiez le calendrier ou l'URL.",
-      "already_attached": "Cette source est déjà rattachée au logement.",
-      "same_type": "Ce logement a déjà ce type."
+      "already_attached": "Cette source est déjà rattachée au logement."
     },
     "abort": {
       "no_property": "Ajoutez d'abord un logement.",
       "no_profile": "Aucun profil configuré.",
-      "no_rental": "Aucun logement en location : ajoutez-en un d'abord."
+      "no_rental": "Aucun logement en location : ajoutez-en un d'abord.",
+      "same_type": "{property} est déjà en « {current} » : rien n'a été modifié. Choisissez l'autre type pour en changer."
     }
   },
   "entity": {

@@ -187,6 +187,10 @@ liste repliée « à rattacher ».
 choisir le logement, puis **Maison principale** (ou **Location**) et confirmer. À la création d'un logement, le type est demandé
 **en premier**, avec une explication de chaque choix.
 
+Le **type actuel est présélectionné** : valider sans changer n'a aucun effet (un message l'indique). Dans la liste des appareils,
+« Maison principale » / « Location » n'apparaît que sur les **logements** ; le compte s'appelle « Compte Nuki Web » et la serrure affiche son vrai
+modèle (par ex. « Smart Lock Pro (5e gén.) »).
+
 - Les entités propres à l'ancien type sont **supprimées du registre** (aucune entité orpheline) ; celles du nouveau sont créées.
 - Location → maison principale : les réservations ne sont plus lues ; les codes voyageurs gérés par l'intégration sont supprimés au
   cycle suivant (la confirmation le rappelle). Les calendriers et les heures sont conservés si vous revenez à *Location*.

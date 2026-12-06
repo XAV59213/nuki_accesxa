@@ -356,7 +356,7 @@
       },
       "change_type_form": {
         "title": "New type — {property}",
-        "description": "Current type: {current}.",
+        "description": "Current type: {current}. The current type is preselected; choose the other one to switch (nothing changes otherwise).",
         "data": {
           "residence_type": "New type"
         }
@@ -380,13 +380,13 @@
       "turnover_profile_required": "Choose the cleaning profile.",
       "lock_shared": "Another property already uses one of these locks. Several properties on one lock are supported (each keeps its own codes), but never declare the same stay twice. Submit again to confirm.",
       "calendar_unreachable": "Source unreachable or unreadable: check the calendar or the URL.",
-      "already_attached": "This source is already attached to the property.",
-      "same_type": "This property already has this type."
+      "already_attached": "This source is already attached to the property."
     },
     "abort": {
       "no_property": "Add a property first.",
       "no_profile": "No profile configured.",
-      "no_rental": "No rental property: add one first."
+      "no_rental": "No rental property: add one first.",
+      "same_type": "{property} is already set to “{current}”: nothing was changed. Pick the other type to switch."
     }
   },
   "entity": {
