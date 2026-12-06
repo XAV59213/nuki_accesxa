@@ -126,6 +126,7 @@ def _care(hass: HomeAssistant, main: Any, prop: dict[str, Any], connection: webs
             "retention_days": photos_ha.retention_days(prop), "source": prop.get("photo_source", "camera"),
             "frigate": photos_ha.frigate_detected(hass, prop.get("photo_camera")),
             "storage": prop.get("photo_storage", "config"), "notify": bool(prop.get("photo_notify", True)),
+            "warnings": photos_ha.photo_warnings(hass, main, prop) if is_admin else [],
         },
         "report": {**report_ha.status(main, prop), "preview": report_ha.build(main, prop),
                    "last": ((main._stored.get("report") or {}).get(pid) or {}).get("last")},

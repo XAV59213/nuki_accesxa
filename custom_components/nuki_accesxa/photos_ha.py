@@ -27,7 +27,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    CONF_PHOTO_CAMERA, CONF_PHOTO_DELAY, CONF_PHOTO_ENABLED, CONF_PHOTO_RETENTION, CONF_PHOTO_SOURCE, CONF_PHOTO_STORAGE,
+    CONF_PHOTO_CAMERA, CONF_PHOTO_DELAY, CONF_PHOTO_ENABLED, CONF_PHOTO_NOTIFY, CONF_PHOTO_RETENTION, CONF_PHOTO_SOURCE, CONF_PHOTO_STORAGE,
     DEFAULT_PHOTO_DELAY, DEFAULT_PHOTO_RETENTION, DOMAIN, PHOTO_DIR, PHOTO_MAX_BYTES, PHOTO_RETENTIONS, PHOTO_URL,
 )
 from .homewatch import new_photo_id, orphan_files, parse_dt, photos_to_purge, valid_photo_id
@@ -44,6 +44,28 @@ SWEEP_EVERY = timedelta(minutes=30)
 # --------------------------------------------------------------------------- réglages
 def enabled(prop: dict[str, Any]) -> bool:
     return bool(prop.get(CONF_PHOTO_ENABLED)) and bool(prop.get(CONF_PHOTO_CAMERA))
+
+
+
+def can_show_image(hass: HomeAssistant, service: str) -> bool:
+    """Vrai si ce service notify peut afficher une image (appli compagnon, même renommée)."""
+    from .notify_ha import is_companion
+    return is_companion(hass, service)
+
+
+def photo_warnings(hass: HomeAssistant, main: "NukiLocationCoordinator", prop: dict[str, Any]) -> list[str]:
+    """Avertissements à afficher : photo sans caméra, cibles notify incapables d'afficher une image."""
+    from .notify_ha import targets_of
+    out: list[str] = []
+    if prop.get(CONF_PHOTO_ENABLED) and not prop.get(CONF_PHOTO_CAMERA):
+        out.append("photo_no_camera")
+    if prop.get(CONF_PHOTO_ENABLED) and prop.get(CONF_PHOTO_NOTIFY, True):
+        targets = targets_of(main, prop)
+        if not targets:
+            out.append("photo_no_notify_target")
+        elif not any(can_show_image(hass, t) for t in targets):
+            out.append("photo_notify_not_mobile")
+    return out
 
 
 def delay_s(prop: dict[str, Any]) -> int:
@@ -197,6 +219,19 @@ def signed_url(hass: HomeAssistant, photo_id: str, minutes: int = 60) -> str | N
     if not valid_photo_id(photo_id):
         return None
     return async_sign_path(hass, PHOTO_URL.format(photo_id=photo_id), timedelta(minutes=minutes))
+
+
+def notification_image_url(hass: HomeAssistant, photo_id: str, minutes: int = 60) -> str | None:
+    """URL de la photo pour une notification de l'appli : chemin signé, absolu si Home Assistant a une URL."""
+    path = signed_url(hass, photo_id, minutes)
+    if not path:
+        return None
+    try:
+        from homeassistant.helpers.network import get_url
+        base = get_url(hass, prefer_external=True).rstrip("/")
+    except Exception:  # noqa: BLE001 — pas d'URL externe : l'appli préfixe elle-même le chemin relatif
+        return path
+    return f"{base}{path}" if path.startswith("/") else path
 
 
 # --------------------------------------------------------------------------- conservation

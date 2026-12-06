@@ -39,6 +39,7 @@ from .const import (
 from .coordinator import NukiLocationCoordinator
 from .lockcfg import ADVANCED_READ_EXCLUDE, CONFIG_READ_EXCLUDE, readable
 from .nuki_map import OPENER_TYPE, lock_snapshot
+from .rotation import to_nuki_date
 from .webhook import WebhookEvent, merge_state, poll_interval
 
 _LOGGER = logging.getLogger(__name__)
@@ -187,49 +188,58 @@ class NukiLockCoordinator(DataUpdateCoordinator[dict[str, LockState]]):
         if cursor is None:
             cursor = self._cursors[lock_id] = LogCursor.from_dict(self.main.get_cursor(lock_id))
         auth_index = [{"id": i, **v} for i, v in self.main.auth_index.get(lock_id, {}).items()]
-        if lock_id not in self._recent:
-            # Amorçage (1er cycle / redémarrage) : une page pour l'affichage et l'arrivée réelle,
-            # sans publier d'événements (pas de rejeu de l'historique).
-            entries = await self.api.async_get_logs_since(lock_id, None, max_pages=1)
-            select_new(entries, cursor)
-            events = parse_log(entries, auth_index, self.main.prefix, show_names=self.main.show_auth_names)
-            self._recent[lock_id] = events[-RECENT_MAX:]
-            st.recent = [e.as_dict() for e in reversed(self._recent[lock_id])]
-            await self._detect_arrivals(lock_id, events, silent=True)
-            for ev in events:
-                await self.main.async_note_profile_pass(lock_id, ev, silent=True)
-            await self.main.async_note_imported_log(lock_id, events)
-            await entries_ha.async_note_events(self.main, lock_id, events, silent=True)
+        bootstrap = lock_id not in self._recent
+        # Toujours depuis le curseur (ou les 3 dernières heures s'il est vide), et plusieurs pages :
+        # une seule page « la plus récente » laisserait un trou si plus de 50 entrées sont arrivées.
+        from_date = cursor.date or to_nuki_date(dt_util.utcnow() - entries_ha.ALERT_MAX_AGE)
+        entries = await self.api.async_get_logs_since(lock_id, from_date, max_pages=5)
+        display = parse_log(entries, auth_index, self.main.prefix, show_names=self.main.show_auth_names)
+        fresh = select_new(entries, cursor)
+        events = parse_log(fresh, auth_index, self.main.prefix, show_names=self.main.show_auth_names)
+        if bootstrap:
+            self._recent[lock_id] = display[-RECENT_MAX:]
+        else:
+            if not fresh:
+                st.recent = [e.as_dict() for e in reversed(self._recent[lock_id])]
+                return
+            recent = self._recent[lock_id]
+            recent.extend(events)
+            recent.sort(key=lambda e: (e.date, e.log_id))
+            del recent[:-RECENT_MAX]
+        st.recent = [e.as_dict() for e in reversed(self._recent[lock_id])]
+        if not events:
             await self.main.async_set_cursor(lock_id, cursor.as_dict())
             return
-        entries = await self.api.async_get_logs_since(lock_id, cursor.date, max_pages=5)
-        fresh = select_new(entries, cursor)
-        if not fresh:
-            return
-        events = parse_log(fresh, auth_index, self.main.prefix, show_names=self.main.show_auth_names)
-        recent = self._recent[lock_id]
-        recent.extend(events)
-        recent.sort(key=lambda e: (e.date, e.log_id))
-        del recent[:-RECENT_MAX]
-        st.recent = [e.as_dict() for e in reversed(recent)]
-        await self._detect_arrivals(lock_id, events, silent=False)
+        now = dt_util.utcnow()
+        live, historical = [], []
         for ev in events:
-            await self.main.async_note_profile_pass(lock_id, ev, silent=False)
-        await self.main.async_note_invalid_attempts(lock_id, events)
-        await self.main.async_note_door_events(lock_id, events)
-        await self.main.async_note_fob_log(lock_id, events)
-        await self.main.async_note_imported_log(lock_id, events)
-        await entries_ha.async_note_events(self.main, lock_id, events, silent=False)
-        props = [p[CONF_PROP_ID] for p in self.main.properties_of_lock(lock_id)]
-        for ev in events:
-            if is_relevant(ev):
-                self.hass.bus.async_fire(EVENT_ACTIVITY, {**ev.as_dict(), "properties": props})
-            if ev.category == "ring":
-                st.snapshot["last_ring"] = ev.date.isoformat()
-                self.hass.bus.async_fire(EVENT_RING, {
-                    "smartlock_id": lock_id, "date": ev.date.isoformat(), "suppressed": bool(ev.ring_suppressed),
-                    "properties": props,
-                })
+            # Premier cycle après un (re)démarrage : on n'assourdit pas une entrée encore assez récente pour une photo.
+            (live if (not bootstrap or now - ev.date <= entries_ha.PHOTO_MAX_AGE) else historical).append(ev)
+        if historical:
+            await self._detect_arrivals(lock_id, historical, silent=True)
+            for ev in historical:
+                await self.main.async_note_profile_pass(lock_id, ev, silent=True)
+            await self.main.async_note_imported_log(lock_id, historical)
+            await entries_ha.async_note_events(self.main, lock_id, historical, silent=True)
+        if live:
+            await self._detect_arrivals(lock_id, live, silent=False)
+            for ev in live:
+                await self.main.async_note_profile_pass(lock_id, ev, silent=False)
+            await self.main.async_note_invalid_attempts(lock_id, live)
+            await self.main.async_note_door_events(lock_id, live)
+            await self.main.async_note_fob_log(lock_id, live)
+            await self.main.async_note_imported_log(lock_id, live)
+            await entries_ha.async_note_events(self.main, lock_id, live, silent=False)
+            props = [p[CONF_PROP_ID] for p in self.main.properties_of_lock(lock_id)]
+            for ev in live:
+                if is_relevant(ev):
+                    self.hass.bus.async_fire(EVENT_ACTIVITY, {**ev.as_dict(), "properties": props})
+                if ev.category == "ring":
+                    st.snapshot["last_ring"] = ev.date.isoformat()
+                    self.hass.bus.async_fire(EVENT_RING, {
+                        "smartlock_id": lock_id, "date": ev.date.isoformat(), "suppressed": bool(ev.ring_suppressed),
+                        "properties": props,
+                    })
         await self.main.async_set_cursor(lock_id, cursor.as_dict())
 
     async def _detect_arrivals(self, lock_id: str, events: list[ActivityEvent], *, silent: bool) -> None:

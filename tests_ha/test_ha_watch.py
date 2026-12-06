@@ -14,7 +14,7 @@ from homeassistant.helpers import entity_registry as er, issue_registry as ir
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_capture_events, async_mock_service
 
-from custom_components.nuki_accesxa import battery_ha, entries_ha, night_ha, photos_ha, report_ha
+from custom_components.nuki_accesxa import battery_ha, entries_ha, night_ha, photos_ha, report_ha, tempcodes_ha
 from custom_components.nuki_accesxa.const import DOMAIN
 
 from .conftest import LOCK_ID
@@ -91,13 +91,16 @@ async def test_followup_is_scheduled_only_for_fresh_non_silent_events(hass: Home
     spy = AsyncMock()
     with patch.object(entries_ha, "_followup", new=spy):
         await entries_ha.async_note_events(main, LOCK, [passed(key_of(main, "nurse"), frozen.now, "nurse")], silent=True)
+        for _ in range(5):
+            await hass.async_block_till_done(wait_background_tasks=True)
+        assert spy.await_count == 1  # premier cycle : une entrée de moins de 10 min n'est plus assourdie
         await entries_ha.async_note_events(main, LOCK, [passed(key_of(main, "family"), frozen.now - timedelta(hours=5))], silent=False)
         await hass.async_block_till_done()
-        assert spy.await_count == 0  # amorçage ou événement trop ancien : ni photo ni alerte
+        assert spy.await_count == 1  # trop ancien : ni photo ni alerte
         await entries_ha.async_note_events(main, LOCK, [passed(key_of(main, "nurse"), frozen.now + timedelta(seconds=1), "nurse")], silent=False)
         for _ in range(5):
             await hass.async_block_till_done(wait_background_tasks=True)
-    assert spy.await_count == 1
+    assert spy.await_count == 2
 
 
 # ============================================================================ 1) photo
@@ -115,10 +118,49 @@ async def test_photo_is_stored_privately_and_attached_to_the_notification(hass: 
     assert path.read_bytes() == JPEG and "www" not in str(path)  # dossier privé, jamais /config/www
     assert len(notes) == 1
     data = notes[0].data["data"]
-    assert data["image"].startswith(f"/api/nuki_accesxa/photo/{rec['photo']}?authSig=") and data["attachment"]["url"] == data["image"]
+    assert f"/api/nuki_accesxa/photo/{rec['photo']}?authSig=" in data["image"] and data["attachment"]["url"] == data["image"]
     assert "Infirmière" in notes[0].data["message"] and "push" not in data  # entrée normale : pas d'alerte critique
     blob = json.dumps([s.as_dict() for s in hass.states.async_all()], default=str)
     assert rec["photo"] not in blob  # l'identifiant de la photo n'apparaît dans aucun état
+
+
+
+async def test_temp_code_entry_sends_one_notification_with_photo_even_if_notify_was_renamed(
+    hass: HomeAssistant, fake_nuki, tmp_path, frozen, hass_admin_user,
+) -> None:
+    """Code temporaire : une seule notification, avec le cliché, y compris si le service n'est plus mobile_app_*."""
+    from homeassistant.core import Context
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from custom_components.nuki_accesxa.household_ha import last_opening
+
+    phone = MockConfigEntry(domain="mobile_app", entry_id="phone")
+    phone.add_to_hass(hass)
+    er.async_get(hass).async_get_or_create(
+        "notify", "mobile_app", "iphone_papa", suggested_object_id="iphone_papa", config_entry=phone)
+    notes = async_mock_service(hass, "notify", "iphone_papa")
+    opts = {**CAM, "notify_targets": ["notify.iphone_papa"], "temp_notify_use": True, "photo_delay_s": 0}
+    entry, main = await setup_home(hass, tmp_path, **opts)
+    out = await hass.services.async_call(
+        DOMAIN, "create_temporary_code", {"property_id": "maison", "duration": "2h", "label": "Livreur"},
+        blocking=True, return_response=True, context=Context(user_id=hass_admin_user.id))
+    when = frozen.now - timedelta(seconds=15)
+    ev = passed(out["key"], when, "temp")
+    await main.async_note_profile_pass(LOCK, ev, silent=False)
+    await hass.async_block_till_done()
+    assert notes == []  # la notification « utilisé » est reportée pour y joindre la photo
+    rec = await note(main, ev)
+    assert rec["temp"] is True and rec["label"] == "Livreur" and rec["group"] == "temp"
+    with patch.object(photos_ha, "_from_camera", new=AsyncMock(return_value=JPEG)):
+        await entries_ha._followup(main, main.prop_by_id("maison"), rec, when)
+    await hass.async_block_till_done()
+    assert rec["photo"] and len(notes) == 1
+    data = notes[0].data["data"]
+    assert data["image"] and "authSig=" in data["image"] and data["attachment"]["url"] == data["image"]
+    assert "Livreur" in notes[0].data["message"]
+    no_pin([c.data for c in notes])
+    last = last_opening(main, main.prop_by_id("maison"))
+    assert last is not None and last["who"] == "Livreur" and last["method"] == "keypad_code"
+    assert last["who"] != "Nuki Web"
 
 
 async def test_photo_disabled_by_default_and_family_toggle(hass: HomeAssistant, fake_nuki, tmp_path, frozen) -> None:
@@ -147,7 +189,9 @@ async def test_photo_failure_never_breaks_the_flow(hass: HomeAssistant, fake_nuk
     rec = await note(main, passed(key_of(main, "nurse"), when, "nurse"))
     with patch.object(photos_ha, "_from_camera", new=AsyncMock(return_value=None)):
         await entries_ha._followup(main, prop, rec, when)
-    assert rec["photo"] is None and notes == []  # pas de photo : pas de notification vide
+    await hass.async_block_till_done()
+    assert rec["photo"] is None and len(notes) == 1  # texte de repli si l'instantané échoue
+    assert "data" not in notes[0].data or not (notes[0].data.get("data") or {}).get("image")
     with patch.object(photos_ha, "_from_camera", new=AsyncMock(side_effect=RuntimeError("boom"))):
         await entries_ha._followup(main, prop, rec, when)  # ne lève jamais
 
@@ -340,7 +384,7 @@ async def test_night_entry_alerts_with_who_and_when_and_silencing(hass: HomeAssi
     assert len(notes) == 1  # alerte de nuit et photo fusionnées en une seule notification
     msg = notes[0].data
     assert "Infirmière" in msg["message"] and "02:15" in msg["message"] or ":" in msg["message"]
-    assert msg["data"]["image"].startswith("/api/nuki_accesxa/photo/") and msg["data"]["actions"]
+    assert "/api/nuki_accesxa/photo/" in msg["data"]["image"] and "authSig=" in msg["data"]["image"] and msg["data"]["actions"]
     assert [e.data["type"] for e in events][-1] == "entry" and events[-1].data["photo"] is True
     # famille : silencieuse par défaut
     fam_alice = await note(main, passed(key_of(main, "family"), when + timedelta(seconds=1)))
@@ -671,3 +715,101 @@ async def test_night_mode_survives_a_property_edit_and_entities_are_cleaned_when
     await hass.async_block_till_done()
     uids = {e.unique_id for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)}
     assert not {"maison_night_mode", "maison_weekly_report", "maison_entries_week"} & uids
+
+
+async def test_first_cycle_after_reload_still_photographs_a_fresh_temp_entry(
+    hass: HomeAssistant, fake_nuki, tmp_path, frozen, hass_admin_user,
+) -> None:
+    """Après un rechargement, le premier cycle du journal n'assourdit plus une entrée de moins de 10 minutes."""
+    from homeassistant.core import Context
+    from custom_components.nuki_accesxa.household_ha import last_opening
+    from .conftest import LOCK_ID
+
+    notes = async_mock_service(hass, "notify", "mobile_app_tel")
+    entry, main = await setup_home(hass, tmp_path, **CAM, temp_notify_use=True)
+    out = await hass.services.async_call(
+        DOMAIN, "create_temporary_code", {"property_id": "maison", "duration": "2h", "label": "Livreur"},
+        blocking=True, return_response=True, context=Context(user_id=hass_admin_user.id))
+    when = frozen.now - timedelta(minutes=6)
+    from custom_components.nuki_accesxa.codes import managed_name
+    from custom_components.nuki_accesxa.rotation import to_nuki_date
+    fake_nuki.log.append({
+        "id": "log-livreur", "date": to_nuki_date(when), "smartlockId": LOCK_ID,
+        "action": 1, "trigger": 255, "state": 0, "source": 1,
+        "name": managed_name(main.prefix, out["key"], "temp"), "authId": 42,
+    })
+    locks = entry.runtime_data.locks
+    locks._recent.clear()  # rejoue le chemin « premier cycle »
+    with patch.object(photos_ha, "_from_camera", new=AsyncMock(return_value=JPEG)):
+        await locks.async_refresh()
+        for _ in range(8):
+            await hass.async_block_till_done(wait_background_tasks=True)
+    recs = [e for e in entries_ha.records(main) if e.get("temp")]
+    assert recs and recs[-1]["label"] == "Livreur" and recs[-1].get("photo")
+    assert len(notes) >= 1 and any((n.data.get("data") or {}).get("image") for n in notes)
+    last = last_opening(main, main.prop_by_id("maison"))
+    assert last is not None and last["who"] == "Livreur"
+
+
+async def test_temp_tombstone_still_identifies_the_entry_after_sweep(
+    hass: HomeAssistant, fake_nuki, tmp_path, frozen, hass_admin_user,
+) -> None:
+    """Après usage unique ou échéance, le libellé reste assez longtemps pour dire « Livreur est entré »."""
+    from homeassistant.core import Context
+    from homeassistant.helpers import entity_registry as er
+
+    entry, main = await setup_home(hass, tmp_path, **CAM, temp_notify_use=True)
+    out = await hass.services.async_call(
+        DOMAIN, "create_temporary_code", {"property_id": "maison", "duration": "30m", "single_use": True, "label": "Livreur"},
+        blocking=True, return_response=True, context=Context(user_id=hass_admin_user.id))
+    key = out["key"]
+    rec = tempcodes_ha.records(main)[key]
+    rec["used_at"] = frozen.now.isoformat()
+    rec["single_use"] = True
+    await tempcodes_ha.async_sweep(main, frozen.now)
+    kept = tempcodes_ha.records(main)[key]
+    assert kept.get("tombstone") is True and kept.get("label") == "Livreur"
+    await hass.async_block_till_done()
+    entity_id = er.async_get(hass).async_get_entity_id("sensor", DOMAIN, "maison_temp_codes")
+    state = hass.states.get(entity_id) if entity_id else None
+    assert state is not None and state.state == "0"
+    ev = passed(key, frozen.now - timedelta(seconds=20), "temp")
+    logged = await note(main, ev)
+    assert logged["temp"] is True and logged["label"] == "Livreur"
+
+
+async def test_photo_warnings_for_missing_camera_and_non_mobile_notify(hass: HomeAssistant, fake_nuki, tmp_path, frozen) -> None:
+    entry, main = await setup_home(hass, tmp_path, notify_targets=["notify.papa"], photo_enabled=True, photo_notify=True)
+    prop = main.prop_by_id("maison")
+    warns = photos_ha.photo_warnings(hass, main, prop)
+    assert "photo_no_camera" in warns and "photo_notify_not_mobile" in warns
+    ok = {**prop, "photo_enabled": True, "photo_camera": "camera.porte", "notify_targets": ["notify.mobile_app_iphone_papa"]}
+    # le service n'est pas encore dans le registre : le préfixe mobile_app_ suffit
+    assert photos_ha.photo_warnings(hass, main, ok) == []
+
+
+
+async def test_poll_processes_every_log_page_since_the_cursor(hass: HomeAssistant, fake_nuki, tmp_path, frozen) -> None:
+    """Un cycle ne s'arrête plus à la première page : tout ce qui est plus récent que le curseur est traité."""
+    from custom_components.nuki_accesxa.codes import managed_name
+    from custom_components.nuki_accesxa.rotation import to_nuki_date
+
+    entry, main = await setup_home(hass, tmp_path)
+    key = key_of(main, "nurse")
+    name = managed_name(main.prefix, key, "nurse")
+    start = frozen.now - timedelta(hours=2)
+    for i in range(55):
+        when = start + timedelta(minutes=i)
+        fake_nuki.log.append({
+            "id": f"page-{i:03d}", "date": to_nuki_date(when), "smartlockId": LOCK_ID,
+            "action": 1, "trigger": 255, "state": 0, "source": 1, "name": name, "authId": 7,
+        })
+    locks = entry.runtime_data.locks
+    before = sum(1 for method, path in fake_nuki.calls if path.startswith(f"/smartlock/{LOCK_ID}/log"))
+    await locks.async_refresh()
+    await hass.async_block_till_done()
+    after = sum(1 for method, path in fake_nuki.calls if path.startswith(f"/smartlock/{LOCK_ID}/log"))
+    assert after - before == 2  # 50 + 5
+    recs = [e for e in entries_ha.records(main) if e.get("label") == "Infirmière"]
+    assert len(recs) == 55
+

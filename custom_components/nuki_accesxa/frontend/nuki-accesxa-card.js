@@ -1,7 +1,7 @@
 /* Nuki Accès XA — carte principale (serrure, séjour, accès, activité).
  * JS pur (aucune dépendance), thèmes clair/sombre via les variables CSS de Home Assistant.
  * Aucune donnée personnelle : pas de nom de voyageur ; le code n'est lu qu'à la demande, par un administrateur. */
-const NAC_VERSION = "0.13.0";
+const NAC_VERSION = "0.13.1";
 const NAC_I18N = {
   fr: {
     title: "Nuki Accès XA", online: "En ligne", offline: "Hors ligne", battery: "Batterie", keypad: "Keypad",
@@ -96,6 +96,9 @@ const NAC_I18N = {
       night_in: "La nuit est en cours", night_out: "Hors de la nuit", night_note: "Verrouille au début de la nuit si la porte est fermée, alerte les entrées et la porte restée ouverte plus de {n} min. Ne déverrouille jamais.",
       photo: "Photo à chaque entrée", photo_on: "Activée", photo_off: "Désactivée", photo_days: "conservée {n} j", photo_frigate: "Frigate détecté",
       photo_note: "Facultatif. Photos privées, liens signés de courte durée, supprimées après la durée de conservation (réservées aux administrateurs ici).",
+      photo_no_camera: "Photo activée sans caméra : aucun cliché ne sera pris.",
+      photo_no_notify_target: "Aucune cible de notification : le cliché ne sera pas envoyé.",
+      photo_notify_not_mobile: "La cible de notification n’est pas une appli mobile (ex. SMS) : l’image ne pourra pas s’afficher. Choisissez notify.mobile_app_iphone_papa.",
       entries_t: "Dernières entrées", entries_none: "Aucune entrée enregistrée pour l'instant.", entry_night: "Nuit", entry_outside: "Hors créneau", entry_unknown: "Non identifiée", entry_photo: "Photo de l'entrée",
       grp: { family: "Famille", carers: "Soignants", friends: "Amis", services: "Services", other: "Autres", temp: "Codes temporaires", unknown: "Non identifiées" },
       report_t: "Bilan de la semaine", report_on: "Automatique", report_off: "Manuel", report_at: "{d} à {t}", report_last: "Dernier envoi : {t}", report_never: "Aucun envoi pour l'instant",
@@ -201,6 +204,9 @@ const NAC_I18N = {
       night_in: "The night is on", night_out: "Outside the night", night_note: "Locks at the start of the night when the door is closed, alerts on entries and on a door left open for more than {n} min. Never unlocks.",
       photo: "Photo at each entry", photo_on: "On", photo_off: "Off", photo_days: "kept {n} d", photo_frigate: "Frigate detected",
       photo_note: "Optional. Private photos, short-lived signed links, deleted after the retention period (administrators only here).",
+      photo_no_camera: "Photos are on but no camera is set: no snapshot will be taken.",
+      photo_no_notify_target: "No notification target: the snapshot will not be sent.",
+      photo_notify_not_mobile: "The notification target is not a companion app (e.g. SMS): the image cannot be displayed. Pick notify.mobile_app_iphone_papa.",
       entries_t: "Latest entries", entries_none: "No entry recorded yet.", entry_night: "Night", entry_outside: "Out of slot", entry_unknown: "Unidentified", entry_photo: "Entry photo",
       grp: { family: "Family", carers: "Carers", friends: "Friends", services: "Services", other: "Other", temp: "Temporary codes", unknown: "Unidentified" },
       report_t: "Weekly report", report_on: "Automatic", report_off: "Manual", report_at: "{d} at {t}", report_last: "Last sent: {t}", report_never: "Not sent yet",
@@ -509,8 +515,9 @@ class NukiAccesXaCard extends HTMLElement {
       <span class="chips"><span class="chip ${nt.enabled ? "ok" : ""}">${nt.enabled ? C.night_on : C.night_off}</span>${nt.enabled ? `<span class="chip">${nt.in_night ? C.night_in : C.night_out}</span>` : ""}${admin && sw ? `<button class="sec" data-act="care_night" data-entity="${nacEsc(sw)}" data-on="${nt.enabled ? 0 : 1}" ${busy}>${nt.enabled ? C.night_off : C.night_on}</button>` : ""}</span></div>
       <div class="muted">${nacEsc(C.night_note.replace("{n}", nt.door_open_minutes))}</div>`;
     // Photo à chaque entrée
+    const photoWarn = (ph.warnings || []).map((w) => C[w] || w).filter(Boolean);
     h += `<div class="row"><span><ha-icon icon="mdi:camera-outline"></ha-icon> ${C.photo}</span><span class="chips"><span class="chip ${ph.enabled ? "ok" : ""}">${ph.enabled ? C.photo_on : C.photo_off}</span>${ph.enabled ? `<span class="chip">${nacEsc(C.photo_days.replace("{n}", ph.retention_days))}</span>` : ""}${ph.enabled && ph.frigate ? `<span class="chip">${C.photo_frigate}</span>` : ""}</span></div>
-      <div class="muted">${C.photo_note}</div>`;
+      <div class="muted">${C.photo_note}</div>${photoWarn.length ? `<div class="muted" style="color:var(--warning-color, #c6530a)">${photoWarn.map((t) => nacEsc(t)).join(" ")}</div>` : ""}`;
     // Dernières entrées (vignettes pour les administrateurs)
     const ents = (care.entries || []).slice(0, 6);
     h += `<div class="sec-t">${C.entries_t}</div>`;

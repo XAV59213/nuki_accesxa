@@ -445,14 +445,14 @@
       },
       "care_notify": {
         "title": "Notification targets — {property}",
-        "description": "notify services that receive this home's alerts (children, auto-lock, temporary codes, vacation). Empty = the integration's general notification service. Buttons are only sent to mobile app services.",
+        "description": "Notify services that receive this home's alerts (children, autolock, temporary codes, photos, vacation). Empty = the integration's general notification service. To display a snapshot, pick the Companion app service, typically notify.mobile_app_… (e.g. notify.mobile_app_iphone_papa). An SMS service (e.g. notify.papa / Free Mobile) cannot carry an image.\n\n{photo_warning}",
         "data": {
           "notify_targets": "notify services (e.g. notify.mobile_app_phone)"
         }
       },
       "care_photo": {
         "title": "Photo at each entry — {property}",
-        "description": "Takes a snapshot with the camera of your choice at each identified entry (profile, family, temporary code) and, at night, at an unidentified entry. Off by default. Privacy: photos are stored privately (never in /config/www), served only to signed-in users with a short-lived signed link, and deleted after the retention period; with the 'media' storage they also appear in the media browser for every user. Frigate cameras detected: {frigate}. With the 'Frigate' source, the latest recent Frigate object snapshot is used when available, otherwise a plain camera snapshot.",
+        "description": "Takes a photo with the camera of your choice on every identified entry (profile, family, temporary code, adopted access, fob) and, at night, on an unidentified entry. Off by default. For a temporary code, the snapshot is attached to the first-use notification (a single notification). Targets must be companion-app notify services, even if they were renamed (e.g. notify.iphone_papa). Privacy: photos are stored privately (never in /config/www), served only to signed-in users via a short-lived signed link, and deleted at the end of the retention period; with « media » storage they also appear in the media browser for every user. Detected Frigate cameras: {frigate}. With the « Frigate » source, Frigate's latest fresh object snapshot is used if it exists, otherwise a plain camera snapshot.\n\n{photo_warning}",
         "data": {
           "photo_enabled": "Take a photo at each entry",
           "photo_camera": "Camera",
@@ -466,7 +466,7 @@
         "data_description": {
           "photo_camera": "Any Home Assistant camera (Frigate, Reolink, ONVIF, Freebox…).",
           "photo_delay_s": "Wait a little so that the person is in the frame (0 to 30).",
-          "photo_notify": "Sent to the home's notification targets (the companion app shows the image)."
+          "photo_notify": "Sent to the home's notification targets (Options → Notification targets). Pick the Companion app (e.g. notify.mobile_app_iphone_papa). SMS (e.g. notify.papa) cannot display the image. The image is also attached if the companion service was renamed (e.g. notify.iphone_papa)."
         }
       },
       "care_night": {

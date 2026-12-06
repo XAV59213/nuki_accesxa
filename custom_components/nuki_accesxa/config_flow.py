@@ -443,6 +443,14 @@ class NukiAccesOptionsFlow(OptionsFlowWithReload):
         return self.async_show_form(step_id="care_vacation", data_schema=care_options.vacation_schema(current, keep),
                                     description_placeholders={"property": current[CONF_PROP_NAME]})
 
+
+    def _photo_warning(self, prop: dict[str, Any]) -> str:
+        """Texte d'avertissement (caméra manquante, cible notify sans image) ou chaîne vide."""
+        main = getattr(getattr(self.config_entry, "runtime_data", None), "main", None)
+        warns = photos_ha.photo_warnings(self.hass, main, prop) if main is not None else (
+            ["photo_no_camera"] if prop.get(CONF_PHOTO_ENABLED) and not prop.get(CONF_PHOTO_CAMERA) else [])
+        lang = getattr(self.hass.config, "language", "fr") or "fr"
+        return " ".join(tr(lang, w) for w in warns)
     async def async_step_care_photo(self, user_input: dict[str, Any] | None = None) -> Any:
         """Photo à chaque entrée : caméra (n'importe laquelle), délai, durée de conservation, source, stockage, confidentialité."""
         current = self._edit_prop()
@@ -461,7 +469,8 @@ class NukiAccesOptionsFlow(OptionsFlowWithReload):
             current = {**current, **values}
         return self.async_show_form(
             step_id="care_photo", data_schema=care_options.photo_schema(current), errors=errors,
-            description_placeholders={"property": current[CONF_PROP_NAME], "frigate": str(len(frigate))})
+            description_placeholders={"property": current[CONF_PROP_NAME], "frigate": str(len(frigate)),
+                                      "photo_warning": self._photo_warning(current)})
 
     async def async_step_care_night(self, user_input: dict[str, Any] | None = None) -> Any:
         """Sécurité de nuit : fenêtre horaire, alerte des entrées de la famille, personnes silencieuses, porte ouverte trop longtemps."""
@@ -502,7 +511,8 @@ class NukiAccesOptionsFlow(OptionsFlowWithReload):
         services = [f"notify.{name}" for name in self.hass.services.async_services_for_domain("notify")
                     if name not in ("send_message", "persistent_notification")]
         return self.async_show_form(step_id="care_notify", data_schema=care_options.notify_schema(current, services),
-                                    description_placeholders={"property": current[CONF_PROP_NAME]})
+                                    description_placeholders={"property": current[CONF_PROP_NAME],
+                                                              "photo_warning": self._photo_warning(current)})
 
     # ------------------------------------------------------------------ porte restée ouverte, code ménage, message d'accueil
     async def _pick_home(self, step_id: str, user_input: dict[str, Any] | None, nxt: Any, *, rental_only: bool) -> Any:

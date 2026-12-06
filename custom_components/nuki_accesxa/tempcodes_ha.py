@@ -21,11 +21,12 @@ from .api import NukiApiError
 from .codes import generate_code, managed_name, new_temp_key, parse_managed
 from .const import (
     API_PAUSE, AUTH_PROPAGATION_INTERVAL, AUTH_PROPAGATION_TIMEOUT, CONF_PROP_ID, CONF_PROP_NAME, CONF_TEMP_NOTIFY_USE, DOMAIN,
-    EVENT_TEMP_CODE, KEYPAD_CODE_SOFT_LIMIT, RESIDENCE_PRIMARY, TEMP_SYNC_GRACE_S,
+    EVENT_TEMP_CODE, KEYPAD_CODE_SOFT_LIMIT, RESIDENCE_PRIMARY, TEMP_SYNC_GRACE_S, TEMP_TOMBSTONE_S,
 )
 from .homewatch import parse_dt as _parse
 from .homecare import clean_label, parse_duration, temp_purge_reason, temp_view, temp_window
 from .messages import tr
+from . import photos_ha
 from .notify_ha import notify_home
 from .rotation import keypad_auths, to_nuki_date, used_keypad_codes
 
@@ -84,7 +85,8 @@ def temp_list(main: NukiLocationCoordinator, pid: str, now: datetime | None = No
     """Codes temporaires d'une maison (libellé local, fenêtre, état réel chez Nuki) : jamais le code."""
     now = now or dt_util.utcnow()
     return sorted(
-        (temp_view(now, k, r, synced_state(main, k, r, now)) for k, r in records(main).items() if r.get("property_id") == pid),
+        (temp_view(now, k, r, synced_state(main, k, r, now)) for k, r in records(main).items()
+         if r.get("property_id") == pid and not r.get("tombstone")),
         key=lambda v: str(v["valid_until"]), reverse=True)
 
 
@@ -96,7 +98,7 @@ async def async_check_sync(main: NukiLocationCoordinator, prop: dict[str, Any], 
     pid = prop[CONF_PROP_ID]
     changed = False
     for key, rec in records(main).items():
-        if rec.get("property_id") != pid:
+        if rec.get("property_id") != pid or rec.get("tombstone"):
             continue
         until = _parse(rec.get("valid_until"))
         if until is not None and now >= until:
@@ -221,7 +223,7 @@ async def async_retry(main: NukiLocationCoordinator, key: str, *, source: str = 
     if minutes < 5:
         raise _error("temp_retry_expired")
     pid, label, single = rec["property_id"], rec.get("label") or "", bool(rec.get("single_use"))
-    await async_delete(main, key, quiet=True)
+    await async_delete(main, key, quiet=True, forget=True)
     main.clear_issue(f"tempsync_{key}")
     return await async_create(main, pid, minutes, label=label, single_use=single, source=source)
 
@@ -246,14 +248,30 @@ async def _purge_on_locks(main: NukiLocationCoordinator, prop: dict[str, Any] | 
     return clean
 
 
-async def async_delete(main: NukiLocationCoordinator, key: str, *, quiet: bool = False) -> None:
-    """Supprime un code temporaire (Nuki + stockage local)."""
+def _forget(main: NukiLocationCoordinator, key: str, rec: dict[str, Any]) -> None:
+    """Retire définitivement une trace locale (plus de pierre tombale)."""
+    records(main).pop(key, None)
+    main._stored.get("codes", {}).pop(f"{rec.get('property_id')}:{key}", None)
+
+
+def retire(main: NukiLocationCoordinator, key: str, rec: dict[str, Any], now: datetime) -> None:
+    """Garde une pierre tombale (libellé, dates) assez longtemps pour attribuer une entrée tardive du journal."""
+    rec["tombstone"] = True
+    rec["keep_until"] = (now + timedelta(seconds=TEMP_TOMBSTONE_S)).isoformat()
+
+
+async def async_delete(main: NukiLocationCoordinator, key: str, *, quiet: bool = False, forget: bool = False) -> None:
+    """Supprime un code temporaire chez Nuki ; localement, le conserve en pierre tombale (sauf ``forget``)."""
     rec = records(main).get(key)
     if rec is None:
         raise _error("temp_unknown")
-    await _purge_on_locks(main, None, key)
-    records(main).pop(key, None)
-    main._stored["codes"].pop(f"{rec.get('property_id')}:{key}", None)
+    if not rec.get("tombstone"):
+        await _purge_on_locks(main, None, key)
+    now = dt_util.utcnow()
+    if forget:
+        _forget(main, key, rec)
+    else:
+        retire(main, key, rec, now)
     await main.async_save()
     if not quiet:
         prop = main.prop_by_id(rec.get("property_id", "")) or {}
@@ -263,21 +281,33 @@ async def async_delete(main: NukiLocationCoordinator, key: str, *, quiet: bool =
 
 
 async def async_sweep(main: NukiLocationCoordinator, now: datetime | None = None) -> None:
-    """Chaque minute : supprime les codes échus ou à usage unique consommé."""
+    """Chaque minute : retire chez Nuki les codes échus ou à usage unique consommé, et garde une pierre tombale."""
     now = now or dt_util.utcnow()
+    changed = False
     for key, rec in list(records(main).items()):
+        if rec.get("tombstone"):
+            keep = _parse(rec.get("keep_until"))
+            if keep is not None and now >= keep:
+                _forget(main, key, rec)
+                changed = True
+            continue
         reason = temp_purge_reason(now, rec)
         if reason is None:
             continue
         try:
-            await async_delete(main, key, quiet=True)
+            await _purge_on_locks(main, None, key)
         except NukiApiError:
             _LOGGER.warning("Temporary code purge postponed (Nuki error)")
             continue
+        retire(main, key, rec, now)
+        changed = True
         prop = main.prop_by_id(rec.get("property_id", "")) or {}
         main.hass.bus.async_fire(EVENT_TEMP_CODE, {
             "type": "expired" if reason == "expired" else "used_deleted", "property_id": rec.get("property_id"),
             "property_name": prop.get(CONF_PROP_NAME), "key": key})
+    if changed:
+        await main.async_save()
+        main.async_update_listeners()
 
 
 async def async_sweep_orphans(main: NukiLocationCoordinator, prop: dict[str, Any], auths_by_lock: dict[str, list[dict[str, Any]]]) -> None:
@@ -304,7 +334,8 @@ async def async_note_use(main: NukiLocationCoordinator, key: str, when: datetime
         main.hass.bus.async_fire(EVENT_TEMP_CODE, {
             "type": "used", "property_id": prop[CONF_PROP_ID], "property_name": prop[CONF_PROP_NAME], "key": key,
             "date": when.isoformat(), "single_use": bool(rec.get("single_use"))})
-        if prop.get(CONF_TEMP_NOTIFY_USE, True) and dt_util.utcnow() - when < timedelta(hours=3):
+        # Si une photo d'entrée est prévue, le suivi (entries_ha) envoie une seule notification, avec le cliché.
+        if (not photos_ha.enabled(prop)) and prop.get(CONF_TEMP_NOTIFY_USE, True) and dt_util.utcnow() - when < timedelta(hours=3):
             msg = "temp_used_single" if rec.get("single_use") else "temp_used"
             notify_home(main, prop, tr(main.lang, msg, label=rec.get("label") or "—", time=f"{dt_util.as_local(when):%H:%M}",
                                        name=prop[CONF_PROP_NAME]))

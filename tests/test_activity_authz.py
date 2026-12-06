@@ -37,6 +37,14 @@ def test_classify_profile_code():
     assert ev.as_dict()["profile_kind"] == "cleaning"
 
 
+def test_classify_temp_from_auth_name_when_log_name_is_missing():
+    """Le journal n'a parfois pas de ``name`` : on relit le nom de l'autorisation (NA-TMP-…)."""
+    auth = {"id": "ab", "type": 13, "name": "NA-TMP-0a1b2c3d"}
+    ev = classify(entry(name=None, auth_id="42"), {"42": auth}, PREFIX)
+    assert ev.actor_type == "profile_code" and ev.profile_key == "0a1b2c3d" and ev.profile_kind == "temp"
+    assert ev.reservation_key is None and ev.auth_id == "42"
+
+
 def test_classify_guest_and_others():
     guest = classify(entry("NA-VOY-0a1b2c3d"), {}, PREFIX)
     assert guest.actor_type == "managed_code" and guest.reservation_key == "0a1b2c3d" and guest.profile_key is None

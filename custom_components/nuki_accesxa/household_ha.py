@@ -84,8 +84,17 @@ def family_view(main: NukiLocationCoordinator, prop: dict[str, Any]) -> dict[str
 
 
 def last_opening(main: NukiLocationCoordinator, prop: dict[str, Any]) -> dict[str, Any] | None:
-    """Dernière ouverture par code/empreinte/télécommande : profil ou personne (jamais un code)."""
+    """Dernière ouverture par code/empreinte/télécommande : profil, code temporaire ou personne (jamais un code)."""
     pid = prop[CONF_PROP_ID]
+    best: tuple[str, dict[str, Any]] | None = None
+
+    def _keep(when: str | None, row: dict[str, Any]) -> None:
+        nonlocal best
+        if not when:
+            return
+        if best is None or when > best[0]:
+            best = (when, row)
+
     for it in main.activity_journal(pid, limit=60, include_door=False, include_fob=True, include_imported=True):
         if it.get("channel") not in ("profile", "imported", "fob") or (it.get("action") or "") not in _UNLOCKS:
             continue
@@ -94,9 +103,17 @@ def last_opening(main: NukiLocationCoordinator, prop: dict[str, Any]) -> dict[st
                 str(it.get("smartlock_id"))):
             continue  # accès existant rattaché à une autre maison qui partage la serrure
         who = it.get("member_name") or it.get("label") or tr(main.lang, "who_existing")
-        return {"who": who, "kind": it.get("kind"), "group": group_of(it.get("kind")) if it.get("kind") else None,
-                "when": it.get("date"), "method": it.get("method") or it.get("channel")}
-    return None
+        _keep(it.get("date"), {"who": who, "kind": it.get("kind"), "group": group_of(it.get("kind")) if it.get("kind") else None,
+                               "when": it.get("date"), "method": it.get("method") or it.get("channel")})
+    for e in main._stored.get("entries") or []:
+        if e.get("pid") != pid:
+            continue
+        if e.get("group") == "unknown" and not e.get("temp"):
+            continue
+        who = main.person_name(e.get("person")) or e.get("label") or tr(main.lang, "who_unknown")
+        _keep(e.get("at"), {"who": who, "kind": e.get("kind"), "group": e.get("group"),
+                            "when": e.get("at"), "method": e.get("method") or ("keypad_code" if e.get("temp") else None)})
+    return best[1] if best else None
 
 
 def managed_auth_id(main: NukiLocationCoordinator, prop: dict[str, Any], kind: str, key: str) -> str | None:

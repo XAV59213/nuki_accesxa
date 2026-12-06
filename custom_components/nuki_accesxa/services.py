@@ -480,7 +480,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
 
     async def temp_delete(call: ServiceCall) -> None:
         entry = _entry_for_property(hass, call.data["property_id"])
-        await _guard(hass, entry, tempcodes_ha.async_delete(entry.runtime_data.main, call.data["key"]))
+        await _guard(hass, entry, tempcodes_ha.async_delete(entry.runtime_data.main, call.data["key"], forget=True))
 
     async def temp_retry(call: ServiceCall) -> dict[str, Any]:
         """Recrée un code temporaire absent de Nuki ; le code n'est renvoyé qu'à un administrateur connecté."""

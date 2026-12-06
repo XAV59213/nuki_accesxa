@@ -4,6 +4,25 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Les notes sont rédigées en français ; chaque version porte un **résumé en anglais** (`> 🇬🇧`).
 *Notes are written in French; every version carries an English summary (`> 🇬🇧`).*
 
+## [0.13.1] — 2026-12-06 *(préparée, non publiée)*
+
+> 🇬🇧 **Prepared 2026-12-06 — not released yet.** On a real 0.13.0 install (6 Dec 2026, Europe/Paris), a temporary Keypad code labelled « Livreur » unlocked the door, but no camera snapshot arrived in the notification. Several gaps, confirmed against Home Assistant Production and a read-only Nuki Web log: (1) after a reload, the first log cycle silently recorded events and advanced the cursor, so an entry only a few minutes old (still within the 10-minute photo window) was never photographed, and later polls never saw it again; the poll also only fetched the latest log page; (2) after single use or expiry the local temp-code record was deleted immediately, so a slightly late log could no longer be attributed (« Livreur est entré » was lost); (3) « last opened by » ignored temporary codes; (4) a failed snapshot sent no fallback text; (5) images were only attached if the notify service still started with `mobile_app_` (a renamed companion service got text only; an SMS target such as `notify.papa` cannot carry an image). The first cycle now still processes entries younger than ~10 minutes, every poll walks all log pages since the cursor, a tombstone keeps the temp-code label for 3 hours after purge, « last opened by » includes temp codes, a text notification is sent if the snapshot fails or no camera is set, and the options / status page warn when the photo is on without a camera or when the notify target cannot show an image.
+
+### Corrigé
+
+- **Premier cycle après un (re)démarrage ou un rechargement** : les entrées du journal de moins de ~10 minutes (`PHOTO_MAX_AGE`) ne sont plus assourdies (`silent=True`). Sur l'installation réelle, le journal a été lu la première fois à 18:04 (Europe/Paris) alors que le code « Livreur » avait ouvert à 17:58 ; l'entrée était enregistrée en silence, le curseur avançait, et les cycles suivants ne la revoyaient plus.
+- **Pagination du journal** : chaque interrogation part du dernier identifiant / de la dernière date traités et parcourt jusqu'à cinq pages, plus seulement la page la plus récente (ce qui laissait un trou au-delà de 50 événements).
+- **Code temporaire échu ou à usage unique** : chez Nuki le code est bien retiré, mais une *pierre tombale* locale (libellé, dates, sans le code) est conservée 3 heures, le temps d'attribuer une entrée tardive du journal et d'envoyer « Livreur est entré ». Le capteur *Codes temporaires* ne les compte plus (il passait à 0 dès la suppression).
+- **« Dernière ouverture par »** prenait seulement les profils / accès existants / télécommandes du journal d'activité, et ignorait les codes temporaires (le capteur pouvait rester sur « Nuki Web »).
+- **Repli texte** : si la photo est demandée mais que l'instantané échoue, ou qu'aucune caméra n'est configurée, une notification texte est tout de même envoyée (quand les notifications sont activées). Un avertissement est aussi journalisé (sans le code).
+- **Image non jointe** si le service de notification ne commençait plus par `mobile_app_` : un service d'appli *renommé* (ex. `notify.iphone_papa`) recevait le texte sans cliché. L'image (lien signé, URL absolue si Home Assistant en a une) est maintenant jointe aux services Companion, y compris après un renommage, et à un groupe qui les contient. Un SMS (ex. `notify.papa` / Free Mobile) ne peut toujours pas transporter d'image : il faut `notify.mobile_app_iphone_papa` (ou l'équivalent Companion).
+- **Deux notifications** : le premier usage envoyait « code utilisé » *sans* photo, puis éventuellement une seconde notification avec le cliché. Il n'y en a plus qu'une, avec le cliché lorsque la photo à chaque entrée est activée.
+- Si le journal Nuki n'a pas de `name`, le nom de l'autorisation (`NA-TMP-…`) est utilisé pour reconnaître le code.
+
+### Modifié
+
+- Options (*Photo à chaque entrée*, *Cibles des notifications*) et carte d'état : avertissement explicite si la photo est activée sans caméra, s'il n'y a aucune cible, ou si la cible n'est pas une appli mobile (pas d'image possible). Les textes précisent que les codes temporaires sont concernés, et de choisir le service Companion (`notify.mobile_app_…`).
+
 ## [0.13.0] — 2026-12-06
 
 > 🇬🇧 **Released 2026-12-06.** Three features. (1) **Door left open** (primary homes and rentals): per-home delay, reminders with

@@ -269,11 +269,12 @@ SERVICE_CLEANER_REGEN: Final = "regenerate_cleaner_code"
 SERVICE_CLEANER_SKIP: Final = "skip_cleaner_code"
 SERVICE_WELCOME: Final = "render_welcome_message"
 SERVICE_TEMP_RETRY: Final = "retry_temporary_code"
+TEMP_TOMBSTONE_S: Final = 3 * 3600  # conservation après usage/échéance pour attribuer l'entrée
 TEMP_SYNC_GRACE_S: Final = 180  # un ancien code sans contrôle n'est jugé « manquant » qu'après ce délai
 
 CARD_URL_BASE: Final = "/nuki_accesxa_static"
 CARD_FILES: Final = ("nuki-accesxa-map-lib.js", "nuki-accesxa-card.js", "nuki-accesxa-calendar-card.js", "nuki-accesxa-map-card.js", "nuki-accesxa-history-card.js", "nuki-accesxa-overview-card.js")
-INTEGRATION_VERSION: Final = "0.13.0"
+INTEGRATION_VERSION: Final = "0.13.1"
 PROFILE_HISTORY_MAX: Final = 200
 IMPORTED_HISTORY_MAX: Final = 300
 

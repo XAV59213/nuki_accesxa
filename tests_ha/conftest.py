@@ -76,7 +76,21 @@ class FakeNuki:
         if path.startswith(f"/smartlock/{LOCK_ID}/auth"):
             return list(self.auths)
         if path.startswith(f"/smartlock/{LOCK_ID}/log"):
-            return list(self.log)
+            params = kwargs.get("params") or {}
+            items = list(self.log)
+            from_date = params.get("fromDate")
+            if from_date:
+                items = [e for e in items if not e.get("date") or e["date"] >= from_date]
+            items.sort(key=lambda e: e.get("date") or "", reverse=True)
+            after = params.get("id")
+            if after:
+                ids = [str(e.get("id")) for e in items]
+                try:
+                    items = items[ids.index(str(after)) + 1 :]
+                except ValueError:
+                    pass
+            limit = int(params.get("limit") or 50)
+            return items[:limit]
         if path.startswith(f"/smartlock/{LOCK_ID}"):
             return smartlock(self.lock_state, self.door_state)
         if path.startswith("/account"):

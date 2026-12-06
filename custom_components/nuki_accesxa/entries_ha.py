@@ -20,8 +20,8 @@ from homeassistant.util import dt as dt_util
 
 from . import night_ha, photos_ha, tempcodes_ha
 from .const import (
-    CONF_NIGHT_FAMILY, CONF_NIGHT_SILENT, CONF_PHOTO_FAMILY, CONF_PHOTO_NOTIFY, CONF_PROP_ID, CONF_PROP_NAME, ENTRIES_MAX,
-    EVENT_NIGHT, RESIDENCE_PRIMARY,
+    CONF_NIGHT_FAMILY, CONF_NIGHT_SILENT, CONF_PHOTO_ENABLED, CONF_PHOTO_FAMILY, CONF_PHOTO_NOTIFY, CONF_PROP_ID, CONF_PROP_NAME,
+    CONF_TEMP_NOTIFY_USE, ENTRIES_MAX, EVENT_NIGHT, RESIDENCE_PRIMARY,
 )
 from .household import is_outside, sched_from_dict
 from .homewatch import is_night_at, make_entry, night_should_alert, trim_entries
@@ -56,7 +56,8 @@ def _identify(main: NukiLocationCoordinator, prop: dict[str, Any], lock_id: str,
             if rec.get("property_id") != pid:
                 return None
             return {"kind": None, "profile_id": None, "label": rec.get("label") or None, "person": None,
-                    "family": False, "method": method, "temp": True, "outside": False}
+                    "family": False, "method": method, "temp": True, "outside": False,
+                    "single_use": bool(rec.get("single_use"))}
         slot = next((s for s in main.slots_of(prop) if s.key == ev.profile_key), None)
         if slot is None:
             return None
@@ -112,11 +113,14 @@ async def async_note_events(main: NukiLocationCoordinator, lock_id: str, events:
             if ident is None:
                 continue
             unknown = ident.pop("unknown", False)
+            single_use = ident.pop("single_use", False)
             start, end = night_ha.window(prop)
             entry = make_entry(
                 when=ev.date, pid=prop[CONF_PROP_ID], lock=lock_id, night=is_night_at(ev.date, tz, start, end), **ident)
             if unknown:
                 entry["group"] = "unknown"
+            if ident.get("temp") or single_use:
+                entry["single_use"] = bool(single_use)
             entry["log"] = log
             seen.add(log)
             items.append(entry)
@@ -126,9 +130,10 @@ async def async_note_events(main: NukiLocationCoordinator, lock_id: str, events:
     items[:] = trim_entries(items, ENTRIES_MAX, now)
     await main.async_save()
     main.async_update_listeners()
-    if silent:
-        return
     for prop, entry, when in added:
+        # Même au premier cycle (silent=True), une entrée assez récente pour une photo n'est pas assourdie.
+        if silent and now - when > PHOTO_MAX_AGE:
+            continue
         if now - when <= ALERT_MAX_AGE and any(e is entry for e in items):
             main.entry.async_create_background_task(
                 main.hass, _followup(main, prop, entry, when), f"{main.entry.entry_id}_entry_followup")
@@ -163,10 +168,12 @@ async def _followup(main: NukiLocationCoordinator, prop: dict[str, Any], entry: 
                 entry["photo_source"] = source
                 await main.async_save()
                 main.async_update_listeners()
+            else:
+                _LOGGER.warning("Entry photo could not be captured for home %s", prop[CONF_PROP_ID])
         lang = main.lang
         name = prop[CONF_PROP_NAME]
         time = f"{dt_util.as_local(when):%H:%M}"
-        image = photos_ha.signed_url(main.hass, entry["photo"], 24 * 60) if entry.get("photo") else None
+        image = photos_ha.notification_image_url(main.hass, entry["photo"], 24 * 60) if entry.get("photo") else None
         if alert:
             if entry.get("group") == "unknown":
                 text = tr(lang, "night_entry_unknown", time=time, name=name, method=method_label(lang, entry.get("method")))
@@ -177,7 +184,20 @@ async def _followup(main: NukiLocationCoordinator, prop: dict[str, Any], entry: 
                 "label": entry.get("label"), "date": when.isoformat(), "photo": bool(entry.get("photo"))})
             notify_home(main, prop, text, image=image, tag=f"nax_night_{prop[CONF_PROP_ID]}",
                         buttons=actions(lang, ("lock", prop[CONF_PROP_ID], "now", "act_lock_now")))
-        elif entry.get("photo") and prop.get(CONF_PHOTO_NOTIFY, True):
+        elif entry.get("temp") and prop.get(CONF_TEMP_NOTIFY_USE, True):
+            # Une seule notification au premier usage : texte « code utilisé » + cliché s'il a pu être pris.
+            key = "temp_used_single" if entry.get("single_use") else "temp_used"
+            notify_home(main, prop, tr(lang, key, who=who_of(main, entry), label=entry.get("label") or "—",
+                                       time=time, name=name),
+                        image=image, tag=f"nax_entry_{prop[CONF_PROP_ID]}")
+        elif prop.get(CONF_PHOTO_NOTIFY, True) and (
+            entry.get("photo") or (
+                prop.get(CONF_PHOTO_ENABLED)
+                and (entry.get("group") != "unknown" or entry.get("night"))
+                and not (entry.get("family") and not prop.get(CONF_PHOTO_FAMILY, True))
+            )
+        ):
+            # Cliché joint s'il a réussi ; sinon un texte de repli (pas de caméra, instantané raté).
             notify_home(main, prop, tr(lang, "entry_photo", who=who_of(main, entry), time=time, name=name),
                         image=image, tag=f"nax_entry_{prop[CONF_PROP_ID]}")
     except Exception:  # noqa: BLE001 : une photo ou une notification ratée ne doit jamais bloquer le suivi des accès

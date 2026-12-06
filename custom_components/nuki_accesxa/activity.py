@@ -100,10 +100,10 @@ def classify(
         category = "keypad_error"
     else:
         category = "other"
-    parsed = parse_managed(prefix, entry.get("name"))
+    auth = auths_by_id.get(str(entry.get("authId"))) if entry.get("authId") else None
+    parsed = parse_managed(prefix, entry.get("name")) or parse_managed(prefix, (auth or {}).get("name"))
     key = parsed[1] if parsed and parsed[0] == "guest" else None
     pkey, pkind = (parsed[1], parsed[0]) if parsed and parsed[0] != "guest" else (None, None)
-    auth = auths_by_id.get(str(entry.get("authId"))) if entry.get("authId") else None
     if key is not None:
         actor = "managed_code"
     elif pkey is not None:

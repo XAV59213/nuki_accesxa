@@ -134,9 +134,13 @@ async def test_temp_code_survives_sync_then_expires(hass: HomeAssistant, fake_nu
     assert any("TMP-" in a["name"] for a in fake_nuki.auths)  # encore là pendant les 2 minutes de grâce
     frozen.advance(timedelta(minutes=2))
     await main._async_tick()
-    assert not any("TMP-" in a["name"] for a in fake_nuki.auths) and not tempcodes_ha.records(main)
+    recs = tempcodes_ha.records(main)
+    assert not any("TMP-" in a["name"] for a in fake_nuki.auths)
+    assert len(recs) == 1 and next(iter(recs.values())).get("tombstone") is True  # libellé conservé pour une entrée tardive
     assert [e.data["type"] for e in events][-1] == "expired"
-    assert main._stored["codes"] == {} or not any(k.startswith("maison:") and len(k.split(":")[1]) == 8 and k.split(":")[1] in [] for k in main._stored["codes"])
+    frozen.advance(timedelta(hours=3))
+    await main._async_tick()
+    assert tempcodes_ha.records(main) == {}
 
 
 async def test_temp_single_use_is_deleted_after_first_pass_and_notifies(hass: HomeAssistant, fake_nuki, frozen, hass_admin_user) -> None:

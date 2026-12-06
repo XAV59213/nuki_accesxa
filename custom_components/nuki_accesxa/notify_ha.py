@@ -24,6 +24,16 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 
+def is_companion(hass: HomeAssistant, service: str) -> bool:
+    """Vrai si la cible est une appli compagnon, même après un renommage (ex. ``notify.iphone_papa``)."""
+    _, _, name = service.partition(".")
+    if name.startswith("mobile_app_"):
+        return True
+    from homeassistant.helpers import entity_registry as er
+    ent = er.async_get(hass).async_get(service if service.startswith("notify.") else f"notify.{name}")
+    return bool(ent and ent.platform == "mobile_app")
+
+
 def targets_of(main: NukiLocationCoordinator, prop: dict[str, Any]) -> list[str]:
     """Services ``notify.*`` de la maison ; à défaut, le service global de l'intégration."""
     own = [str(x) for x in (prop.get(CONF_NOTIFY_TARGETS) or []) if isinstance(x, str) and x.startswith("notify.") and "." in x]
@@ -67,20 +77,25 @@ def notify_home(
     for service in targets_of(main, prop):
         domain, _, name = service.partition(".")
         payload: dict[str, Any] = {"title": title or "Nuki Accès XA", "message": message}
-        if name.startswith("mobile_app_") and (buttons or tag or image or critical):
+        # L'image est toujours jointe (groupe, service renommé, appli) : sans cela, un
+        # ``notify.iphone_papa`` (appli mobile dont l'entité n'est plus mobile_app_*)
+        # partait en texte seul, sans cliché.
+        mobile = is_companion(hass, service)
+        if image or (mobile and (buttons or tag or critical)):
             data: dict[str, Any] = {}
-            if buttons:
-                data["actions"] = buttons
-            if tag:
-                data["tag"] = tag
             if image:
                 data["image"] = image
                 data["attachment"] = {"url": image, "content-type": "jpeg"}
-            if critical:
-                data["push"] = {"interruption-level": "critical", "sound": {"name": "default", "critical": 1, "volume": 1.0}}
-                data["ttl"] = 0
-                data["priority"] = "high"
-                data["channel"] = "alarm_stream"
+            if mobile:
+                if buttons:
+                    data["actions"] = buttons
+                if tag:
+                    data["tag"] = tag
+                if critical:
+                    data["push"] = {"interruption-level": "critical", "sound": {"name": "default", "critical": 1, "volume": 1.0}}
+                    data["ttl"] = 0
+                    data["priority"] = "high"
+                    data["channel"] = "alarm_stream"
             payload["data"] = data
         hass.async_create_task(_call(hass, domain, name, payload))
 

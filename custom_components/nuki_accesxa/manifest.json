@@ -28,5 +28,5 @@
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/XAV59213/nuki_accesxa/issues",
   "requirements": [],
-  "version": "0.13.0"
+  "version": "0.13.1"
 }

@@ -445,14 +445,14 @@
       },
       "care_notify": {
         "title": "Cibles des notifications — {property}",
-        "description": "Services notify qui reçoivent les alertes de cette maison (enfants, verrouillage, codes temporaires, vacances). Vide = le service de notification général de l'intégration. Les boutons ne sont envoyés qu'aux services de l'appli mobile.",
+        "description": "Services notify qui reçoivent les alertes de cette maison (enfants, verrouillage, codes temporaires, photos, vacances). Vide = le service de notification général de l'intégration. Pour afficher un cliché, choisissez le service de l'appli mobile Companion, typiquement notify.mobile_app_… (ex. notify.mobile_app_iphone_papa). Un service SMS (ex. notify.papa / Free Mobile) ne peut pas transporter d'image.\n\n{photo_warning}",
         "data": {
           "notify_targets": "Services notify (ex. notify.mobile_app_telephone)"
         }
       },
       "care_photo": {
         "title": "Photo à chaque entrée — {property}",
-        "description": "Prend une photo avec la caméra de votre choix à chaque entrée identifiée (profil, famille, code temporaire) et, la nuit, à une entrée non identifiée. Désactivé par défaut. Confidentialité : les photos sont rangées en privé (jamais dans /config/www), servies seulement aux utilisateurs connectés par un lien signé de courte durée, et supprimées à l'issue de la durée de conservation ; avec le stockage « média », elles apparaissent aussi dans le navigateur de médias pour tous les utilisateurs. Caméras Frigate détectées : {frigate}. Avec la source « Frigate », le dernier instantané d'objet récent de Frigate est utilisé s'il existe, sinon un instantané simple de la caméra.",
+        "description": "Prend une photo avec la caméra de votre choix à chaque entrée identifiée (profil, famille, code temporaire, accès rattaché, télécommande) et, la nuit, à une entrée non identifiée. Désactivé par défaut. Pour un code temporaire, le cliché est joint à la notification de premier usage (une seule notification). Les cibles doivent être des services notify de l'appli mobile, même s'ils ont été renommés (ex. notify.iphone_papa). Confidentialité : les photos sont rangées en privé (jamais dans /config/www), servies seulement aux utilisateurs connectés par un lien signé de courte durée, et supprimées à l'issue de la durée de conservation ; avec le stockage « média », elles apparaissent aussi dans le navigateur de médias pour tous les utilisateurs. Caméras Frigate détectées : {frigate}. Avec la source « Frigate », le dernier instantané d'objet récent de Frigate est utilisé s'il existe, sinon un instantané simple de la caméra.\n\n{photo_warning}",
         "data": {
           "photo_enabled": "Prendre une photo à chaque entrée",
           "photo_camera": "Caméra",
@@ -466,7 +466,7 @@
         "data_description": {
           "photo_camera": "N'importe quelle caméra de Home Assistant (Frigate, Reolink, ONVIF, Freebox…).",
           "photo_delay_s": "Attendre un peu pour que la personne soit dans le champ (0 à 30).",
-          "photo_notify": "Envoyée aux cibles de notification de la maison (l'appli mobile affiche l'image)."
+          "photo_notify": "Envoyée aux cibles de notification de la maison (Options → Cibles des notifications). Choisissez l'appli Companion (ex. notify.mobile_app_iphone_papa). Un SMS (ex. notify.papa) ne peut pas afficher l'image. L'image est aussi jointe si le service d'appli a été renommé (ex. notify.iphone_papa)."
         }
       },
       "care_night": {
