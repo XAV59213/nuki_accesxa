@@ -171,6 +171,7 @@
           "occupied_mode": "Occupied sensor based on",
           "enable_lock_entity": "Create the lock entity (lock/unlock via the API)",
           "show_auth_names": "Show authorization names to administrators",
+          "show_imported_profiles": "Show existing Nuki authorizations as profiles",
           "manage_existing_auths": "Allow enabling, disabling and deleting existing authorizations (app accounts, fobs, manual codes)",
           "invalid_code_threshold": "Alert after this many refused Keypad attempts",
           "invalid_code_window_minutes": "Window for refused attempts (minutes)",
@@ -183,6 +184,7 @@
         "data_description": {
           "manage_existing_auths": "Off by default. Authorizations not created by this integration are only listed. When on, each change still needs a confirmation (card dialog / confirm_unmanaged) and is limited to 5 per hour.",
           "show_auth_names": "Names of app accounts, fingerprints and manual codes stay inside Home Assistant (never sent anywhere). Codes themselves are never shown.",
+          "show_imported_profiles": "Lists the codes (with their fingerprints), app accounts, fobs and NFC badges already on your locks as read-only « imported » profiles. Nothing is created, renamed or deleted at Nuki, and rotation never touches them.",
           "invalid_code_threshold": "A repair issue and a notification are raised when this many invalid Keypad codes, fingerprints or NFC tags are refused within the window. Each attempt also fires nuki_accesxa_invalid_code (never includes the code itself).",
           "invalid_code_window_minutes": "Rolling window used to count refused attempts (1–60 minutes).",
           "door_open_minutes": "Fires nuki_accesxa_door_left_open once per open period after this many minutes (default 5). Polling speeds up to the arrival interval while the door is open. The unusual state “door open while the lock is locked” fires nuki_accesxa_door_locked_open immediately.",
@@ -496,6 +498,15 @@
           "active": "Receiving",
           "manual": "Manual mode",
           "error": "Error"
+        }
+      },
+      "imported_profile": {
+        "name": "Existing access {label}",
+        "state": {
+          "active": "Active",
+          "disabled": "Disabled",
+          "scheduled": "Scheduled",
+          "expired": "Expired"
         }
       }
     },
@@ -963,6 +974,32 @@
           "description": "Action to send."
         }
       }
+    },
+    "adopt_authorization": {
+      "name": "Adopt an existing authorization",
+      "description": "Attaches an authorization that already exists at Nuki (code with fingerprints, app account, fob, NFC badge) to a profile type and/or a Home Assistant person, in Home Assistant only. Nothing is renamed, recreated or sent to Nuki, and rotation never deletes an adopted authorization. Leave kind and person empty to release it.",
+      "fields": {
+        "auth_id": {
+          "name": "Authorization",
+          "description": "Authorization identifier (see the imported profile sensor or the Authorizations tab)."
+        },
+        "kind": {
+          "name": "Profile type",
+          "description": "Family, cleaning, friends, doctor, nurse, guardian or custom."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Home Assistant person (person.*) to attribute the passages to."
+        },
+        "property_id": {
+          "name": "Property",
+          "description": "Optional property the adoption belongs to."
+        },
+        "smartlock_id": {
+          "name": "Lock",
+          "description": "Optional lock identifier."
+        }
+      }
     }
   },
   "issues": {
@@ -1088,6 +1125,9 @@
     },
     "not_a_lock": {
       "message": "This device is an Opener: use the opener_action action."
+    },
+    "unknown_auth": {
+      "message": "Unknown authorization on your locks."
     }
   },
   "selector": {

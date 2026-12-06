@@ -171,6 +171,7 @@
           "occupied_mode": "Capteur « occupé » basé sur",
           "enable_lock_entity": "Créer l'entité serrure (verrouiller/déverrouiller via l'API)",
           "show_auth_names": "Afficher les noms des autorisations aux administrateurs",
+          "show_imported_profiles": "Afficher les accès Nuki existants comme profils",
           "manage_existing_auths": "Autoriser l'activation, la désactivation et la suppression des autorisations existantes (comptes de l'appli, télécommandes, codes manuels)",
           "invalid_code_threshold": "Alerte après ce nombre de tentatives refusées",
           "invalid_code_window_minutes": "Fenêtre des tentatives refusées (minutes)",
@@ -183,6 +184,7 @@
         "data_description": {
           "manage_existing_auths": "Désactivé par défaut. Les autorisations non créées par l'intégration sont alors seulement listées. Activé, chaque changement demande encore une confirmation (boîte de dialogue de la carte / confirm_unmanaged) et reste limité à 5 par heure.",
           "show_auth_names": "Les noms des comptes de l'appli, des empreintes et des codes manuels restent dans Home Assistant (jamais envoyés ailleurs). Les codes eux-mêmes ne sont jamais affichés.",
+          "show_imported_profiles": "Liste en lecture seule, comme profils « importés », les codes (avec leurs empreintes), comptes de l'appli, télécommandes et badges NFC déjà présents sur vos serrures. Rien n'est créé, renommé ni supprimé chez Nuki, et la rotation n'y touche jamais.",
           "invalid_code_threshold": "Un problème et une notification sont créés lorsque ce nombre de codes Keypad, d'empreintes ou de badges NFC sont refusés dans la fenêtre. Chaque tentative émet aussi l'événement nuki_accesxa_invalid_code (jamais le code lui-même).",
           "invalid_code_window_minutes": "Fenêtre glissante utilisée pour compter les tentatives refusées (1 à 60 minutes).",
           "door_open_minutes": "Émet nuki_accesxa_door_left_open une fois par période d'ouverture, après ce nombre de minutes (5 par défaut). Tant que la porte est ouverte, le sondage passe à l'intervalle d'arrivée. L'état inhabituel « porte ouverte alors que la serrure est verrouillée » émet nuki_accesxa_door_locked_open tout de suite.",
@@ -496,6 +498,15 @@
           "active": "Réception active",
           "manual": "Mode manuel",
           "error": "Erreur"
+        }
+      },
+      "imported_profile": {
+        "name": "Accès existant {label}",
+        "state": {
+          "active": "Actif",
+          "disabled": "Désactivé",
+          "scheduled": "Planifié",
+          "expired": "Expiré"
         }
       }
     },
@@ -963,6 +974,32 @@
           "description": "Action à envoyer."
         }
       }
+    },
+    "adopt_authorization": {
+      "name": "Adopter une autorisation existante",
+      "description": "Rattache une autorisation déjà présente chez Nuki (code avec empreintes, compte de l'appli, télécommande, badge NFC) à un type de profil et/ou à une personne Home Assistant, uniquement dans Home Assistant. Rien n'est renommé, recréé ni envoyé à Nuki, et la rotation ne supprime jamais une autorisation adoptée. Laissez le type et la personne vides pour la libérer.",
+      "fields": {
+        "auth_id": {
+          "name": "Autorisation",
+          "description": "Identifiant de l'autorisation (capteur du profil importé ou onglet Autorisations)."
+        },
+        "kind": {
+          "name": "Type de profil",
+          "description": "Famille, ménage, amis, médecin, infirmier(ère), gardien ou personnalisé."
+        },
+        "person": {
+          "name": "Personne",
+          "description": "Personne Home Assistant (person.*) à laquelle attribuer les passages."
+        },
+        "property_id": {
+          "name": "Logement",
+          "description": "Logement concerné (facultatif)."
+        },
+        "smartlock_id": {
+          "name": "Serrure",
+          "description": "Identifiant de serrure (facultatif)."
+        }
+      }
     }
   },
   "issues": {
@@ -1088,6 +1125,9 @@
     },
     "not_a_lock": {
       "message": "Cet appareil est un Opener : utilisez l'action opener_action."
+    },
+    "unknown_auth": {
+      "message": "Autorisation inconnue sur vos serrures."
     }
   },
   "selector": {

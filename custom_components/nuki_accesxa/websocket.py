@@ -83,6 +83,7 @@ def ws_overview(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
                 "residence_type": main.residence_type(p),
                 "location": main.location_of(p),
                 "profiles": [_profile(v) for v in ((main.data or {}).get(pid).profiles if (main.data or {}).get(pid) else [])],
+                "imported": main.imported_view(pid) if connection.user.is_admin else [],
                 "persons": sorted({m["entity"] for v in ((main.data or {}).get(pid).profiles if (main.data or {}).get(pid) else [])
                                    for m in v["members"] if m["entity"]}),
             })
@@ -251,9 +252,14 @@ def ws_profile_history(hass: HomeAssistant, connection: websocket_api.ActiveConn
             for p in main.profiles_of(prop):
                 profiles.append({"id": p.id, "label": p.label, "kind": p.kind,
                                  "property_id": prop[CONF_PROP_ID], "property_name": prop[CONF_PROP_NAME]})
+            if connection.user.is_admin:  # libellés des accès existants : administrateurs seulement
+                profiles += [{"id": r["id"], "label": r["label"], "kind": r["kind"] or "imported", "imported": True,
+                              "property_id": prop[CONF_PROP_ID], "property_name": prop[CONF_PROP_NAME]}
+                             for r in main.imported_view(prop[CONF_PROP_ID])]
         events += main.activity_journal(
             msg.get("property_id"), profile_id=msg.get("profile_id"), limit=PROFILE_HISTORY_MAX,
             include_door=msg.get("include_door", True), include_fob=msg.get("include_fob", True),
+            include_imported=connection.user.is_admin,
         )
     events.sort(key=lambda e: e.get("date") or "", reverse=True)
     connection.send_result(msg["id"], {"events": events[:limit], "profiles": profiles})

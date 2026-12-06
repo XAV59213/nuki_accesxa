@@ -15,7 +15,7 @@ from .api import NukiApi, NukiApiAuthError, NukiApiError, is_keypad_paired
 from .const import (
     CONF_CALENDAR_ENTITIES, CONF_CHECKIN, CONF_CHECKOUT, CONF_CREATE_DAYS, CONF_ICAL_URLS,
     CONF_ACTIVITY_INTERVAL, CONF_ARRIVAL_INTERVAL, CONF_ENABLE_LOCK, CONF_MANAGE_EXISTING, CONF_OCCUPIED_MODE, CONF_SHOW_AUTH_NAMES,
-    CONF_INVALID_THRESHOLD, CONF_INVALID_WINDOW, DEFAULT_INVALID_THRESHOLD, DEFAULT_INVALID_WINDOW,
+    CONF_SHOW_IMPORTED, CONF_INVALID_THRESHOLD, CONF_INVALID_WINDOW, DEFAULT_INVALID_THRESHOLD, DEFAULT_INVALID_WINDOW,
     CONF_DOOR_OPEN_MINUTES, DEFAULT_DOOR_OPEN_MINUTES,
     DEFAULT_ACTIVITY_INTERVAL, DEFAULT_ARRIVAL_INTERVAL, OCCUPIED_CALENDAR, OCCUPIED_REAL,
     CONF_LOCKS, CONF_MARGIN_AFTER, CONF_MARGIN_BEFORE, CONF_NOTIFY_SERVICE, CONF_PREFIX,
@@ -564,6 +564,7 @@ class NukiAccesOptionsFlow(OptionsFlowWithReload):
                 vol.Optional(CONF_WEBHOOK_SECRET, description={"suggested_value": o.get(CONF_WEBHOOK_SECRET) or ""}): selector.TextSelector(
                     selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)),
                 vol.Required(CONF_SHOW_AUTH_NAMES, default=o.get(CONF_SHOW_AUTH_NAMES, True)): bool,
+                vol.Required(CONF_SHOW_IMPORTED, default=o.get(CONF_SHOW_IMPORTED, True)): bool,
                 vol.Required(CONF_MANAGE_EXISTING, default=o.get(CONF_MANAGE_EXISTING, False)): bool,
                 vol.Required(CONF_INVALID_THRESHOLD, default=o.get(CONF_INVALID_THRESHOLD, DEFAULT_INVALID_THRESHOLD)): vol.All(
                     vol.Coerce(int), vol.Range(min=1, max=50)),

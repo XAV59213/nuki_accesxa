@@ -23,6 +23,9 @@ CONF_SHOW_AUTH_NAMES: Final = "show_auth_names"
 # Autorise l'intégration à activer / désactiver / supprimer les autorisations qu'elle n'a pas créées
 # (comptes de l'appli, télécommandes, codes et empreintes existants). Désactivé par défaut.
 CONF_MANAGE_EXISTING: Final = "manage_existing_auths"
+# Présente les autorisations déjà posées chez Nuki (codes Keypad + empreintes, appli, Fob, badges) comme des
+# profils « importés » (lecture seule, aucune création/suppression). Activé par défaut.
+CONF_SHOW_IMPORTED: Final = "show_imported_profiles"
 CONF_INVALID_THRESHOLD: Final = "invalid_code_threshold"
 CONF_INVALID_WINDOW: Final = "invalid_code_window_minutes"
 DEFAULT_INVALID_THRESHOLD: Final = 3
@@ -119,12 +122,14 @@ SERVICE_SET_PROFILE_ENABLED: Final = "set_profile_enabled"
 SERVICE_LIST_PROFILES: Final = "list_profiles"
 SERVICE_PROFILE_HISTORY: Final = "get_profile_history"
 SERVICE_LINK_FOB: Final = "link_fob"
+SERVICE_ADOPT_AUTH: Final = "adopt_authorization"
 SERVICE_OPENER_ACTION: Final = "opener_action"
 
 CARD_URL_BASE: Final = "/nuki_accesxa_static"
 CARD_FILES: Final = ("nuki-accesxa-map-lib.js", "nuki-accesxa-card.js", "nuki-accesxa-calendar-card.js", "nuki-accesxa-map-card.js", "nuki-accesxa-history-card.js")
 INTEGRATION_VERSION: Final = "0.6.0"
 PROFILE_HISTORY_MAX: Final = 200
+IMPORTED_HISTORY_MAX: Final = 300
 
 STORAGE_VERSION: Final = 1
 

@@ -62,6 +62,9 @@
     },
     "opener_action": {
       "service": "mdi:door-sliding-open"
+    },
+    "adopt_authorization": {
+      "service": "mdi:account-arrow-right"
     }
   },
   "entity": {
@@ -167,6 +170,15 @@
           "no_url": "mdi:web-off",
           "active": "mdi:lightning-bolt",
           "error": "mdi:alert-circle-outline"
+        }
+      },
+      "imported_profile": {
+        "default": "mdi:account-key",
+        "state": {
+          "active": "mdi:account-check",
+          "disabled": "mdi:account-off",
+          "scheduled": "mdi:account-clock",
+          "expired": "mdi:account-cancel"
         }
       }
     },

@@ -379,6 +379,28 @@ get_profile_history:
           max: 200
           mode: box
 
+adopt_authorization:
+  fields:
+    auth_id:
+      required: true
+      selector:
+        text:
+    kind:
+      selector:
+        select:
+          translation_key: profile_kind
+          options: [cleaning, doctor, nurse, guardian, friends, family, custom]
+    person:
+      selector:
+        entity:
+          domain: person
+    property_id:
+      selector:
+        text:
+    smartlock_id:
+      selector:
+        text:
+
 link_fob:
   fields:
     auth_id:

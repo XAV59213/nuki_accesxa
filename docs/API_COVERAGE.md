@@ -89,6 +89,14 @@ entre deux cycles, et n'attribue `actor_type=fob` au journal que lorsque `authId
 `trigger` 2 sans autorisation est classé `button`. La liaison d'une télécommande à un profil (famille, etc.) est
 **locale** (`link_fob`), jamais envoyée à Nuki.
 
+### Profils importés (autorisations existantes)
+
+`GET /smartlock/{id}/auth` suffit : chaque autorisation non préfixée `NA-` (code Keypad type 13 avec son dictionnaire
+`fingerprints`, compte de l'appli type 0, Fob type 2, badge NFC type 5) est présentée comme un profil « importé »
+(lecture seule). Le dernier usage vient de `lastActiveDate` et des lignes de `GET /smartlock/{id}/log` portant un `authId`.
+L'**adoption** (type de profil, personne HA) est locale (`adopt_authorization`) : aucune écriture Nuki, et la rotation
+(`PUT`/`DELETE /smartlock/{id}/auth`) ne cible que les noms `NA-…` hors autorisations adoptées.
+
 ### Nuki Opener (type 2) et autres appareils
 
 `GET /smartlock` renvoie tous les appareils du compte : 0 Smart Lock 1/2, 1 Box, 2 Opener, 3 Smart Door, 4 Smart Lock 3/4,

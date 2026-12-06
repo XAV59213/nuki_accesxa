@@ -141,6 +141,33 @@ Le nom envoyé chez Nuki est `NA-<TYPE>-<8 caractères hexadécimaux>` : **aucun
 - **Appareils** : par logement, choisissez les serrures / Opener qui reçoivent les codes de profils (*Options → Ménage entre
   séjours & appareils*). Par défaut, tous les appareils du logement ; les codes de profils sont retirés des appareils décochés.
 
+## Accès existants importés comme profils
+
+Vos codes, empreintes, comptes de l'appli, télécommandes et badges NFC **déjà créés chez Nuki** (application ou Nuki Web)
+apparaissent comme des profils « importés », sans rien reconfigurer :
+
+- **Carte principale** : section *Accès existants (importés de Nuki)* sous les intervenants, avec le nom (administrateurs ;
+  option *Afficher les noms des autorisations*, activée par défaut), le type, les **empreintes** d'un code Keypad (nombre et
+  noms), le planning, l'état (actif, désactivé, planifié, expiré) et le dernier passage.
+- **Capteurs** : un capteur *Accès existant \<libellé\>* par code Keypad, compte de l'appli ou badge NFC (les télécommandes
+  gardent leur capteur *Télécommande*) ; état = état de l'accès, attributs = type, empreintes, planning, dernier passage,
+  nombre de passages suivis, type de profil et personne adoptés. **Jamais le code.**
+- **Historique** : chaque usage est rattaché à l'accès (ligne du journal Nuki portant son `authId`, ou avancement de
+  `lastActiveDate`) et visible dans la carte *Historique* par les administrateurs.
+- **Adopter** (administrateurs) : bouton *Adopter* d'un accès, ou service `adopt_authorization` ; on lui associe un **type de
+  profil** (famille, ménage, amis…) et/ou une **personne** Home Assistant. L'adoption n'est stockée que dans Home Assistant :
+  rien n'est renommé, recréé ni envoyé à Nuki. *Libérer* retire l'adoption.
+- **Sécurité** : un accès importé n'est **jamais supprimé par la rotation** (seuls les codes préfixés `NA-` le sont, et tout
+  accès adopté est exclu de chaque plan de suppression). Activer, désactiver ou supprimer un accès existant reste soumis à
+  l'option *Autoriser … les autorisations existantes* (éteinte par défaut) et à une confirmation.
+- **Option** : *Afficher les accès Nuki existants comme profils* (activée par défaut ; carte : `show_imported: false` pour
+  masquer la section).
+
+![Accès existants importés — données fictives](docs/images/profils-importes-light.png)
+*Section « Accès existants » (données fictives) : codes avec empreintes, badge, télécommande, comptes de l'appli, adoption.*
+
+![Adopter un accès existant — données fictives](docs/images/profils-importes-adopter.png)
+
 ## Ménage entre séjours
 
 Pour une **résidence en location**, *Options → Ménage entre séjours & appareils* relie un profil (en général *Ménage*,
@@ -285,6 +312,7 @@ attribue à l'autorisation concernée (`actor_name`, vide pour un non-administra
 | `switch` *\<profil\>* | profil | activer / suspendre |
 | `sensor` Codes Keypad | logement / serrure | nombre de codes utilisés (limite 200) |
 | `sensor` Autorisations (total) ; Comptes de l'appli, Codes Keypad (tous), Empreintes, Télécommandes, Badges NFC | serrure | comptage par catégorie ; l'attribut `items` liste chaque autorisation (type, origine, état, dernier usage, planning, nombre d'empreintes) — **jamais le code** |
+| `sensor` Accès existant *\<libellé\>* | serrure | **profil importé** : un code Keypad (avec empreintes), un compte de l'appli ou un badge NFC déjà chez Nuki ; état `active`, `disabled`, `scheduled`, `expired` ; attributs : empreintes, planning, dernier passage, type de profil / personne adoptés — **jamais le code** |
 | `sensor` Télécommande *\<libellé\>* | serrure | dernier usage d'un Fob ; attributs : activée, nombre d'ouvertures, profil lié (liaison locale) |
 | `sensor` Résumé (Assist) | serrure | phrase courte (« Serrure verrouillée, porte fermée, batterie 82 %… »), en français ou en anglais selon la langue de Home Assistant |
 | `switch` *\<autorisation existante\>* | serrure | **uniquement si** l'option *Autoriser … les autorisations existantes* est activée (éteinte par défaut) : activer / désactiver un compte de l'appli, une télécommande ou un code manuel |
@@ -327,6 +355,7 @@ attribue à l'autorisation concernée (`actor_name`, vide pour un non-administra
 | `create_profile` / `update_profile` / `delete_profile` | gérer les profils |
 | `set_profile_enabled` | activer ou suspendre un profil |
 | `list_profiles` / `get_profile_history` | lecture locale |
+| `adopt_authorization` | rattacher (ou libérer) un accès Nuki existant à un type de profil / une personne HA, **en local seulement** |
 | `link_fob` | lier (ou détacher) une télécommande à un profil, **en local seulement** |
 | `lock_action` | verrouiller / déverrouiller / ouvrir (**explicite**, `smartlock.action`) ; refusé pour un Opener |
 | `opener_action` | Opener : `activate_rto`, `deactivate_rto`, `electric_strike`, `activate_cm`, `deactivate_cm` (option *Actions Opener*) |

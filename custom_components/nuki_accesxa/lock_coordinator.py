@@ -179,6 +179,7 @@ class NukiLockCoordinator(DataUpdateCoordinator[dict[str, LockState]]):
             await self._detect_arrivals(lock_id, events, silent=True)
             for ev in events:
                 await self.main.async_note_profile_pass(lock_id, ev, silent=True)
+            await self.main.async_note_imported_log(lock_id, events)
             await self.main.async_set_cursor(lock_id, cursor.as_dict())
             return
         entries = await self.api.async_get_logs_since(lock_id, cursor.date, max_pages=5)
@@ -197,6 +198,7 @@ class NukiLockCoordinator(DataUpdateCoordinator[dict[str, LockState]]):
         await self.main.async_note_invalid_attempts(lock_id, events)
         await self.main.async_note_door_events(lock_id, events)
         await self.main.async_note_fob_log(lock_id, events)
+        await self.main.async_note_imported_log(lock_id, events)
         props = [p[CONF_PROP_ID] for p in self.main.properties_of_lock(lock_id)]
         for ev in events:
             if is_relevant(ev):

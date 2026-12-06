@@ -21,9 +21,13 @@ from homeassistant.util import dt as dt_util
 from .api import NukiApi, NukiApiAuthError, NukiApiError, NukiApiForbiddenError, NukiApiRateLimitError, is_keypad_paired
 from .activity import code_status
 from .alerts import ATTEMPT_KEEP, count_in_window, crossed_threshold, invalid_method, last_method, merge_attempts, new_unmanaged_auths, unmanaged_event_payload
-from .authz import UnmanagedAuthError, build_update_payload, is_managed, require_confirmation, summarize_auths, summarize_users
+from .authz import AuthzError, UnmanagedAuthError, build_update_payload, is_managed, require_confirmation, summarize_auths, summarize_users
 from .cleaning import current_window as turnover_current, parse_settings as parse_turnover, turnover_windows
 from .codes import generate_code, managed_name, parse_managed_name, reservation_key
+from .imported import (
+    auth_id_of, build_imported, drop_protected, imported_id, imported_uses, is_duplicate, normalize_adoption,
+    protected_ids,
+)
 from .door import (
     DOOR_HISTORY_MAX, FOB_HISTORY_MAX, fob_uses, infer_opened_at, is_locked_open, left_open_due,
 )
@@ -44,12 +48,12 @@ from .const import (
     KEYPAD_CODE_SOFT_LIMIT, KEYPAD_CODE_WARN, PENDING_TTL_SECONDS, STORAGE_VERSION,
     ACCOUNT_USERS_REFRESH_MINUTES, CONF_MANAGE_EXISTING, CONF_INVALID_THRESHOLD, CONF_INVALID_WINDOW,
     DEFAULT_INVALID_THRESHOLD, DEFAULT_INVALID_WINDOW, EXISTING_CHANGES_MAX, EXISTING_CHANGES_WINDOW,
-    CONF_PROFILE_DEVICES, CONF_TURNOVER,
+    CONF_PROFILE_DEVICES, CONF_TURNOVER, CONF_SHOW_IMPORTED, IMPORTED_HISTORY_MAX,
 )
 from .ical import Reservation, parse_ics
 from .location import location_info
 from .profiles import (
-    Profile, Slot, desired, expand, load_profiles, new_profile_id, parse_profile, plan_profiles,
+    PROFILE_KINDS, Profile, Slot, desired, expand, load_profiles, new_profile_id, parse_profile, plan_profiles,
     profile_to_dict, status as profile_status,
 )
 from .repairs import async_clear_issue, async_raise_issue
@@ -137,6 +141,10 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
     @property
     def show_auth_names(self) -> bool:
         return bool(self.entry.options.get(CONF_SHOW_AUTH_NAMES, True))
+
+    @property
+    def show_imported(self) -> bool:
+        return bool(self.entry.options.get(CONF_SHOW_IMPORTED, True))
 
     def lock_ids(self) -> list[str]:
         """Serrures configurées (uniques, dans l'ordre)."""
@@ -407,6 +415,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
             if lock_info and not is_keypad_paired(lock_info):
                 self._raise_issue(f"nokeypad_{lock}", "no_keypad", {"property": state.name, "lock": lock[-4:]})
             plan = build_plan(now, state.reservations, auths, settings)
+            plan.deletes = drop_protected(plan.deletes, protected_ids(self.adoptions))  # une autorisation adoptée n'est jamais supprimée
             # Évite un doublon si un PUT 204 n'est pas encore visible (~16 s observés)
             pending = self._stored.setdefault("pending", {})
             plan.creates = [c for c in plan.creates if self._pending_key(lock, c.name) not in pending]
@@ -449,6 +458,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
             self._auth_links[lock] = [{"accountUserId": a["accountUserId"]} for a in auths if a.get("accountUserId") is not None]
             self._track_unmanaged(lock, auths)
             self._track_fobs(lock, auths)
+            self._track_imported(lock, auths)
         for res in state.reservations:
             key = reservation_key(settings.property_id, res.uid)
             name = managed_name(settings.prefix, key)
@@ -567,6 +577,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
                 now, slots if included else [], auths, prefix=settings.prefix, tz=tz, soft_limit=KEYPAD_CODE_SOFT_LIMIT,
                 known_keys=known if included else known - own, create_days=settings.create_days_before, windows=self._windows,
             )
+            plan.deletes = drop_protected(plan.deletes, protected_ids(self.adoptions))  # une autorisation adoptée n'est jamais supprimée
             pending = self._stored.setdefault("pending", {})
             plan.creates = [c for c in plan.creates if self._pending_key(lock, c.want.name) not in pending]
             if self._only_deletes:
@@ -727,6 +738,133 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
                 break
         return out
 
+
+    # ------------------------------------------------------------ profils importés (autorisations existantes)
+    @property
+    def adoptions(self) -> dict[str, Any]:
+        """Adoptions locales : id d'autorisation -> {kind, person, property_id}. Jamais envoyées à Nuki."""
+        return self._stored.setdefault("adoptions", {})
+
+    def _imported_stats(self) -> dict[str, dict[str, Any]]:
+        stats: dict[str, dict[str, Any]] = {}
+        for aid, last in (self._stored.get("imported_last") or {}).items():
+            stats[aid] = {"last_pass": last}
+        counts: dict[str, int] = {}
+        for h in self._stored.get("imported_history", []):
+            counts[h["auth_id"]] = counts.get(h["auth_id"], 0) + 1
+        for aid, n in counts.items():
+            stats.setdefault(aid, {})["passes"] = n
+        return stats
+
+    def imported_view(self, property_id: str, *, lock_id: str | None = None) -> list[dict[str, Any]]:
+        """Autorisations existantes d'un logement, présentées comme des profils (noms : option « afficher les noms »)."""
+        if not self.show_imported:
+            return []
+        state = (self.data or {}).get(property_id)
+        if state is None:
+            return []
+        items = {lk: s.get("items") or [] for lk, s in state.auth_summaries.items() if lock_id in (None, lk)}
+        rows = build_imported(items, self.adoptions, stats=self._imported_stats())
+        for r in rows:
+            r["person_name"] = self.person_name(r["person"])
+            r["name_hidden"] = not r["named"] and bool(self.auth_index.get(r["lock_id"], {}).get(r["auth_id"], {}).get("name"))
+        return rows
+
+    def _auth_meta(self, auth_id: str) -> tuple[str, dict[str, Any]] | None:
+        for lock, idx in self.auth_index.items():
+            if auth_id in idx:
+                return lock, idx[auth_id]
+        return None
+
+    async def async_adopt(self, auth_id: str, kind: str | None, person: str | None, property_id: str | None = None) -> None:
+        """Rattache (ou libère) une autorisation existante à un type de profil / une personne HA, en local seulement."""
+        auth_id = auth_id_of(str(auth_id))
+        meta = self._auth_meta(auth_id)
+        if meta is None:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="unknown_auth")
+        if parse_managed_name(self.prefix, meta[1].get("name")) is not None and meta[1].get("type") == 13:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="invalid_input",
+                                     translation_placeholders={"reason": "managed code"})
+        if property_id and self.prop_by_id(property_id) is None:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="unknown_property")
+        if person and self.hass.states.get(person) is None:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="invalid_input",
+                                     translation_placeholders={"reason": "unknown person"})
+        try:
+            rec = normalize_adoption(kind, person, property_id, PROFILE_KINDS)
+        except AuthzError as err:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="invalid_input",
+                                     translation_placeholders={"reason": str(err)}) from err
+        if rec is None:
+            self.adoptions.pop(auth_id, None)
+        else:
+            self.adoptions[auth_id] = rec
+        await self._save()
+        self.async_update_listeners()
+
+    def _track_imported(self, lock_id: str, auths: list[dict[str, Any]]) -> None:
+        """Passages des autorisations existantes (code Keypad/empreinte, appli, badge) via ``lastActiveDate``."""
+        store = self._stored.setdefault("imported_seen", {})
+        previous = dict(store.get(lock_id) or {})
+        uses, current, first = imported_uses(previous, auths, lambda a: is_managed(self.prefix, a))
+        store[lock_id] = current
+        for aid, last in current.items():
+            if first:
+                self._stored.setdefault("imported_last", {}).setdefault(aid, last)
+        for a in uses:
+            self._record_imported(lock_id, str(a["id"]), a.get("lastActiveDate"), "unlock",
+                                  {13: "keypad_code", 0: "app", 5: "badge"}.get(a.get("type"), "unknown"))
+
+    def _record_imported(self, lock_id: str, auth_id: str, when: str | None, action: str, method: str) -> None:
+        if not when:
+            return
+        hist = self._stored.setdefault("imported_history", [])
+        if is_duplicate(hist, auth_id, when):
+            return
+        hist.append({"date": when, "lock_id": lock_id, "auth_id": auth_id, "action": action, "method": method})
+        del hist[:-IMPORTED_HISTORY_MAX]
+        last = self._stored.setdefault("imported_last", {})
+        if not last.get(auth_id) or last[auth_id] < when:
+            last[auth_id] = when
+
+    async def async_note_imported_log(self, lock_id: str, events: list[Any]) -> None:
+        """Rattache les lignes du journal Nuki portant un ``authId`` d'autorisation existante (heure exacte)."""
+        index = self.auth_index.get(lock_id) or {}
+        changed = False
+        for ev in events:
+            if not (ev.success and ev.category in ("lock", "opener") and ev.action in _UNLOCK_ACTIONS and ev.auth_id):
+                continue
+            meta = index.get(ev.auth_id)
+            if meta is None or ev.actor_type == "fob" or ev.profile_key or ev.reservation_key:
+                continue
+            if meta.get("type") == 13 and parse_managed_name(self.prefix, meta.get("name")) is not None:
+                continue
+            method = "fingerprint" if ev.source == "fingerprint" else {13: "keypad_code", 0: "app", 5: "badge"}.get(meta.get("type"), "unknown")
+            before = len(self._stored.get("imported_history", []))
+            self._record_imported(lock_id, ev.auth_id, ev.date.isoformat(), ev.action, method)
+            changed = changed or len(self._stored.get("imported_history", [])) != before
+        if changed:
+            await self._save()
+
+    def _imported_journal(self, property_id: str | None, profile_id: str | None) -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
+        for h in reversed(self._stored.get("imported_history", [])):
+            props = [p[CONF_PROP_ID] for p in self.properties_of_lock(h["lock_id"])]
+            if property_id and property_id not in props:
+                continue
+            pid = imported_id(h["auth_id"])
+            if profile_id and profile_id != pid:
+                continue
+            meta = (self.auth_index.get(h["lock_id"]) or {}).get(h["auth_id"]) or {}
+            adopt = self.adoptions.get(h["auth_id"]) or {}
+            label = str(meta["name"])[:64] if self.show_auth_names and meta.get("name") else None
+            out.append({
+                "date": h["date"], "smartlock_id": h["lock_id"], "property_ids": props, "auth_id": h["auth_id"],
+                "channel": "imported", "profile_id": pid, "label": label, "kind": adopt.get("kind"),
+                "member": adopt.get("person"), "member_name": self.person_name(adopt.get("person")),
+                "action": h.get("action"), "method": h.get("method"),
+            })
+        return out
 
     def door_opened_at(self, lock_id: str) -> str | None:
         rec = (self._stored.get("door") or {}).get(str(lock_id)) or {}
@@ -905,10 +1043,12 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
 
     def activity_journal(
         self, property_id: str | None = None, profile_id: str | None = None, limit: int = 50,
-        *, include_door: bool = True, include_fob: bool = True,
+        *, include_door: bool = True, include_fob: bool = True, include_imported: bool = False,
     ) -> list[dict[str, Any]]:
-        """Historique local fusionné : passages des profils, porte et télécommandes."""
+        """Historique local fusionné : passages des profils, porte, télécommandes et autorisations importées."""
         items: list[dict[str, Any]] = []
+        if include_imported and self.show_imported:
+            items += self._imported_journal(property_id, profile_id)
         for h in self.profile_history(property_id, limit=PROFILE_HISTORY_MAX):
             if profile_id and h.get("profile_id") != profile_id:
                 continue

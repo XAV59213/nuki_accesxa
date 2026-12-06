@@ -35,7 +35,7 @@ from .const import (
     SERVICE_LIST_AUTHS, SERVICE_LOCK_ACTION, SERVICE_REFRESH, SERVICE_REGENERATE, SERVICE_SET_CONFIG,
     SERVICE_SYNC, SERVICE_UPDATE_AUTH, SERVICE_ACCESS_INFO, SERVICE_CREATE_PROFILE, SERVICE_UPDATE_PROFILE,
     SERVICE_DELETE_PROFILE, SERVICE_SET_PROFILE_ENABLED, SERVICE_LIST_PROFILES, SERVICE_PROFILE_HISTORY,
-    SERVICE_LINK_FOB, SERVICE_OPENER_ACTION, CONF_ENABLE_OPENER,
+    SERVICE_LINK_FOB, SERVICE_OPENER_ACTION, CONF_ENABLE_OPENER, SERVICE_ADOPT_AUTH,
 )
 from .data import NukiConfigEntry
 from .lockcfg import ADVANCED_FIELDS, CONFIG_FIELDS, ConfigValidationError, validate
@@ -67,6 +67,13 @@ SCHEMA_LINK_FOB = vol.Schema({
     vol.Required("auth_id"): AUTH_ID,
     vol.Required("property_id"): cv.string,
     vol.Optional("profile_id"): cv.string,
+    vol.Optional("smartlock_id"): LOCK_ID,
+})
+SCHEMA_ADOPT = vol.Schema({
+    vol.Required("auth_id"): AUTH_ID,
+    vol.Optional("kind"): vol.Any(None, "", vol.In(PROFILE_KINDS)),
+    vol.Optional("person"): vol.Any(None, "", cv.entity_id),
+    vol.Optional("property_id"): cv.string,
     vol.Optional("smartlock_id"): LOCK_ID,
 })
 SCHEMA_CREATE = vol.Schema({
@@ -395,6 +402,14 @@ def async_setup_services(hass: HomeAssistant) -> None:
         await _guard(hass, entry, entry.runtime_data.main.async_link_fob(
             call.data["auth_id"], call.data["property_id"], call.data.get("profile_id") or None))
 
+    async def adopt_auth(call: ServiceCall) -> None:
+        auth_id = str(call.data["auth_id"])
+        entry = next((e for e in _entries(hass) if e.runtime_data.main._auth_meta(auth_id)), None)
+        if entry is None:
+            raise _error("unknown_auth")
+        await entry.runtime_data.main.async_adopt(
+            auth_id, call.data.get("kind") or None, call.data.get("person") or None, call.data.get("property_id") or None)
+
     async def profile_history(call: ServiceCall) -> dict[str, Any]:
         entries = _entries(hass)
         events: list[dict[str, Any]] = []
@@ -431,4 +446,5 @@ def async_setup_services(hass: HomeAssistant) -> None:
     reg(SERVICE_LIST_PROFILES, list_profiles, None, SupportsResponse.ONLY)
     reg(SERVICE_PROFILE_HISTORY, profile_history, SCHEMA_PROFILE_HISTORY, SupportsResponse.ONLY)
     reg(SERVICE_LINK_FOB, link_fob, SCHEMA_LINK_FOB)
+    reg(SERVICE_ADOPT_AUTH, adopt_auth, SCHEMA_ADOPT)
     reg(SERVICE_OPENER_ACTION, opener_action, SCHEMA_OPENER)

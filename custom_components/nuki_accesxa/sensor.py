@@ -56,6 +56,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: NukiConfigEntry, async_a
     entities.append(WebhookStatusSensor(locks, entry.entry_id))
     async_add_entities(entities)
     _setup_fob_sensors(entry, locks, async_add_entities)
+    _setup_imported_sensors(entry, locks, async_add_entities)
 
 
 def _setup_fob_sensors(entry: NukiConfigEntry, locks: NukiLockCoordinator, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
@@ -77,6 +78,32 @@ def _setup_fob_sensors(entry: NukiConfigEntry, locks: NukiLockCoordinator, async
                     known.add(uid)
                     label = item.get("name") or f"Fob …{str(item['id'])[-4:]}"
                     new.append(FobSensor(locks, main, lock_id, str(item["id"]), str(label)))
+        if new:
+            async_add_entities(new)
+
+    _discover()
+    entry.async_on_unload(main.async_add_listener(_discover))
+
+
+def _setup_imported_sensors(entry: NukiConfigEntry, locks: NukiLockCoordinator, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
+    """Un capteur « profil importé » par autorisation existante (hors Fob, déjà couverts) ; les nouvelles suivent au cycle suivant."""
+    main = entry.runtime_data.main
+    if not main.show_imported:
+        return
+    known: set[str] = set()
+
+    @callback
+    def _discover() -> None:
+        new: list[ImportedProfileSensor] = []
+        for pid in [p[CONF_PROP_ID] for p in main.properties]:
+            for row in main.imported_view(pid):
+                if row["category"] == "fob":
+                    continue
+                uid = f"lock_{row['lock_id']}_imported_{row['auth_id']}"
+                if uid in known:
+                    continue
+                known.add(uid)
+                new.append(ImportedProfileSensor(locks, main, row["lock_id"], row["auth_id"], row["label"]))
         if new:
             async_add_entities(new)
 
@@ -539,6 +566,56 @@ class DoorOpenedAtSensor(LockEntityBase, SensorEntity):
         return {"open_minutes": minutes}
 
 
+class ImportedProfileSensor(_AuthSummaryEntity):
+    """Profil « importé » : une autorisation déjà présente chez Nuki (code Keypad + empreintes, appli, badge NFC).
+
+    Lecture seule : rien n'est créé, renommé ni supprimé chez Nuki, et la rotation n'y touche jamais.
+    L'état est celui de l'accès (actif, désactivé, planifié, expiré) ; le dernier passage, les empreintes et
+    l'adoption locale (type de profil, personne) sont en attributs. Le code n'est jamais exposé.
+    """
+
+    _attr_translation_key = "imported_profile"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = ["active", "disabled", "scheduled", "expired"]
+    _unrecorded_attributes = frozenset({"auth_id", "fingerprint_names"})
+
+    def __init__(self, coordinator: NukiLockCoordinator, main: Any, lock_id: str, auth_id: str, label: str) -> None:
+        super().__init__(coordinator, main, lock_id)
+        self._auth_id = auth_id
+        self._attr_unique_id = f"lock_{lock_id}_imported_{auth_id}"
+        self._attr_translation_placeholders = {"label": label}
+
+    def _row(self) -> dict[str, Any] | None:
+        for state in (self._main.data or {}).values():
+            for row in self._main.imported_view(state.property_id, lock_id=self._lock_id):
+                if row["auth_id"] == self._auth_id:
+                    return row
+        return None
+
+    @property
+    def available(self) -> bool:
+        return super().available and self._row() is not None
+
+    @property
+    def native_value(self) -> str | None:
+        row = self._row()
+        return row["status"] if row else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        row = self._row()
+        if not row:
+            return None
+        return {
+            "origin": "existing", "category": row["category"], "label": row["label"],
+            "kind": row["kind"], "person": row["person"], "person_name": row["person_name"], "adopted": row["adopted"],
+            "enabled": row["enabled"], "fingerprints": row["fingerprints"], "fingerprint_names": row["fingerprint_names"],
+            "weekdays": row["weekdays"], "time_from": row["time_from"], "time_until": row["time_until"],
+            "date_from": row["date_from"], "date_to": row["date_to"], "last_pass": row["last_pass"],
+            "passes": row["passes"], "lock_count": row["lock_count"], "auth_id": self._auth_id,
+        }
+
+
 class FobSensor(_AuthSummaryEntity):
     """Une télécommande Nuki Fob : dernier usage, activation, liaisons (pas de batterie dans l'API)."""
 
@@ -580,4 +657,6 @@ class FobSensor(_AuthSummaryEntity):
             "profile_id": (link or {}).get("profile_id"),
             "property_id": (link or {}).get("property_id"),
             "profile_label": (link or {}).get("label"),
+            "kind": (self._main.adoptions.get(self._auth_id) or {}).get("kind"),
+            "person": (self._main.adoptions.get(self._auth_id) or {}).get("person"),
         }

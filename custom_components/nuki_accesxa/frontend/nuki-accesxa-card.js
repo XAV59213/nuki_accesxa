@@ -28,6 +28,13 @@ const NAC_I18N = {
     actor: { fingerprint: "empreinte", profile_code: "code d'un intervenant", managed_code: "code d'un séjour", keypad_code: "code Keypad", app: "application", fob: "télécommande", keypad_nfc: "Keypad NFC", button: "bouton", unknown: "inconnu", none: "" },
     by_type: { app: "Appli", bridge: "Bridge", fob: "Télécommande", keypad: "Keypad", keypad_nfc: "Keypad NFC", keypad_code: "Codes", z_key: "Z-Key", virtual: "Virtuel" },
     tab_main: "Vue d'ensemble", tab_auth: "Autorisations",
+    imp: {
+      title: "Accès existants (importés de Nuki)", badge: "Importé", note: "Codes (avec leurs empreintes), comptes de l'appli, télécommandes et badges déjà présents chez Nuki. Lecture seule : rien n'est créé, renommé ni supprimé, et la rotation n'y touche jamais.",
+      st: { active: "Actif", disabled: "Désactivé", scheduled: "Planifié", expired: "Expiré" },
+      fingerprints: "empreinte(s)", fp_names: "Empreintes", passes: "passage(s) suivis", adopt: "Adopter", edit: "Modifier", release: "Libérer",
+      adopt_t: "Adopter cet accès", adopt_d: "Associez « {n} » à un type de profil et/ou à une personne Home Assistant. Stocké uniquement dans Home Assistant : rien n'est envoyé à Nuki.",
+      kind: "Type de profil", no_kind: "— aucun —", person: "Personne", no_person: "— aucune —", save: "Enregistrer",
+    },
     au: {
       title: "Toutes les autorisations de la serrure", total: "au total", loading: "Chargement des autorisations…",
       cat: { all: "Toutes les catégories", app: "Comptes de l'appli", keypad_code: "Codes Keypad", fingerprint: "Empreintes", fob: "Télécommandes", badge: "Badges NFC", other: "Autres" },
@@ -46,7 +53,7 @@ const NAC_I18N = {
       dlg_enable_t: "Réactiver cette autorisation ?", dlg_enable: "« {n} » pourra de nouveau ouvrir la porte.",
       guest: "séjour voyageur", dlg_confirm: "Confirmer", from: "du", until: "au", between: "de", to: "à",
     },
-    ed: { show_auth_tab: "Onglet Autorisations (administrateurs)", title: "Titre", property: "Logement", lock: "Serrure", auto: "Automatique", show_buttons: "Boutons de commande", show_stay: "Séjour", show_activity: "Journal d'activité", show_profiles: "Intervenants", show_map: "Section carte (repliable)", show_battery: "Batterie et état", activity_count: "Entrées d'activité", accent_color: "Couleur d'accent", language: "Langue" },
+    ed: { show_auth_tab: "Onglet Autorisations (administrateurs)", title: "Titre", property: "Logement", lock: "Serrure", auto: "Automatique", show_buttons: "Boutons de commande", show_stay: "Séjour", show_activity: "Journal d'activité", show_profiles: "Intervenants", show_imported: "Accès Nuki existants (profils importés)", show_map: "Section carte (repliable)", show_battery: "Batterie et état", activity_count: "Entrées d'activité", accent_color: "Couleur d'accent", language: "Langue" },
   },
   en: {
     title: "Nuki Accès XA", online: "Online", offline: "Offline", battery: "Battery", keypad: "Keypad",
@@ -73,6 +80,13 @@ const NAC_I18N = {
     actor: { fingerprint: "fingerprint", profile_code: "access profile code", managed_code: "stay code", keypad_code: "Keypad code", app: "app", fob: "fob", keypad_nfc: "Keypad NFC", button: "button", unknown: "unknown", none: "" },
     by_type: { app: "App", bridge: "Bridge", fob: "Fob", keypad: "Keypad", keypad_nfc: "Keypad NFC", keypad_code: "Codes", z_key: "Z-Key", virtual: "Virtual" },
     tab_main: "Overview", tab_auth: "Authorizations",
+    imp: {
+      title: "Existing access (imported from Nuki)", badge: "Imported", note: "Codes (with their fingerprints), app accounts, fobs and NFC tags already at Nuki. Read-only: nothing is created, renamed or deleted, and rotation never touches them.",
+      st: { active: "Active", disabled: "Disabled", scheduled: "Scheduled", expired: "Expired" },
+      fingerprints: "fingerprint(s)", fp_names: "Fingerprints", passes: "passage(s) tracked", adopt: "Adopt", edit: "Edit", release: "Release",
+      adopt_t: "Adopt this access", adopt_d: "Link \"{n}\" to a profile type and/or a Home Assistant person. Stored in Home Assistant only: nothing is sent to Nuki.",
+      kind: "Profile type", no_kind: "— none —", person: "Person", no_person: "— none —", save: "Save",
+    },
     au: {
       title: "All authorizations of the lock", total: "in total", loading: "Loading authorizations…",
       cat: { all: "All categories", app: "App accounts", keypad_code: "Keypad codes", fingerprint: "Fingerprints", fob: "Fobs", badge: "NFC tags", other: "Other" },
@@ -91,7 +105,7 @@ const NAC_I18N = {
       dlg_enable_t: "Re-enable this authorization?", dlg_enable: "\"{n}\" will be able to open the door again.",
       guest: "guest stay", dlg_confirm: "Confirm", from: "from", until: "until", between: "from", to: "to",
     },
-    ed: { show_auth_tab: "Authorizations tab (administrators)", title: "Title", property: "Property", lock: "Lock", auto: "Automatic", show_buttons: "Control buttons", show_stay: "Stay", show_activity: "Activity log", show_profiles: "Visitors & services", show_map: "Map section (collapsible)", show_battery: "Battery and status", activity_count: "Activity entries", accent_color: "Accent color", language: "Language" },
+    ed: { show_auth_tab: "Authorizations tab (administrators)", title: "Title", property: "Property", lock: "Lock", auto: "Automatic", show_buttons: "Control buttons", show_stay: "Stay", show_activity: "Activity log", show_profiles: "Visitors & services", show_imported: "Existing Nuki access (imported profiles)", show_map: "Map section (collapsible)", show_battery: "Battery and status", activity_count: "Activity entries", accent_color: "Accent color", language: "Language" },
   },
 };
 const NAC_ICON = {
@@ -114,7 +128,7 @@ class NukiAccesXaCard extends HTMLElement {
     this._flt = { cat: "all", origin: "all", status: "all", q: "" };
   }
   setConfig(config) {
-    this._config = { show_auth_tab: true, show_buttons: true, show_stay: true, show_activity: true, show_battery: true, show_profiles: true, show_map: true, activity_count: 5, ...config };
+    this._config = { show_auth_tab: true, show_buttons: true, show_stay: true, show_activity: true, show_battery: true, show_profiles: true, show_imported: true, show_map: true, activity_count: 5, ...config };
     this._render();
   }
   set hass(hass) {
@@ -206,10 +220,11 @@ class NukiAccesXaCard extends HTMLElement {
   }
   _profilesHtml(t, prop, admin) {
     const list = prop.profiles || [];
+    const imported = this._config.show_imported !== false ? (prop.imported || []) : [];
     let h = `<div class="sec-t">${t.profiles}</div>`;
-    if (!list.length) return h + `<div class="muted">${t.no_profiles}</div>`;
+    if (!list.length && !imported.length) return h + `<div class="muted">${t.no_profiles}</div>`;
     const icon = { cleaning: "mdi:broom", doctor: "mdi:stethoscope", nurse: "mdi:medical-bag", guardian: "mdi:shield-home", friends: "mdi:account-group", family: "mdi:human-family", custom: "mdi:account-key" };
-    h += `<div class="plist">` + list.map((p) => {
+    if (list.length) h += `<div class="plist">` + list.map((p) => {
       const cls = p.status === "active" ? "ok" : p.status === "pending" ? "warn" : p.status === "suspended" || p.status === "expired" ? "bad" : "";
       const who = (p.members || []).map((m) => `<span class="chip" title="${nacEsc(t.last_pass)}: ${m.last_pass ? nacEsc(this._fmt(m.last_pass)) : t.no_pass}">${nacEsc(m.name || m.entity)}</span>`).join("");
       return `<div class="prof"><div class="ph"><span class="pt"><ha-icon icon="${icon[p.kind] || icon.custom}"></ha-icon><b>${nacEsc(p.label)}</b> <span class="muted">${nacEsc(t.kind[p.kind] || p.kind)}</span></span>
@@ -219,7 +234,56 @@ class NukiAccesXaCard extends HTMLElement {
         ${who ? `<div class="chips">${who}</div>` : ""}
         ${admin ? `<button class="sec" data-act="profile" data-prop="${nacEsc(prop.id)}" data-pid="${nacEsc(p.id)}" data-enable="${p.enabled ? "0" : "1"}" ${this._busy ? "disabled" : ""}><ha-icon icon="${p.enabled ? "mdi:pause-circle-outline" : "mdi:play-circle-outline"}"></ha-icon> ${p.enabled ? t.suspend : t.resume}</button>` : ""}</div>`;
     }).join("") + `</div>`;
+    if (imported.length) h += this._importedHtml(t, prop, imported, admin);
     return h;
+  }
+  _importedHtml(t, prop, imported, admin) {
+    const I = t.imp;
+    const ico = { keypad_code: "mdi:dialpad", app: "mdi:cellphone", fob: "mdi:remote", badge: "mdi:nfc-variant", other: "mdi:account-key" };
+    const kicon = { cleaning: "mdi:broom", doctor: "mdi:stethoscope", nurse: "mdi:medical-bag", guardian: "mdi:shield-home", friends: "mdi:account-group", family: "mdi:human-family", custom: "mdi:account-key" };
+    const fps = imported.reduce((n, r) => n + (r.fingerprints || 0), 0);
+    let h = `<div class="sec-t imp-t">${I.title} <span class="chip">${imported.length}</span>${fps ? ` <span class="chip"><ha-icon icon="mdi:fingerprint"></ha-icon>${fps}</span>` : ""}</div><div class="muted">${I.note}</div>`;
+    h += `<div class="plist">` + imported.map((r) => {
+      const cls = r.status === "active" ? "ok" : r.status === "scheduled" ? "warn" : "bad";
+      const cat = t.au.cat1[r.category] || r.category;
+      const fp = r.fingerprints ? `<span class="chip" title="${nacEsc((r.fingerprint_names || []).join(", "))}"><ha-icon icon="mdi:fingerprint"></ha-icon>${r.fingerprints} ${I.fingerprints}</span>` : "";
+      const kind = r.kind ? `<span class="chip"><ha-icon icon="${kicon[r.kind] || kicon.custom}"></ha-icon>${nacEsc(t.kind[r.kind] || r.kind)}</span>` : "";
+      const who = r.person ? `<span class="chip"><ha-icon icon="mdi:account"></ha-icon>${nacEsc(r.person_name || r.person)}</span>` : "";
+      const label = r.named ? r.label : (t.au.cat1[r.category] || r.label);
+      return `<div class="prof imp"><div class="ph"><span class="pt"><ha-icon icon="${ico[r.category] || ico.other}"></ha-icon><b>${nacEsc(label)}</b> <span class="muted">${nacEsc(cat)}</span></span>
+        <span class="chip ${cls}">${nacEsc(I.st[r.status] || r.status)}</span></div>
+        <div class="muted">${nacEsc(this._schedule(t, r))}</div>
+        ${r.fingerprint_names && r.fingerprint_names.length ? `<div class="muted">${I.fp_names} : ${nacEsc(r.fingerprint_names.join(", "))}</div>` : ""}
+        <div class="muted">${t.last_pass} : ${r.last_pass ? nacEsc(this._fmt(r.last_pass)) : t.no_pass}${r.passes ? ` · ${r.passes} ${I.passes}` : ""}</div>
+        <div class="chips"><span class="chip"><ha-icon icon="mdi:cloud-download-outline"></ha-icon>${I.badge}</span>${fp}${kind}${who}</div>
+        ${admin ? `<div class="pbtn"><button class="sec" data-act="adopt" data-id="${nacEsc(r.auth_id)}" ${this._busy ? "disabled" : ""}><ha-icon icon="mdi:account-arrow-right"></ha-icon> ${r.adopted ? I.edit : I.adopt}</button>${r.adopted ? `<button class="sec" data-act="adopt_release" data-id="${nacEsc(r.auth_id)}" ${this._busy ? "disabled" : ""}>${I.release}</button>` : ""}</div>` : ""}</div>`;
+    }).join("") + `</div>`;
+    if (admin && this._adopt) {
+      const r = imported.find((x) => x.auth_id === this._adopt.id);
+      if (r) {
+        const persons = Object.keys(this._hass?.states || {}).filter((e) => e.startsWith("person.")).sort();
+        const kinds = ["family", "cleaning", "friends", "doctor", "nurse", "guardian", "custom"];
+        const name = r.named ? r.label : (t.au.cat1[r.category] || r.label);
+        h += `<div class="overlay"><div class="dlg" role="dialog"><h3>${I.adopt_t}</h3><div>${nacEsc(I.adopt_d.replace("{n}", name))}</div>
+          <label class="fld">${I.kind}<select data-adopt="kind"><option value="">${I.no_kind}</option>${kinds.map((k) => `<option value="${k}" ${this._adopt.kind === k ? "selected" : ""}>${nacEsc(t.kind[k] || k)}</option>`).join("")}</select></label>
+          <label class="fld">${I.person}<select data-adopt="person"><option value="">${I.no_person}</option>${persons.map((e) => `<option value="${nacEsc(e)}" ${this._adopt.person === e ? "selected" : ""}>${nacEsc(this._hass.states[e]?.attributes?.friendly_name || e)}</option>`).join("")}</select></label>
+          <div class="dbtn"><button class="sec" data-act="adopt_no">${t.cancel}</button><button data-act="adopt_yes" ${this._busy ? "disabled" : ""}>${I.save}</button></div></div></div>`;
+      }
+    }
+    return h;
+  }
+  _askAdopt(authId) {
+    const r = ((this._pick().prop || {}).imported || []).find((x) => x.auth_id === authId);
+    this._adopt = { id: authId, kind: r?.kind || "", person: r?.person || "" };
+    this._render();
+  }
+  async _doAdopt(authId, kind, person, propId) {
+    if (this._busy) return;
+    this._busy = true; this._render();
+    try {
+      await this._hass.callService("nuki_accesxa", "adopt_authorization", { auth_id: authId, kind: kind || "", person: person || "", ...(propId ? { property_id: propId } : {}) });
+    } catch (e) { this._error = e?.message || String(e); }
+    this._adopt = null; this._busy = false; this._load();
   }
   _mapHtml(t, prop) {
     const M = window.NukiAccesXaMap;
@@ -298,6 +362,10 @@ class NukiAccesXaCard extends HTMLElement {
       .ph{display:flex;justify-content:space-between;align-items:center;gap:8px}
       .pt{display:flex;align-items:center;gap:6px;min-width:0}
       .prof button{align-self:flex-start;margin-top:4px;padding:6px 12px;font-size:.85rem}
+      .pbtn{display:flex;gap:8px;flex-wrap:wrap}
+      .imp-t{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+      .fld{display:flex;flex-direction:column;gap:4px;margin-top:12px;font-size:.85rem}
+      .fld select{padding:8px;border-radius:8px;border:1px solid var(--divider-color);background:var(--secondary-background-color);color:var(--primary-text-color);font:inherit}
       details.mapsec{margin-top:12px;background:var(--secondary-background-color);border-radius:12px;padding:8px 10px}
       details.mapsec summary{cursor:pointer;font-weight:600;font-size:.8rem;color:var(--secondary-text-color);text-transform:uppercase;letter-spacing:.04em}
       details.mapsec #nac-map{margin-top:8px}
@@ -400,7 +468,7 @@ class NukiAccesXaCard extends HTMLElement {
         </div>`;
       }
     }
-    if (c.show_profiles !== false && prop && (prop.profiles?.length || prop.residence_type === "primary")) h += this._profilesHtml(t, prop, admin);
+    if (c.show_profiles !== false && prop && (prop.profiles?.length || (c.show_imported !== false && prop.imported?.length) || prop.residence_type === "primary")) h += this._profilesHtml(t, prop, admin);
     if (c.show_map !== false) h += this._mapHtml(t, prop);
     if (lock.auths) {
       const a = lock.auths;
@@ -541,9 +609,14 @@ class NukiAccesXaCard extends HTMLElement {
       else if (a === "op_strike") { this._confirm = true; this._render(); }
       else if (a === "op_strike_yes") this._openerAction("electric_strike");
       else if (a === "code") this._showCode(b.dataset.prop, b.dataset.key);
+      else if (a === "adopt") this._askAdopt(b.dataset.id);
+      else if (a === "adopt_no") { this._adopt = null; this._render(); }
+      else if (a === "adopt_release") this._doAdopt(b.dataset.id, "", "", null);
+      else if (a === "adopt_yes") this._doAdopt(this._adopt.id, this._adopt.kind, this._adopt.person, this._pick().prop?.id);
       else if (a === "profile") this._toggleProfile(b.dataset.prop, b.dataset.pid, b.dataset.enable === "1");
       else this._action(a);
     }));
+    this.shadowRoot.querySelectorAll("select[data-adopt]").forEach((el) => el.addEventListener("change", () => { if (this._adopt) this._adopt[el.dataset.adopt] = el.value; }));
     this.shadowRoot.querySelectorAll("[data-flt]").forEach((el) => {
       const k = el.dataset.flt;
       el.addEventListener(k === "q" ? "input" : "change", () => { this._flt[k] = el.value; this._paintAuthList(); });
@@ -576,7 +649,7 @@ class NukiAccesXaCardEditor extends HTMLElement {
       { type: "grid", name: "", schema: [
         { name: "show_battery", selector: { boolean: {} } }, { name: "show_buttons", selector: { boolean: {} } },
         { name: "show_stay", selector: { boolean: {} } }, { name: "show_activity", selector: { boolean: {} } },
-        { name: "show_profiles", selector: { boolean: {} } }, { name: "show_map", selector: { boolean: {} } },
+        { name: "show_profiles", selector: { boolean: {} } }, { name: "show_imported", selector: { boolean: {} } }, { name: "show_map", selector: { boolean: {} } },
         { name: "show_auth_tab", selector: { boolean: {} } } ] },
       { name: "activity_count", selector: { number: { min: 1, max: 15, mode: "box" } } },
       { name: "accent_color", selector: { text: {} } },
@@ -595,7 +668,7 @@ class NukiAccesXaCardEditor extends HTMLElement {
     this._form.hass = this._hass;
     this._form.computeLabel = (s) => t[s.name] || s.name;
     this._form.schema = schema;
-    this._form.data = { show_auth_tab: true, show_battery: true, show_buttons: true, show_stay: true, show_activity: true, show_profiles: true, show_map: true, activity_count: 5, property: "", lock: "", language: "", ...this._config };
+    this._form.data = { show_auth_tab: true, show_battery: true, show_buttons: true, show_stay: true, show_activity: true, show_profiles: true, show_imported: true, show_map: true, activity_count: 5, property: "", lock: "", language: "", ...this._config };
   }
 }
 

@@ -2,6 +2,21 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 
+## [Non publié]
+
+### Ajouté
+- **Accès existants importés comme profils** : les codes Keypad (avec leurs empreintes), comptes de l'appli, télécommandes
+  et badges NFC déjà créés chez Nuki apparaissent dans la liste des profils de la carte principale (nom pour les
+  administrateurs, type, empreintes, planning, état, dernier passage) et comme capteurs *Accès existant …*. Lecture seule.
+- **Adopter** un accès existant (bouton de la carte ou service `adopt_authorization`) : type de profil et/ou personne HA,
+  stocké uniquement dans Home Assistant (jamais renommé ni recréé chez Nuki).
+- **Historique** des accès importés (journal Nuki par `authId`, ou avancement de `lastActiveDate`), dans la carte historique
+  pour les administrateurs.
+- Option *Afficher les accès Nuki existants comme profils* (activée par défaut) ; carte : `show_imported`.
+
+### Sécurité
+- Les accès adoptés sont exclus de tous les plans de suppression de la rotation (garde-fou en plus du préfixe `NA-`).
+
 ## [0.6.0] — 2026-12-06
 
 ### Ajouté
