@@ -2,7 +2,7 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 
-## [Non publié]
+## [0.7.0] — 2026-12-06
 
 ### Ajouté
 - **Accès existants importés comme profils** : les codes Keypad (avec leurs empreintes), comptes de l'appli, télécommandes
