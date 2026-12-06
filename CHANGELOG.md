@@ -4,9 +4,9 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Les notes sont rédigées en français ; chaque version porte un **résumé en anglais** (`> 🇬🇧`).
 *Notes are written in French; every version carries an English summary (`> 🇬🇧`).*
 
-## [Non publié]
+## [0.11.0] — 2026-12-06
 
-> 🇬🇧 **Unreleased — four primary-home features.** (1) **Children coming home**: pick the children and an expected return time per weekday with a grace
+> 🇬🇧 **Released 2026-12-06 — four primary-home features.** (1) **Children coming home**: pick the children and an expected return time per weekday with a grace
 > period; a return is recognised from their Keypad code, fingerprint, fob or app (or their presence as a fallback), fires `nuki_accesxa_child_home`
 > and a notification, and a single `nuki_accesxa_child_late` alert is sent when they are not home in time (days off skipped via an entity); *home today* /
 > *last return* entities per child. (2) **Lock when everyone has left**: after a configurable delay with family presence at zero, an unlocked lock is locked
@@ -15,7 +15,9 @@ Les notes sont rédigées en français ; chaque version porte un **résumé en a
 > administrator**, shown once in the card with copy / share, `NA-TMP-` name, automatic deletion at expiry, first-use notification, actionable "Create a 2 h
 > code" button from the doorbell blueprint. (4) **Vacation mode**: one switch per home suspends (never deletes) non-family profile codes and adopted Keypad codes except a
 > keep list, optional dates, preview + confirmation, exact restoration, badge, state kept across restarts, batched changes that respect the 5-per-hour guard. Options
-> UI, cards, 2 blueprints (🏠), FR/EN, tests and docs included. No code or name in states, attributes, events, logs, notifications or diagnostics. No release yet.
+> UI, cards, 2 blueprints (🏠), FR/EN, tests and docs included. No code or name in states, attributes, events, logs, notifications or diagnostics.
+> **Limits:** Nuki has no single-use code (short window + deletion at the first pass read from the log); a visitor's presence is an estimate; return times are shared by a
+> home's children; adopted accesses in vacation mode need the existing-authorizations option and follow the 5-changes-per-hour guard (large sets take hours).
 
 ### Ajouté
 

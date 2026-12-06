@@ -2,7 +2,7 @@
 
 ![Nuki Accès XA — banner](docs/images/banner.jpg)
 
-[![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz) [![Quality Scale self-assessment](https://img.shields.io/badge/Quality%20Scale%20(self--assessment)-44%20done%20%2F%204%20todo%20%2F%206%20exempt-blue)](custom_components/nuki_accesxa/quality_scale.yaml) [![Release](https://img.shields.io/github/v/release/XAV59213/nuki_accesxa?label=release)](https://github.com/XAV59213/nuki_accesxa/releases/latest) [![Downloads](https://img.shields.io/github/downloads/XAV59213/nuki_accesxa/total)](https://github.com/XAV59213/nuki_accesxa/releases) [![Hassfest](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/hassfest.yaml?branch=main&label=Hassfest&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/hassfest.yaml) [![HACS validation](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/validate.yaml?branch=main&label=HACS%20validation&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/validate.yaml) [![Tests](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/tests.yaml?branch=main&label=Tests&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/tests.yaml) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![Version](https://img.shields.io/badge/VERSION-0.10.1-blue)](CHANGELOG.md) [![Home Assistant](https://img.shields.io/badge/HOME%20ASSISTANT-%3E%3D2026.8.0-41BDF5.svg)](https://www.home-assistant.io) [![Discover my showcase](docs/badges/vitrine-badge-40.svg)](https://xav59213.github.io/forumdomotique/) [![GitHub Stars](https://img.shields.io/github/stars/XAV59213/nuki_accesxa?style=social)](https://github.com/XAV59213/nuki_accesxa/stargazers)
+[![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz) [![Quality Scale self-assessment](https://img.shields.io/badge/Quality%20Scale%20(self--assessment)-44%20done%20%2F%204%20todo%20%2F%206%20exempt-blue)](custom_components/nuki_accesxa/quality_scale.yaml) [![Release](https://img.shields.io/github/v/release/XAV59213/nuki_accesxa?label=release)](https://github.com/XAV59213/nuki_accesxa/releases/latest) [![Downloads](https://img.shields.io/github/downloads/XAV59213/nuki_accesxa/total)](https://github.com/XAV59213/nuki_accesxa/releases) [![Hassfest](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/hassfest.yaml?branch=main&label=Hassfest&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/hassfest.yaml) [![HACS validation](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/validate.yaml?branch=main&label=HACS%20validation&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/validate.yaml) [![Tests](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/tests.yaml?branch=main&label=Tests&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/tests.yaml) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![Version](https://img.shields.io/badge/VERSION-0.11.0-blue)](CHANGELOG.md) [![Home Assistant](https://img.shields.io/badge/HOME%20ASSISTANT-%3E%3D2026.8.0-41BDF5.svg)](https://www.home-assistant.io) [![Discover my showcase](docs/badges/vitrine-badge-40.svg)](https://xav59213.github.io/forumdomotique/) [![GitHub Stars](https://img.shields.io/github/stars/XAV59213/nuki_accesxa?style=social)](https://github.com/XAV59213/nuki_accesxa/stargazers)
 
 [![Buy Me A Coffee](https://img.buymeacoffee.com/button-api/?text=xav59213&emoji=&slug=xav59213&button_colour=5F7FFF&font_colour=ffffff&font_family=Cookie&outline_colour=000000&coffee_colour=FFDD00)](https://www.buymeacoffee.com/xav59213)
 
@@ -30,7 +30,7 @@
 **Home Assistant** integration to manage the **Nuki Keypad codes** of a **main residence** and of **rental properties**,
 with a **Nuki Smart Lock Pro (5th generation)** and a **Keypad 2 NFC**, through the Nuki Web API.
 
-**Current version:** 0.10.1 · Home Assistant **2026.8.0+** · MIT licence
+**Current version:** 0.11.0 · Home Assistant **2026.8.0+** · MIT licence
 
 > Independent project, not affiliated with Nuki Home Solutions. "Nuki" is a trademark of its owner.
 > Not tested with real locking operations: see [Verification status](#verification-status).
@@ -742,11 +742,11 @@ Nuki app.
 
 ## Verification status
 
-- Passing: 271 pure Python tests (`pytest`: modules, API client against a fake server, bilingual translations, cards
-  and blueprints), 31 tests with a **real Home Assistant** (`tests_ha`, simulated Nuki server and calendar: flows,
+- Passing: 319 pure Python tests (`pytest`: modules, API client against a fake server, bilingual translations, cards
+  and blueprints), 91 tests with a **real Home Assistant** (`tests_ha`, simulated Nuki server and calendar: flows,
   reauthentication, notifications and events, WebSocket, code reveal), `pyflakes`,
   `node --check` on the cards, JSON/YAML validity, privacy check.
-- Measured line coverage: 74% (Silver target: 95%, **not reached**); `mypy`: 113 errors, `strict-typing` still to do. `hassfest` and HACS validation run in CI.
+- Measured line coverage: 82% (Silver target: 95%, **not reached**); `mypy`: 124 errors, `strict-typing` still to do. `hassfest` and HACS validation run in CI.
 - Real actions on the lock (lock, unlock, create a code) have **only been exercised in simulation**.
 - The quality scale (`quality_scale.yaml`) is a **self-assessment**, not a certification.
 

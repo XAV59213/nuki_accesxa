@@ -177,7 +177,7 @@ SERVICE_MARK_CHILD: Final = "mark_child_home"
 
 CARD_URL_BASE: Final = "/nuki_accesxa_static"
 CARD_FILES: Final = ("nuki-accesxa-map-lib.js", "nuki-accesxa-card.js", "nuki-accesxa-calendar-card.js", "nuki-accesxa-map-card.js", "nuki-accesxa-history-card.js", "nuki-accesxa-overview-card.js")
-INTEGRATION_VERSION: Final = "0.10.1"
+INTEGRATION_VERSION: Final = "0.11.0"
 PROFILE_HISTORY_MAX: Final = 200
 IMPORTED_HISTORY_MAX: Final = 300
 
