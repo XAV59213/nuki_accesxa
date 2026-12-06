@@ -2,7 +2,7 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 
-## [Unreleased]
+## [0.5.0] — 2026-12-06
 
 ### Ajouté
 - **Détecteur de porte** (accessoire Nuki Door Sensor ou intégré au Smart Lock Pro 5) : `binary_sensor` porte
@@ -25,8 +25,6 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
   télécommande. L'ouverture de porte sans déverrouillage correspondant n'est pas alertée (souvent une sortie normale) :
   seul l'état « ouverte et verrouillée » l'est. Sur une installation déjà présente, le `binary_sensor` porte resté
   désactivé dans le registre des entités n'est pas réactivé automatiquement.
-
-## [0.4.0] — 2026-12-06
 
 ## [0.4.0] — 2026-12-06
 
