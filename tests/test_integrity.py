@@ -35,7 +35,7 @@ def test_manifest_version_matches_const():
 def test_hacs_json():
     hacs = json.loads((ROOT / "hacs.json").read_text())
     assert hacs["name"] == "Nuki Accès XA" and hacs["homeassistant"] == "2026.8.0"
-    assert not hacs.get("zip_release")  # aucune release n'existe encore
+    assert hacs.get("zip_release") is True and hacs.get("filename") == "nuki_accesxa.zip"
 
 
 def test_translations_in_sync():

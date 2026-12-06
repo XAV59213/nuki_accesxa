@@ -13,6 +13,8 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 - **Historique** des accès importés (journal Nuki par `authId`, ou avancement de `lastActiveDate`), dans la carte historique
   pour les administrateurs.
 - Option *Afficher les accès Nuki existants comme profils* (activée par défaut) ; carte : `show_imported`.
+- Installation HACS depuis le fichier `nuki_accesxa.zip` joint à chaque release (`zip_release`) : les téléchargements
+  sont comptés dans les statistiques GitHub.
 
 ### Sécurité
 - Les accès adoptés sont exclus de tous les plans de suppression de la rotation (garde-fou en plus du préfixe `NA-`).
