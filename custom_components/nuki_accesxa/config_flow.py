@@ -10,7 +10,7 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow, OptionsFlowWithReload
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import selector
+from homeassistant.helpers import entity_registry as er, selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.util import dt as dt_util
@@ -29,9 +29,10 @@ from .const import (
     DEFAULT_MARGIN_BEFORE, DEFAULT_PREFIX, DEFAULT_SCAN_INTERVAL, DOMAIN, NUKI_NAME_MAX,
     CONF_ADDRESS, CONF_LOCATION, CONF_PROFILES, CONF_RESIDENCE_TYPE, RESIDENCE_PRIMARY, RESIDENCE_RENTAL,
     CONF_ENABLE_OPENER, CONF_PROFILE_DEVICES, CONF_TURNOVER, CONF_WEBHOOK_ENABLED, CONF_WEBHOOK_SECRET,
-    CONF_NOTIFY_TARGETS, CONF_VACATION_KEEP,
+    CONF_NOTIFY_TARGETS, CONF_VACATION_KEEP, CONF_NIGHT_END, CONF_NIGHT_START, CONF_PHOTO_CAMERA, CONF_PHOTO_ENABLED,
+    CONF_PHOTO_SOURCE,
 )
-from . import care_options
+from . import care_options, photos_ha
 from .cleaning import parse_settings as parse_turnover, settings_to_dict as turnover_to_dict
 from .hygiene import shared_locks
 from .preview import render as render_preview, summarize as summarize_preview
@@ -397,7 +398,8 @@ class NukiAccesOptionsFlow(OptionsFlowWithReload):
     async def async_step_home_features_menu(self, user_input: dict[str, Any] | None = None) -> Any:
         return self.async_show_menu(
             step_id="home_features_menu",
-            menu_options=["care_children", "care_autolock", "care_temp", "care_vacation", "care_notify"],
+            menu_options=["care_children", "care_autolock", "care_temp", "care_vacation", "care_photo", "care_night", "care_report",
+                          "care_battery", "care_notify"],
             description_placeholders={"property": self._edit_prop()[CONF_PROP_NAME]})
 
     def _save_care(self, keys: tuple[str, ...], values: dict[str, Any]) -> Any:
@@ -438,6 +440,56 @@ class NukiAccesOptionsFlow(OptionsFlowWithReload):
         main = getattr(getattr(self.config_entry, "runtime_data", None), "main", None)
         keep = vacation_keep_options(main, current) if main else []
         return self.async_show_form(step_id="care_vacation", data_schema=care_options.vacation_schema(current, keep),
+                                    description_placeholders={"property": current[CONF_PROP_NAME]})
+
+    async def async_step_care_photo(self, user_input: dict[str, Any] | None = None) -> Any:
+        """Photo à chaque entrée : caméra (n'importe laquelle), délai, durée de conservation, source, stockage, confidentialité."""
+        current = self._edit_prop()
+        errors: dict[str, str] = {}
+        frigate = [e.entity_id for e in er.async_get(self.hass).entities.values()
+                   if e.platform == "frigate" and e.domain == "camera" and not e.disabled_by]
+        if user_input is not None:
+            values = care_options.photo_to_prop(user_input)
+            cam = values.get(CONF_PHOTO_CAMERA)
+            if values[CONF_PHOTO_ENABLED] and not cam:
+                errors["base"] = "photo_camera_required"
+            elif values[CONF_PHOTO_SOURCE] == "frigate" and not photos_ha.frigate_detected(self.hass, cam):
+                errors[CONF_PHOTO_SOURCE] = "frigate_not_detected"
+            else:
+                return self._save_care(care_options.PHOTO_KEYS, values)
+            current = {**current, **values}
+        return self.async_show_form(
+            step_id="care_photo", data_schema=care_options.photo_schema(current), errors=errors,
+            description_placeholders={"property": current[CONF_PROP_NAME], "frigate": str(len(frigate))})
+
+    async def async_step_care_night(self, user_input: dict[str, Any] | None = None) -> Any:
+        """Sécurité de nuit : fenêtre horaire, alerte des entrées de la famille, personnes silencieuses, porte ouverte trop longtemps."""
+        current = self._edit_prop()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            values = care_options.night_to_prop(user_input)
+            if values[CONF_NIGHT_START] == values[CONF_NIGHT_END]:
+                errors["base"] = "night_window_empty"
+            else:
+                return self._save_care(care_options.NIGHT_KEYS, values)
+            current = {**current, **values}
+        return self.async_show_form(step_id="care_night", data_schema=care_options.night_schema(current), errors=errors,
+                                    description_placeholders={"property": current[CONF_PROP_NAME]})
+
+    async def async_step_care_report(self, user_input: dict[str, Any] | None = None) -> Any:
+        """Bilan de la semaine : activé ou non, jour, heure, notification persistante."""
+        current = self._edit_prop()
+        if user_input is not None:
+            return self._save_care(care_options.REPORT_KEYS, care_options.report_to_prop(user_input))
+        return self.async_show_form(step_id="care_report", data_schema=care_options.report_schema(current),
+                                    description_placeholders={"property": current[CONF_PROP_NAME]})
+
+    async def async_step_care_battery(self, user_input: dict[str, Any] | None = None) -> Any:
+        """Batterie anticipée : rappel avant l'échéance et fenêtre de la tendance (la serrure garde le réglage de sa 1re maison)."""
+        current = self._edit_prop()
+        if user_input is not None:
+            return self._save_care(care_options.BATTERY_KEYS, care_options.battery_to_prop(user_input))
+        return self.async_show_form(step_id="care_battery", data_schema=care_options.battery_schema(current),
                                     description_placeholders={"property": current[CONF_PROP_NAME]})
 
     async def async_step_care_notify(self, user_input: dict[str, Any] | None = None) -> Any:

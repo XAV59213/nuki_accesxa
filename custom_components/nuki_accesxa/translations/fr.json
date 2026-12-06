@@ -120,7 +120,7 @@
           "remove_profile": "Supprimer un profil",
           "turnover": "Ménage entre séjours & appareils",
           "attach_calendar": "Rattacher un calendrier / une URL iCal",
-          "home_features": "Fonctions de la maison principale (enfants, verrouillage, codes temporaires, vacances)"
+          "home_features": "Fonctions de la maison principale (enfants, verrouillage, codes, vacances, photos, nuit, bilan, batterie)"
         }
       },
       "add_property": {
@@ -372,20 +372,24 @@
       },
       "home_features": {
         "title": "Fonctions de la maison principale",
-        "description": "Choisissez la maison principale à régler : retour des enfants, verrouillage automatique, codes temporaires, mode vacances et cibles des notifications.",
+        "description": "Choisissez la maison principale à régler : retour des enfants, verrouillage automatique, codes temporaires, mode vacances, photos, sécurité de nuit, bilan de la semaine, batterie et cibles des notifications.",
         "data": {
           "property": "Maison principale"
         }
       },
       "home_features_menu": {
         "title": "Maison principale — {property}",
-        "description": "Choisissez la fonction à régler. Les interrupteurs (verrouillage automatique, mode vacances) sont des entités ; les codes temporaires et les dates de vacances se gèrent dans la carte ou par action.",
+        "description": "Choisissez la fonction à régler. Les interrupteurs (verrouillage automatique, mode vacances, mode nuit) sont des entités ; les codes temporaires, les dates de vacances et le bilan se gèrent aussi dans la carte ou par action.",
         "menu_options": {
           "care_children": "Retour des enfants",
           "care_autolock": "Verrouillage quand tout le monde est parti",
           "care_temp": "Codes temporaires",
           "care_vacation": "Mode vacances",
-          "care_notify": "Cibles des notifications"
+          "care_notify": "Cibles des notifications",
+          "care_photo": "Photo à chaque entrée",
+          "care_night": "Sécurité de nuit",
+          "care_report": "Bilan de la semaine",
+          "care_battery": "Batterie anticipée"
         }
       },
       "care_children": {
@@ -442,6 +446,55 @@
         "data": {
           "notify_targets": "Services notify (ex. notify.mobile_app_telephone)"
         }
+      },
+      "care_photo": {
+        "title": "Photo à chaque entrée — {property}",
+        "description": "Prend une photo avec la caméra de votre choix à chaque entrée identifiée (profil, famille, code temporaire) et, la nuit, à une entrée non identifiée. Désactivé par défaut. Confidentialité : les photos sont rangées en privé (jamais dans /config/www), servies seulement aux utilisateurs connectés par un lien signé de courte durée, et supprimées à l'issue de la durée de conservation ; avec le stockage « média », elles apparaissent aussi dans le navigateur de médias pour tous les utilisateurs. Caméras Frigate détectées : {frigate}. Avec la source « Frigate », le dernier instantané d'objet récent de Frigate est utilisé s'il existe, sinon un instantané simple de la caméra.",
+        "data": {
+          "photo_enabled": "Prendre une photo à chaque entrée",
+          "photo_camera": "Caméra",
+          "photo_delay_s": "Délai après l'entrée (secondes)",
+          "photo_retention_days": "Durée de conservation",
+          "photo_source": "Source de l'image",
+          "photo_storage": "Stockage",
+          "photo_family": "Photographier aussi les entrées de la famille",
+          "photo_notify": "Joindre la photo à une notification"
+        },
+        "data_description": {
+          "photo_camera": "N'importe quelle caméra de Home Assistant (Frigate, Reolink, ONVIF, Freebox…).",
+          "photo_delay_s": "Attendre un peu pour que la personne soit dans le champ (0 à 30).",
+          "photo_notify": "Envoyée aux cibles de notification de la maison (l'appli mobile affiche l'image)."
+        }
+      },
+      "care_night": {
+        "title": "Sécurité de nuit — {property}",
+        "description": "Plage pendant laquelle l'interrupteur « Mode nuit » de cette maison protège la porte. Au début de la nuit : une serrure déverrouillée est verrouillée si la porte est fermée, une porte ouverte déclenche une alerte. L'intégration ne déverrouille jamais. Pendant la nuit, chaque entrée déclenche une alerte (qui, quand, photo si activée). Une porte ouverte trop longtemps déclenche une alerte critique (détecteur de porte requis).",
+        "data": {
+          "night_start": "Début de la nuit",
+          "night_end": "Fin de la nuit",
+          "night_door_open_min": "Alerte critique si la porte reste ouverte (minutes)",
+          "night_alert_family": "Alerter aussi pour les entrées de la famille",
+          "night_silent_persons": "Personnes silencieuses (pas d'alerte la nuit)",
+          "night_notify": "Envoyer des notifications"
+        }
+      },
+      "care_report": {
+        "title": "Bilan de la semaine — {property}",
+        "description": "Un résumé des 7 derniers jours : entrées par groupe et par profil, visites de soins faites et manquées, entrées hors créneau ou de nuit, codes temporaires et état des batteries. Uniquement des libellés de profils et des compteurs, jamais de codes ni de noms de voyageurs. Vous pouvez aussi l'envoyer à tout moment avec l'action « Envoyer le bilan de la semaine » ou depuis la carte.",
+        "data": {
+          "report_enabled": "Envoyer le bilan automatiquement",
+          "report_day": "Jour",
+          "report_time": "Heure",
+          "report_persistent": "Créer aussi une notification persistante"
+        }
+      },
+      "care_battery": {
+        "title": "Batterie anticipée — {property}",
+        "description": "Le niveau de batterie de la serrure est relevé dans le temps et les jours restants avant 15 % sont estimés (tendance linéaire). Un changement de pile ou une recharge repart d'une tendance neuve ; avec trop peu de données, l'estimation reste inconnue. Le Keypad ne donne dans l'API Nuki qu'un indicateur « critique » (pas de pourcentage) : il est signalé quand il est critique, sans prévision. Une serrure partagée entre plusieurs maisons utilise le réglage de sa première maison principale.",
+        "data": {
+          "battery_remind_days": "Rappel à l'avance (jours)",
+          "battery_window_days": "Fenêtre de la tendance (jours, 30 à 90)"
+        }
       }
     },
     "error": {
@@ -454,7 +507,10 @@
       "turnover_profile_required": "Choisissez le profil ménage.",
       "lock_shared": "Un autre logement utilise déjà l'une de ces serrures. Plusieurs logements sur une même serrure sont possibles (chacun garde ses propres codes), mais ne déclarez jamais deux fois le même séjour. Validez à nouveau pour confirmer.",
       "calendar_unreachable": "Source injoignable ou illisible : vérifiez le calendrier ou l'URL.",
-      "already_attached": "Cette source est déjà rattachée au logement."
+      "already_attached": "Cette source est déjà rattachée au logement.",
+      "photo_camera_required": "Choisissez une caméra pour prendre des photos.",
+      "frigate_not_detected": "Cette caméra ne vient pas de l'intégration Frigate : utilisez la source « Caméra ».",
+      "night_window_empty": "Le début et la fin de la nuit doivent être différents."
     },
     "abort": {
       "no_property": "Ajoutez d'abord un logement.",
@@ -673,6 +729,18 @@
       },
       "temp_codes": {
         "name": "Codes temporaires"
+      },
+      "weekly_report": {
+        "name": "Bilan de la semaine"
+      },
+      "entries_week": {
+        "name": "Entrées (7 jours)"
+      },
+      "battery_days_left": {
+        "name": "Batterie : jours restants (estimé)"
+      },
+      "battery_replace_date": {
+        "name": "Batterie : remplacement estimé"
       }
     },
     "switch": {
@@ -693,6 +761,9 @@
       },
       "vacation_mode": {
         "name": "Mode vacances"
+      },
+      "night_mode": {
+        "name": "Mode nuit"
       }
     },
     "button": {
@@ -1283,6 +1354,26 @@
           "description": "Entité personne d'un enfant suivi dans cette maison."
         }
       }
+    },
+    "send_weekly_report": {
+      "name": "Envoyer le bilan de la semaine",
+      "description": "Construit et envoie tout de suite le bilan des 7 derniers jours (notification, notification persistante si activée, événement). Uniquement des libellés et des compteurs. Sans maison : toutes les maisons principales.",
+      "fields": {
+        "property_id": {
+          "name": "Logement",
+          "description": "Identifiant de la maison principale. Vide = toutes les maisons principales."
+        }
+      }
+    },
+    "delete_entry_photos": {
+      "name": "Supprimer les photos d'entrées",
+      "description": "Supprime tout de suite toutes les photos d'entrées conservées (fichiers et références) d'une maison, ou de toutes. Réservé aux administrateurs.",
+      "fields": {
+        "property_id": {
+          "name": "Logement",
+          "description": "Identifiant de la maison principale. Vide = toutes les maisons."
+        }
+      }
     }
   },
   "issues": {
@@ -1347,6 +1438,14 @@
     "webhook_not_authorized": {
       "title": "Webhooks Nuki non autorisés",
       "description": "Nuki a refusé l'enregistrement du webhook : les webhooks décentralisés exigent une intégration Nuki Advanced API (scope OAuth webhook.decentral), qu'un simple jeton d'API n'a pas. Le sondage continue normalement. Désactivez l'option, ou collez un secret en mode manuel si vous avez enregistré le webhook ailleurs."
+    },
+    "battery_lock_critical": {
+      "title": "Batterie de la serrure critique (…{lock})",
+      "description": "La serrure …{lock} signale une batterie critique. Remplacez bientôt les piles (ou rechargez la batterie)."
+    },
+    "battery_keypad_critical": {
+      "title": "Batterie du Keypad critique (serrure …{lock})",
+      "description": "Le Keypad de la serrure …{lock} signale une batterie critique. Remplacez bientôt ses piles ; Nuki ne donne pas de pourcentage pour le Keypad."
     }
   },
   "exceptions": {
@@ -1463,6 +1562,12 @@
     },
     "vacation_ending": {
       "message": "Le mode vacances se termine (les accès sont en cours de rétablissement). Réessayez dans une minute."
+    },
+    "report_not_primary": {
+      "message": "Le bilan de la semaine n'est disponible que pour une maison principale."
+    },
+    "no_primary_home": {
+      "message": "Ajoutez d'abord une maison principale."
     }
   },
   "selector": {
@@ -1532,6 +1637,29 @@
         "2h": "2 heures",
         "4h": "4 heures",
         "day": "Toute la journée (24 h)"
+      }
+    },
+    "photo_retention": {
+      "options": {
+        "1": "1 jour",
+        "3": "3 jours",
+        "7": "7 jours",
+        "14": "14 jours",
+        "30": "30 jours",
+        "60": "60 jours",
+        "90": "90 jours"
+      }
+    },
+    "photo_source": {
+      "options": {
+        "camera": "Instantané de la caméra",
+        "frigate": "Instantané Frigate si disponible (repli : caméra)"
+      }
+    },
+    "photo_storage": {
+      "options": {
+        "config": "Dossier privé (recommandé)",
+        "media": "Dossier média (visible dans le navigateur de médias)"
       }
     }
   }

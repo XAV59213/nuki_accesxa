@@ -66,6 +66,7 @@ Les autres appareils du compte sont pris en charge : serrures Smart Lock 1/2/3/4
 | Nuki Opener | États (en ligne, Ring to Open, mode continu), **sonnerie** (avec suppression de sonnerie) depuis le journal, actions RTO / mode continu / gâche **derrière une option**, codes Keypad des profils sur l'Opener |
 | Temps réel (option) | Récepteur de **webhooks Nuki** signés (Nabu Casa ou URL externe), sondage allongé tant qu'ils arrivent ; exige une intégration **Nuki Advanced API** — voir [Temps réel](#temps-réel-webhooks-nuki) |
 | Blueprints | Batterie faible, message d'accueil (et **agent d'entretien** entre deux séjours), rappel de fin d'accès, tentatives Keypad refusées, nouvelle autorisation hors intégration, porte restée ouverte, porte ouverte alors que verrouillée, télécommande utilisée, **sonnerie Opener** |
+| Veille de la maison | **Photo à chaque entrée** (caméra au choix, Frigate facultatif, stockage privé), **sécurité de nuit**, **bilan de la semaine**, **batterie anticipée** (maison principale) — voir [Surveillance de la maison principale](#surveillance-de-la-maison-principale) |
 | Assist | Un capteur « Résumé (Assist) » avec une phrase prête à lire par la voix |
 | Sécurité | Jeton jamais journalisé, aucun nom de personne chez Nuki, diagnostics masqués, PIN lisible par un administrateur seulement |
 
@@ -261,6 +262,66 @@ plusieurs heures (la carte indique le délai estimé), sans jamais dépasser la 
 
 **Limites à connaître.** Nuki n'a **pas de code à usage unique** : « usage unique » = fenêtre courte + suppression au premier passage lu dans le journal (au rythme du sondage,
 presque en temps réel avec les webhooks). La présence d'une personne de passage est une **estimation**. Les horaires de retour sont **communs** aux enfants d'une maison.
+
+## Surveillance de la maison principale
+
+Quatre fonctions de veille, réservées aux **maisons principales** (Options → *Fonctions de la maison principale* : *Photo à chaque entrée*, *Sécurité de nuit*,
+*Bilan de la semaine*, *Batterie anticipée*). Tout est **désactivé par défaut** (sauf l'estimation de batterie, passive). Aucun code, aucun nom de voyageur ni nom Nuki
+n'apparaît dans les états, attributs, journaux, événements, notifications ou diagnostics : seuls les **libellés de profils** (Famille, Infirmière…) sont utilisés.
+
+![Photos, sécurité de nuit, bilan de la semaine et batterie anticipée — données fictives](docs/images/veille-photos-nuit-bilan-light.png)
+
+### Photo à chaque entrée
+
+Choisissez par maison **une caméra** (n'importe quelle entité `camera` de Home Assistant : Frigate, Reolink, ONVIF… ; Frigate n'est pas obligatoire) et un **délai** (2 s par défaut,
+pour laisser la personne entrer dans le champ). À chaque **entrée identifiée** (code ou empreinte d'un profil, membre de la famille, code temporaire, accès adopté ou télécommande liée),
+l'intégration prend un instantané, le range dans un **dossier privé** et :
+
+- joint la photo à la **notification** (application mobile : `data.image` + pièce jointe) ; une seule notification par entrée (la photo et l'alerte de nuit sont fusionnées) ;
+- affiche une **vignette** dans la carte *Historique* et dans l'activité de la carte principale (administrateurs seulement) ;
+- si l'intégration **Frigate** est présente et l'option *Source : Frigate* choisie, utilise l'instantané récent de l'entité `image` Frigate de la caméra (priorité à `person`),
+  **sinon** retombe sur `camera.snapshot`. Le **clip vidéo Frigate n'est pas repris** (instantané seulement).
+
+Réglages : activation (**désactivée par défaut**), caméra, délai, **conservation** (1, 3, 7, 14, 30, 60 ou 90 jours ; 7 par défaut), source, stockage, photographier aussi la famille, notification avec photo.
+Les entrées d'un accès **inconnu** (ni profil, ni code temporaire, ni accès adopté) ne sont photographiées que **de nuit**. Les séjours de voyageurs ne sont pas enregistrés.
+
+**Confidentialité des photos.**
+
+- Stockage **privé** : `<config>/nuki_accesxa_photos/` (jamais `/config/www`, donc jamais servi sans authentification) ou, au choix, `<média>/nuki_accesxa_photos/` — dans ce cas les
+  fichiers sont **visibles dans le navigateur de médias** de Home Assistant par ses utilisateurs.
+- Fichiers nommés par un **identifiant aléatoire** de 80 bits ; l'adresse `/api/nuki_accesxa/photo/<id>` **exige une authentification** Home Assistant, ou un **lien signé**
+  de courte durée (24 h dans les notifications, 60 min dans les cartes, réservé aux administrateurs). Aucune photo n'est accessible par une adresse publique sans jeton.
+- **Nettoyage automatique** selon la durée de conservation (balayage toutes les 30 min : photos expirées et fichiers orphelins) ; service `delete_entry_photos` pour tout effacer ;
+  les photos sont **supprimées** quand l'intégration est retirée. Les diagnostics n'indiquent que des **comptages**.
+- Pensez à l'information des personnes concernées (affichage, RGPD) : c'est à vous de la fournir.
+
+### Sécurité de nuit
+
+Un **interrupteur par maison** (*Mode nuit*, **désactivé par défaut**) et une **plage de nuit** (23:00 → 06:00 par défaut, passant minuit). Au **début de la nuit**, une seule fois par nuit :
+
+- serrure **déverrouillée** et porte **fermée** (ou sans détecteur de porte) → l'intégration **verrouille** (seule l'action *lock* est envoyée) ; échec → alerte ;
+- porte **ouverte** → alerte « porte ouverte » (la serrure n'est pas touchée) ;
+- **jamais de déverrouillage automatique**.
+
+Pendant la nuit : alerte pour **toute entrée** (qui, quand, photo si activée) ; la **famille** est facultative (option) et peut être **réduite au silence personne par personne**. Une alerte **critique**
+(iOS : niveau d'interruption *critical* ; Android : canal `alarm_stream`) est envoyée si la porte reste ouverte plus de **N minutes** (10 par défaut), **une fois par ouverture** — il faut pour cela un **détecteur de porte** Nuki.
+Événement `nuki_accesxa_night` (`entry`, `start_locked`, `start_door_open`, `start_lock_failed`, `door_open_critical`) et blueprint 🏠 *Sécurité de nuit* (lumière, sirène, caméra, message…).
+
+### Bilan de la semaine
+
+Jour et heure réglables (**dimanche 19:00** par défaut, **désactivé par défaut**) ; rattrapage le jour même si Home Assistant était arrêté. Le bilan couvre les 7 derniers jours : entrées par **groupe**
+(famille, soignants, amis, inconnu…) et par profil, **visites de soin** faites / prévues / manquées (un créneau n'est compté qu'une fois terminé, +30 min de grâce), entrées **hors créneau**, entrées **de nuit**, codes temporaires **créés**
+et **utilisés**, état de la **batterie**. Il est envoyé par notification (et, au choix, en **notification persistante**), publié par l'événement `nuki_accesxa_weekly_report`, résumé par les capteurs *Bilan de la semaine* (date d'envoi, attribut `report`)
+et *Entrées (7 jours)*, et affiché dans la carte principale (aperçu + bouton *Envoyer maintenant*). Service `send_weekly_report` (administrateur ; `property_id` facultatif) qui renvoie le bilan. **Libellés de profils et compteurs seulement.**
+
+### Batterie anticipée
+
+L'intégration conserve l'historique du **pourcentage de batterie de la serrure** (jusqu'à 120 jours ; pas de relevé pendant une charge) et estime par **régression linéaire** (fenêtre réglable de 30 à 90 jours, 60 par défaut)
+quand elle atteindra le **seuil de remplacement (15 %)**. Capteurs (diagnostic) *Batterie : jours restants (estimé)* et *Batterie : remplacement estimé* (date). Un **changement de pile** (remontée d'au moins 10 points) **remet la tendance à zéro** ;
+avec **moins de 5 relevés ou moins de 3 jours** de recul, ou sans baisse mesurable, l'état est **inconnu** (attribut `reason`). **Rappel** N jours avant (7 par défaut, au plus tous les 3 jours, événement `nuki_accesxa_battery_forecast`) et **réparation**
+Home Assistant quand la batterie est critique. Les réglages viennent de la première maison principale de la serrure.
+
+**Limite Keypad.** L'API Nuki ne donne **pas le pourcentage du Keypad**, seulement l'indicateur *critique* : il n'y a donc **pas d'estimation pour le Keypad**, seulement l'alerte (notification, réparation, pastille) quand il devient critique.
 
 ## Profils d'accès
 
@@ -511,6 +572,9 @@ attribue à l'autorisation concernée (`actor_name`, vide pour un non-administra
 | `binary_sensor` Ring to Open, Mode continu | Opener | état de l'Opener |
 | `switch` Ring to Open, Mode continu ; `button` Ouvrir (gâche électrique) | Opener | **uniquement si** l'option *Actions Opener* est activée |
 | `sensor` Webhooks Nuki | compte | diagnostic : `disabled`, `not_authorized`, `no_url`, `registered`, `active`, `manual`, `error` ; dernier message, compteurs |
+| `switch` Mode nuit | **maison principale** | active la sécurité de nuit (désactivé par défaut) ; attributs : plage, seuil de porte ouverte, dernier résultat |
+| `sensor` Bilan de la semaine ; `sensor` Entrées (7 jours) | **maison principale** | date du dernier bilan (attribut `report` : compteurs et libellés de profils) ; nombre d'entrées identifiées |
+| `sensor` Batterie : jours restants (estimé) ; Batterie : remplacement estimé | serrure (diagnostic) | estimation par régression ; inconnu tant que l'historique est trop court |
 
 ## Événements
 
@@ -534,6 +598,9 @@ attribue à l'autorisation concernée (`actor_name`, vide pour un non-administra
 | `nuki_accesxa_temp_code` | code temporaire (maison principale) | `type` : `created`, `used`, `used_deleted`, `expired`, `deleted` ; clé locale, jamais le code |
 | `nuki_accesxa_vacation` | mode vacances (maison principale) | `type` : `started` ou `ended` |
 | `nuki_accesxa_household_alert` | visite manquée ou passage hors créneau (maison principale) | `type`, logement, profil, créneau ; ni code, ni nom Nuki |
+| `nuki_accesxa_night` | sécurité de nuit (maison principale) | `type` : `entry`, `start_locked`, `start_door_open`, `start_lock_failed`, `door_open_critical` ; libellé de profil, heure, `photo` (booléen) ; ni code, ni nom |
+| `nuki_accesxa_weekly_report` | bilan de la semaine envoyé | logement, `report` (compteurs et libellés de profils) |
+| `nuki_accesxa_battery_forecast` | rappel de batterie à l'avance | serrure (4 derniers chiffres), `pct`, `days`, `date` |
 
 `location` contient `address`, `latitude`, `longitude` et `links` (`google_maps`, `waze`, `apple_maps`). Les événements ne contiennent
 **jamais** le code.
@@ -561,12 +628,14 @@ attribue à l'autorisation concernée (`actor_name`, vide pour un non-administra
 | `get_activity_log` / `list_authorizations` | lectures Nuki |
 | `create_keypad_code` / `update_authorization` / `delete_authorization` | gestion directe des autorisations |
 | `set_lock_config` | réglages de la serrure |
+| `send_weekly_report` | envoyer le bilan de la semaine maintenant et le renvoyer en réponse (maison principale, administrateur) |
+| `delete_entry_photos` | effacer toutes les photos d'entrée (une maison ou toutes) |
 
 Les services qui lisent ou écrivent un code sont **réservés aux administrateurs**.
 
 ## Blueprints
 
-Treize blueprints d'automatisation sont fournis dans [`blueprints/automation/nuki_accesxa/`](blueprints/automation/nuki_accesxa)
+Quatorze blueprints d'automatisation sont fournis dans [`blueprints/automation/nuki_accesxa/`](blueprints/automation/nuki_accesxa)
 (HACS n'installe pas les blueprints : importez-les par leur adresse). Chaque nom porte une étiquette : **🏠 Maison principale**, **🧳 Location** ou **🔑 Tous types**. Noms, descriptions et entrées sont bilingues, et chacun
 propose une entrée *Langue du message* (français par défaut).
 
@@ -585,6 +654,7 @@ propose une entrée *Langue du message* (français par défaut).
 | Porte ouverte alors que verrouillée | prévient d'un état inhabituel (porte forcée ou détecteur à recaler) | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Fdoor_locked_open.yaml) |
 | Télécommande utilisée | déclenche une scène, une arrivée ou une notification à l'usage d'un Fob | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Ffob_used.yaml) |
 | Sonnerie (Opener) | notification, carillon ou caméra quand ça sonne à l'interphone (option : seulement si la sonnerie est coupée ; option : bouton **Créer un code 2 h** sur la notification, maison principale) | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Fring.yaml) |
+| Sécurité de nuit | réagit à `nuki_accesxa_night` : lumière, sirène, caméra ou message au début de la nuit, à chaque entrée et si la porte reste ouverte | [![Importer](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2Fnight_security.yaml) |
 
 ## Exemples d'automatisations
 
@@ -661,6 +731,15 @@ location:
 ![Nuki Opener — données fictives](docs/images/opener-light.png)
 *Carte principale d'un Opener (données fictives) : Ring to Open actif, mode continu, dernière sonnerie (coupée), boutons
 d'action (option activée), pastille « Temps réel » des webhooks.*
+
+![Photos, nuit, bilan, batterie — données fictives](docs/images/veille-photos-nuit-bilan-light.png)
+*Carte principale (données fictives) : mode nuit, photo à chaque entrée, dernières entrées avec vignettes, bilan de la semaine et batterie anticipée.*
+
+![Historique avec photos — données fictives](docs/images/historique-photos-light.png)
+*Carte historique (données fictives) : une vignette pour chaque entrée photographiée (administrateurs).*
+
+![Surveillance — thème sombre, données fictives](docs/images/veille-photos-nuit-bilan-dark.png)
+*Même carte en thème sombre (données fictives).*
 
 ![Ménage entre séjours — données fictives](docs/images/menage-calendrier-light.png)
 *Carte calendrier (données fictives) : séjours en bandes et créneaux de ménage entre deux séjours en vert.*
@@ -741,11 +820,12 @@ supprimez-les dans l'application Nuki.
 - La carte utilise des services tiers (Leaflet via unpkg, tuiles OpenStreetMap) côté navigateur.
 - Pas d'ajout de code pour les serrures sans Keypad ; les jours/horaires sont ceux de l'API Nuki.
 - Les profils pilotés par un calendrier suivent l'événement en cours ou le prochain.
+- Veille : le **Keypad n'a pas de pourcentage** dans l'API Nuki (indicateur critique seulement, pas d'estimation) ; le **clip Frigate** n'est pas repris (instantané, sinon caméra) ; le verrouillage de nuit n'a lieu que **porte fermée** et ne déverrouille jamais ; l'alerte « porte ouverte trop longtemps » exige un détecteur de porte ; les photos sont **facultatives** et privées ; les séjours de voyageurs ne sont pas enregistrés.
 
 ## État de la vérification
 
-- Passent : 319 tests Python purs (`pytest` : modules, client API contre un faux serveur, bilinguisme des traductions,
-  des cartes et des blueprints), 91 tests avec un **vrai Home Assistant** (`tests_ha`, serveur Nuki et calendrier simulés :
+- Passent : 353 tests Python purs (`pytest` : modules, client API contre un faux serveur, bilinguisme des traductions,
+  des cartes et des blueprints), 124 tests avec un **vrai Home Assistant** (`tests_ha`, serveur Nuki et calendrier simulés :
   flux, réauthentification, notifications et événements, WebSocket, révélation des codes), `pyflakes`,
   `node --check` sur les cartes, validité JSON/YAML, contrôle de confidentialité.
 - Couverture de lignes mesurée : 82 % (objectif Silver : 95 %, **pas atteint**) ; `mypy` : 124 erreurs, `strict-typing` reste à faire. `hassfest` et la validation HACS tournent en CI.

@@ -98,6 +98,53 @@ CONF_VACATION_FAMILY: Final = "vacation_include_family"
 CONF_VACATION_NOTIFY: Final = "vacation_notify"
 VACATION_BATCH: Final = 8  # codes suspendus / rétablis par minute (le débit de l'API Nuki est ménagé)
 
+# 5) Photo à chaque entrée (facultatif, désactivé par défaut)
+CONF_PHOTO_ENABLED: Final = "photo_enabled"
+CONF_PHOTO_CAMERA: Final = "photo_camera"  # entité camera (n'importe laquelle : Frigate, Reolink, ONVIF…)
+CONF_PHOTO_DELAY: Final = "photo_delay_s"
+CONF_PHOTO_RETENTION: Final = "photo_retention_days"
+CONF_PHOTO_SOURCE: Final = "photo_source"  # camera | frigate (instantané Frigate s'il est disponible)
+CONF_PHOTO_STORAGE: Final = "photo_storage"  # config (dossier privé) | media (dossier média, via le navigateur de médias)
+CONF_PHOTO_FAMILY: Final = "photo_family"  # photographier aussi les entrées de la famille
+CONF_PHOTO_NOTIFY: Final = "photo_notify"  # notification avec la photo (sinon : photo seulement dans les cartes)
+PHOTO_SOURCES: Final = ("camera", "frigate")
+PHOTO_STORAGES: Final = ("config", "media")
+PHOTO_RETENTIONS: Final = (1, 3, 7, 14, 30, 60, 90)
+DEFAULT_PHOTO_DELAY: Final = 2
+DEFAULT_PHOTO_RETENTION: Final = 7
+PHOTO_MAX_BYTES: Final = 6_000_000
+PHOTO_DIR: Final = "nuki_accesxa_photos"
+PHOTO_URL: Final = "/api/nuki_accesxa/photo/{photo_id}"
+ENTRIES_MAX: Final = 1500  # entrées d'accès conservées (bilan, photos, historique)
+# 6) Sécurité de nuit
+CONF_NIGHT_START: Final = "night_start"
+CONF_NIGHT_END: Final = "night_end"
+CONF_NIGHT_FAMILY: Final = "night_alert_family"  # alerter aussi pour les entrées de la famille
+CONF_NIGHT_SILENT: Final = "night_silent_persons"  # personnes dont les entrées restent silencieuses la nuit
+CONF_NIGHT_OPEN_MIN: Final = "night_door_open_min"
+CONF_NIGHT_NOTIFY: Final = "night_notify"
+DEFAULT_NIGHT_START: Final = "23:00"
+DEFAULT_NIGHT_END: Final = "06:00"
+DEFAULT_NIGHT_OPEN_MIN: Final = 10
+# 7) Bilan de la semaine
+CONF_REPORT_ENABLED: Final = "report_enabled"
+CONF_REPORT_DAY: Final = "report_day"
+CONF_REPORT_TIME: Final = "report_time"
+CONF_REPORT_PERSISTENT: Final = "report_persistent"  # aussi une notification persistante dans Home Assistant
+DEFAULT_REPORT_DAY: Final = "sun"
+DEFAULT_REPORT_TIME: Final = "19:00"
+# 8) Batterie anticipée
+CONF_BATTERY_REMIND_DAYS: Final = "battery_remind_days"
+CONF_BATTERY_WINDOW: Final = "battery_window_days"
+DEFAULT_BATTERY_REMIND_DAYS: Final = 7
+DEFAULT_BATTERY_WINDOW: Final = 60
+BATTERY_REPLACE_PCT: Final = 15  # seuil de remplacement : « jours restants » = jusqu'à ce niveau
+BATTERY_JUMP_PCT: Final = 10  # une remontée d'au moins 10 points = pile changée ou rechargée : la tendance repart de là
+BATTERY_MIN_POINTS: Final = 5
+BATTERY_MIN_SPAN_DAYS: Final = 3.0
+BATTERY_MAX_DAYS: Final = 3650
+BATTERY_POINTS_MAX: Final = 700
+
 # Valeurs par défaut
 DEFAULT_PREFIX: Final = "NA-"
 DEFAULT_CHECKIN: Final = "16:00"
@@ -133,6 +180,9 @@ EVENT_INVALID_CODE: Final = "nuki_accesxa_invalid_code"
 EVENT_UNMANAGED_AUTH: Final = "nuki_accesxa_unmanaged_auth_created"
 EVENT_FOB_USED: Final = "nuki_accesxa_fob_used"
 EVENT_DOOR_LEFT_OPEN: Final = "nuki_accesxa_door_left_open"
+EVENT_NIGHT: Final = "nuki_accesxa_night"
+EVENT_WEEKLY_REPORT: Final = "nuki_accesxa_weekly_report"
+EVENT_BATTERY_FORECAST: Final = "nuki_accesxa_battery_forecast"
 EVENT_DOOR_LOCKED_OPEN: Final = "nuki_accesxa_door_locked_open"
 EVENT_RING: Final = "nuki_accesxa_ring"
 EVENT_FAMILY_PRESENCE: Final = "nuki_accesxa_family_presence"
@@ -174,6 +224,8 @@ SERVICE_TEMP_CREATE: Final = "create_temporary_code"
 SERVICE_TEMP_DELETE: Final = "delete_temporary_code"
 SERVICE_VACATION: Final = "set_vacation_mode"
 SERVICE_MARK_CHILD: Final = "mark_child_home"
+SERVICE_SEND_REPORT: Final = "send_weekly_report"
+SERVICE_DELETE_PHOTOS: Final = "delete_entry_photos"
 
 CARD_URL_BASE: Final = "/nuki_accesxa_static"
 CARD_FILES: Final = ("nuki-accesxa-map-lib.js", "nuki-accesxa-card.js", "nuki-accesxa-calendar-card.js", "nuki-accesxa-map-card.js", "nuki-accesxa-history-card.js", "nuki-accesxa-overview-card.js")

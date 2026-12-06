@@ -516,3 +516,15 @@ mark_child_home:
       selector:
         entity:
           domain: person
+send_weekly_report:
+  fields:
+    property_id:
+      required: false
+      selector:
+        text:
+delete_entry_photos:
+  fields:
+    property_id:
+      required: false
+      selector:
+        text:

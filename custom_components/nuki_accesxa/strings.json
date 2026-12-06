@@ -120,7 +120,7 @@
           "remove_profile": "Remove a profile",
           "turnover": "Cleaning between stays & devices",
           "attach_calendar": "Attach a calendar / iCal URL",
-          "home_features": "Primary home features (children, auto-lock, temporary codes, vacation)"
+          "home_features": "Primary home features (children, auto-lock, codes, vacation, photos, night, report, battery)"
         }
       },
       "add_property": {
@@ -372,20 +372,24 @@
       },
       "home_features": {
         "title": "Primary home features",
-        "description": "Choose the primary home to set up: children's return, auto-lock, temporary codes, vacation mode and notification targets.",
+        "description": "Choose the primary home to set up: children's return, auto-lock, temporary codes, vacation mode, photos, night security, weekly report, battery and notification targets.",
         "data": {
           "property": "Primary home"
         }
       },
       "home_features_menu": {
         "title": "Primary home — {property}",
-        "description": "Pick the feature to set up. The switches (auto-lock, vacation mode) are entities; temporary codes and vacation dates are handled in the card or with actions.",
+        "description": "Pick the feature to set up. The switches (auto-lock, vacation mode, night mode) are entities; temporary codes, vacation dates and the report can also be handled in the card or with actions.",
         "menu_options": {
           "care_children": "Children's return",
           "care_autolock": "Lock when everyone has left",
           "care_temp": "Temporary codes",
           "care_vacation": "Vacation mode",
-          "care_notify": "Notification targets"
+          "care_notify": "Notification targets",
+          "care_photo": "Photo at each entry",
+          "care_night": "Night security",
+          "care_report": "Weekly report",
+          "care_battery": "Battery forecast"
         }
       },
       "care_children": {
@@ -442,6 +446,55 @@
         "data": {
           "notify_targets": "notify services (e.g. notify.mobile_app_phone)"
         }
+      },
+      "care_photo": {
+        "title": "Photo at each entry — {property}",
+        "description": "Takes a snapshot with the camera of your choice at each identified entry (profile, family, temporary code) and, at night, at an unidentified entry. Off by default. Privacy: photos are stored privately (never in /config/www), served only to signed-in users with a short-lived signed link, and deleted after the retention period; with the 'media' storage they also appear in the media browser for every user. Frigate cameras detected: {frigate}. With the 'Frigate' source, the latest recent Frigate object snapshot is used when available, otherwise a plain camera snapshot.",
+        "data": {
+          "photo_enabled": "Take a photo at each entry",
+          "photo_camera": "Camera",
+          "photo_delay_s": "Delay after the entry (seconds)",
+          "photo_retention_days": "Retention",
+          "photo_source": "Image source",
+          "photo_storage": "Storage",
+          "photo_family": "Also photograph family entries",
+          "photo_notify": "Attach the photo to a notification"
+        },
+        "data_description": {
+          "photo_camera": "Any Home Assistant camera (Frigate, Reolink, ONVIF, Freebox…).",
+          "photo_delay_s": "Wait a little so that the person is in the frame (0 to 30).",
+          "photo_notify": "Sent to the home's notification targets (the companion app shows the image)."
+        }
+      },
+      "care_night": {
+        "title": "Night security — {property}",
+        "description": "Window during which the 'Night mode' switch of this home protects the door. At the start of the night: an unlocked lock is locked when the door is closed, an open door raises an alert. The integration never unlocks. During the night, each entry raises an alert (who, when, photo if enabled). A door open for too long raises a critical alert (door sensor required).",
+        "data": {
+          "night_start": "Night starts at",
+          "night_end": "Night ends at",
+          "night_door_open_min": "Critical alert if the door stays open (minutes)",
+          "night_alert_family": "Also alert for family entries",
+          "night_silent_persons": "Silent people (no alert at night)",
+          "night_notify": "Send notifications"
+        }
+      },
+      "care_report": {
+        "title": "Weekly report — {property}",
+        "description": "A summary of the last 7 days: entries per group and profile, care visits done and missed, entries out of the slot or at night, temporary codes and battery state. Only profile labels and counters, never codes or traveller names. You can also send it at any time with the 'Send the weekly report' action or from the card.",
+        "data": {
+          "report_enabled": "Send the report automatically",
+          "report_day": "Day",
+          "report_time": "Time",
+          "report_persistent": "Also create a persistent notification"
+        }
+      },
+      "care_battery": {
+        "title": "Battery forecast — {property}",
+        "description": "The lock battery level is recorded over time and the days left until 15 % are estimated (linear trend). A swap or a recharge restarts the trend; with too little data the estimate stays unknown. The Keypad only reports a 'critical' flag in the Nuki API (no percentage): it is alerted when critical, without a forecast. A lock shared by several homes uses the setting of its first primary home.",
+        "data": {
+          "battery_remind_days": "Remind this many days before (days)",
+          "battery_window_days": "Trend window (days, 30 to 90)"
+        }
       }
     },
     "error": {
@@ -454,7 +507,10 @@
       "turnover_profile_required": "Choose the cleaning profile.",
       "lock_shared": "Another property already uses one of these locks. Several properties on one lock are supported (each keeps its own codes), but never declare the same stay twice. Submit again to confirm.",
       "calendar_unreachable": "Source unreachable or unreadable: check the calendar or the URL.",
-      "already_attached": "This source is already attached to the property."
+      "already_attached": "This source is already attached to the property.",
+      "photo_camera_required": "Pick a camera to take photos.",
+      "frigate_not_detected": "This camera does not come from the Frigate integration: use the 'Camera' source.",
+      "night_window_empty": "The start and the end of the night must differ."
     },
     "abort": {
       "no_property": "Add a property first.",
@@ -673,6 +729,18 @@
       },
       "temp_codes": {
         "name": "Temporary codes"
+      },
+      "weekly_report": {
+        "name": "Weekly report"
+      },
+      "entries_week": {
+        "name": "Entries (7 days)"
+      },
+      "battery_days_left": {
+        "name": "Battery days left (estimated)"
+      },
+      "battery_replace_date": {
+        "name": "Battery replacement (estimated)"
       }
     },
     "switch": {
@@ -693,6 +761,9 @@
       },
       "vacation_mode": {
         "name": "Vacation mode"
+      },
+      "night_mode": {
+        "name": "Night mode"
       }
     },
     "button": {
@@ -1283,6 +1354,26 @@
           "description": "Person entity of a child tracked in this home."
         }
       }
+    },
+    "send_weekly_report": {
+      "name": "Send the weekly report",
+      "description": "Builds and sends the report of the last 7 days now (notification, persistent notification if enabled, event). Only labels and counters. Without a home, every primary home.",
+      "fields": {
+        "property_id": {
+          "name": "Property",
+          "description": "Primary home identifier. Empty = every primary home."
+        }
+      }
+    },
+    "delete_entry_photos": {
+      "name": "Delete the entry photos",
+      "description": "Deletes every stored entry photo now (files and references) for a home, or for all homes. Administrators only.",
+      "fields": {
+        "property_id": {
+          "name": "Property",
+          "description": "Primary home identifier. Empty = all homes."
+        }
+      }
     }
   },
   "issues": {
@@ -1347,6 +1438,14 @@
     "webhook_not_authorized": {
       "title": "Nuki webhooks not authorized",
       "description": "Nuki refused the webhook registration: decentral webhooks need a Nuki Advanced API integration (OAuth scope webhook.decentral), which a plain API token does not have. Polling keeps working. Turn the option off, or paste a secret in manual mode if you registered the webhook elsewhere."
+    },
+    "battery_lock_critical": {
+      "title": "Lock battery critical (…{lock})",
+      "description": "The lock …{lock} reports a critical battery. Replace the batteries (or recharge the battery pack) soon."
+    },
+    "battery_keypad_critical": {
+      "title": "Keypad battery critical (lock …{lock})",
+      "description": "The Keypad of the lock …{lock} reports a critical battery. Replace its batteries soon; Nuki gives no percentage for the Keypad."
     }
   },
   "exceptions": {
@@ -1463,6 +1562,12 @@
     },
     "vacation_ending": {
       "message": "Vacation mode is being ended (accesses are being restored). Try again in a minute."
+    },
+    "report_not_primary": {
+      "message": "The weekly report is only available for a primary home."
+    },
+    "no_primary_home": {
+      "message": "Add a primary home first."
     }
   },
   "selector": {
@@ -1532,6 +1637,29 @@
         "2h": "2 hours",
         "4h": "4 hours",
         "day": "All day (24 h)"
+      }
+    },
+    "photo_retention": {
+      "options": {
+        "1": "1 day",
+        "3": "3 days",
+        "7": "7 days",
+        "14": "14 days",
+        "30": "30 days",
+        "60": "60 days",
+        "90": "90 days"
+      }
+    },
+    "photo_source": {
+      "options": {
+        "camera": "Camera snapshot",
+        "frigate": "Frigate snapshot when available (fallback: camera)"
+      }
+    },
+    "photo_storage": {
+      "options": {
+        "config": "Private folder (recommended)",
+        "media": "Media folder (visible in the media browser)"
       }
     }
   }

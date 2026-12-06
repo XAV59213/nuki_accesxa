@@ -83,6 +83,12 @@
     },
     "mark_child_home": {
       "service": "mdi:home-account"
+    },
+    "send_weekly_report": {
+      "service": "mdi:file-chart-outline"
+    },
+    "delete_entry_photos": {
+      "service": "mdi:image-remove"
     }
   },
   "entity": {
@@ -213,6 +219,18 @@
       },
       "temp_codes": {
         "default": "mdi:key-clock"
+      },
+      "weekly_report": {
+        "default": "mdi:file-chart-outline"
+      },
+      "entries_week": {
+        "default": "mdi:door-open"
+      },
+      "battery_days_left": {
+        "default": "mdi:battery-clock-outline"
+      },
+      "battery_replace_date": {
+        "default": "mdi:battery-sync-outline"
       }
     },
     "binary_sensor": {
@@ -289,6 +307,13 @@
         "state": {
           "on": "mdi:palm-tree",
           "off": "mdi:home"
+        }
+      },
+      "night_mode": {
+        "default": "mdi:weather-night",
+        "state": {
+          "on": "mdi:shield-moon",
+          "off": "mdi:weather-night"
         }
       }
     },

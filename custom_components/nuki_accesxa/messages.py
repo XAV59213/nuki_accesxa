@@ -159,6 +159,70 @@ MESSAGES: dict[str, dict[str, str]] = {
 }
 
 
+_WATCH_FR: dict[str, str] = {
+    "who_unknown": "une personne non identifiée",
+    "entry_photo": "📷 {who} : entrée à {time} ({name}).",
+    "night_entry": "🌙 Entrée de nuit : {who} à {time} ({name}).",
+    "night_entry_unknown": "🌙 Entrée de nuit non identifiée à {time} ({name}), {method}.",
+    "night_started_locked": "🌙 Mode nuit ({name}) : la porte était déverrouillée, je l'ai verrouillée.",
+    "night_started_open": "🌙 Mode nuit ({name}) : la porte est ouverte, je ne peux pas la verrouiller. Merci de la fermer.",
+    "night_lock_failed": "🌙 Mode nuit ({name}) : verrouillage impossible (erreur Nuki).",
+    "night_door_critical": "🚨 {name} : la porte est ouverte depuis {minutes} min en pleine nuit.",
+    "m_keypad_code": "code Keypad", "m_fingerprint": "empreinte", "m_app": "appli", "m_fob": "télécommande",
+    "m_badge": "badge", "m_unknown": "méthode inconnue", "m_other": "autre méthode",
+    "report_title": "Bilan de la semaine : {name}",
+    "report_none": "Aucune entrée enregistrée cette semaine.",
+    "report_entries": "Entrées : {total} ({groups}).",
+    "report_g_family": "famille {n}", "report_g_carers": "soignants {n}", "report_g_friends": "amis {n}",
+    "report_g_services": "services {n}", "report_g_other": "autres {n}", "report_g_temp": "codes temporaires {n}",
+    "report_g_unknown": "non identifiées {n}",
+    "report_care": "Visites de soins : {done} faites sur {planned} prévues, {missed} manquée(s).",
+    "report_care_item": "{label} {done}/{planned}",
+    "report_flags": "Hors créneau : {outside}. De nuit : {night}.",
+    "report_temp": "Codes temporaires : {created} créé(s), {used} utilisé(s).",
+    "report_battery": "Batterie serrure …{lock} : {pct} %{eta}{keypad}.",
+    "report_eta": ", environ {days} j restants",
+    "report_keypad_critical": ", Keypad : critique",
+    "report_battery_unknown": "Batterie serrure …{lock} : inconnue.",
+    "battery_remind": "🔋 Serrure …{lock} : batterie à {pct} %, environ {days} jours restants (remplacement estimé le {date}).",
+    "battery_critical": "🪫 Serrure …{lock} : batterie critique, remplacez les piles.",
+    "keypad_battery_critical": "🪫 Keypad de la serrure …{lock} : batterie critique, remplacez les piles.",
+}
+
+_WATCH_EN: dict[str, str] = {
+    "who_unknown": "an unidentified person",
+    "entry_photo": "📷 {who}: entry at {time} ({name}).",
+    "night_entry": "🌙 Night entry: {who} at {time} ({name}).",
+    "night_entry_unknown": "🌙 Unidentified night entry at {time} ({name}), {method}.",
+    "night_started_locked": "🌙 Night mode ({name}): the door was unlocked, I locked it.",
+    "night_started_open": "🌙 Night mode ({name}): the door is open, I cannot lock it. Please close it.",
+    "night_lock_failed": "🌙 Night mode ({name}): locking failed (Nuki error).",
+    "night_door_critical": "🚨 {name}: the door has been open for {minutes} min in the middle of the night.",
+    "m_keypad_code": "Keypad code", "m_fingerprint": "fingerprint", "m_app": "app", "m_fob": "fob",
+    "m_badge": "badge", "m_unknown": "unknown method", "m_other": "other method",
+    "report_title": "Weekly report: {name}",
+    "report_none": "No entry recorded this week.",
+    "report_entries": "Entries: {total} ({groups}).",
+    "report_g_family": "family {n}", "report_g_carers": "carers {n}", "report_g_friends": "friends {n}",
+    "report_g_services": "services {n}", "report_g_other": "other {n}", "report_g_temp": "temporary codes {n}",
+    "report_g_unknown": "unidentified {n}",
+    "report_care": "Care visits: {done} done out of {planned} planned, {missed} missed.",
+    "report_care_item": "{label} {done}/{planned}",
+    "report_flags": "Outside the slot: {outside}. At night: {night}.",
+    "report_temp": "Temporary codes: {created} created, {used} used.",
+    "report_battery": "Lock battery …{lock}: {pct}%{eta}{keypad}.",
+    "report_eta": ", about {days} days left",
+    "report_keypad_critical": ", Keypad: critical",
+    "report_battery_unknown": "Lock battery …{lock}: unknown.",
+    "battery_remind": "🔋 Lock …{lock}: battery at {pct}%, about {days} days left (replacement expected on {date}).",
+    "battery_critical": "🪫 Lock …{lock}: battery critical, replace the batteries.",
+    "keypad_battery_critical": "🪫 Keypad of lock …{lock}: battery critical, replace the batteries.",
+}
+
+MESSAGES["fr"].update(_WATCH_FR)
+MESSAGES["en"].update(_WATCH_EN)
+
+
 def norm_lang(lang: Any) -> str:
     return "fr" if str(lang or "").lower().startswith("fr") else "en"
 
@@ -186,3 +250,36 @@ def short_date(lang: Any, value: date | datetime) -> str:
     if norm_lang(lang) == "fr":
         return f"{value:%d/%m}"
     return f"{value.day} {value:%b}"
+
+
+def method_label(lang: Any, method: str | None) -> str:
+    return tr(lang, f"m_{method}") if method and f"m_{method}" in MESSAGES["en"] else tr(lang, "m_unknown")
+
+
+def weekly_text(lang: Any, report: dict[str, Any], name: str) -> tuple[str, str]:
+    """Titre et corps du bilan de la semaine : compteurs et libellés de profils, jamais de code ni de nom Nuki."""
+    lines: list[str] = []
+    if not report.get("total"):
+        lines.append(tr(lang, "report_none"))
+    else:
+        groups = ", ".join(
+            tr(lang, f"report_g_{g}", n=n) for g, n in (report.get("groups") or {}).items() if n)
+        lines.append(tr(lang, "report_entries", total=report["total"], groups=groups))
+    care = report.get("care") or []
+    if care:
+        t = report.get("care_totals") or {}
+        item = "; ".join(tr(lang, "report_care_item", label=c["label"], done=c["done"], planned=c["planned"]) for c in care)
+        lines.append(tr(lang, "report_care", done=t.get("done", 0), planned=t.get("planned", 0), missed=t.get("missed", 0))
+                     + f" ({item})")
+    lines.append(tr(lang, "report_flags", outside=report.get("outside", 0), night=report.get("night", 0)))
+    temp = report.get("temp") or {}
+    if temp.get("created") or temp.get("used"):
+        lines.append(tr(lang, "report_temp", created=temp.get("created", 0), used=temp.get("used", 0)))
+    for b in report.get("batteries") or []:
+        if b.get("pct") is None:
+            lines.append(tr(lang, "report_battery_unknown", lock=b.get("lock", "")))
+            continue
+        eta = tr(lang, "report_eta", days=int(b["days"])) if b.get("days") is not None else ""
+        keypad = tr(lang, "report_keypad_critical") if b.get("keypad_critical") else ""
+        lines.append(tr(lang, "report_battery", lock=b.get("lock", ""), pct=b["pct"], eta=eta, keypad=keypad))
+    return tr(lang, "report_title", name=name), "\n".join(lines)

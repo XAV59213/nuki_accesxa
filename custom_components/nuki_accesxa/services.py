@@ -30,15 +30,15 @@ from .authz import (
 )
 from .codes import generate_code
 from .const import (
-    AUTH_PROPAGATION_INTERVAL, AUTH_PROPAGATION_TIMEOUT, DOMAIN, KEYPAD_CODE_LIMIT,
+    AUTH_PROPAGATION_INTERVAL, AUTH_PROPAGATION_TIMEOUT, DOMAIN, KEYPAD_CODE_LIMIT, RESIDENCE_PRIMARY,
     SERVICE_CLEANUP, SERVICE_CREATE_CODE, SERVICE_DELETE_AUTH, SERVICE_GET_CODE, SERVICE_GET_LOG,
     SERVICE_LIST_AUTHS, SERVICE_LOCK_ACTION, SERVICE_REFRESH, SERVICE_REGENERATE, SERVICE_SET_CONFIG,
     SERVICE_SYNC, SERVICE_UPDATE_AUTH, SERVICE_ACCESS_INFO, SERVICE_CREATE_PROFILE, SERVICE_UPDATE_PROFILE,
     SERVICE_DELETE_PROFILE, SERVICE_EXTEND_PROFILE, SERVICE_SET_PROFILE_ENABLED, SERVICE_LIST_PROFILES, SERVICE_PROFILE_HISTORY,
     SERVICE_LINK_FOB, SERVICE_OPENER_ACTION, SERVICE_REVEAL_CODE, CONF_ENABLE_OPENER, SERVICE_ADOPT_AUTH,
-    SERVICE_TEMP_CREATE, SERVICE_TEMP_DELETE, SERVICE_VACATION, SERVICE_MARK_CHILD, TEMP_DURATIONS,
+    SERVICE_TEMP_CREATE, SERVICE_TEMP_DELETE, SERVICE_VACATION, SERVICE_MARK_CHILD, SERVICE_SEND_REPORT, SERVICE_DELETE_PHOTOS, TEMP_DURATIONS,
 )
-from . import children_ha, tempcodes_ha, vacation_ha
+from . import children_ha, photos_ha, report_ha, tempcodes_ha, vacation_ha
 from .data import NukiConfigEntry
 from .imported import auth_id_of
 from .lockcfg import ADVANCED_FIELDS, CONFIG_FIELDS, ConfigValidationError, validate
@@ -169,6 +169,7 @@ SCHEMA_VACATION = vol.Schema({
     vol.Optional("dry_run", default=False): cv.boolean,
 })
 SCHEMA_MARK_CHILD = vol.Schema({vol.Required("property_id"): cv.string, vol.Required("person"): cv.entity_id})
+SCHEMA_PROPERTY_OPT = vol.Schema({vol.Optional("property_id"): cv.string})
 
 
 def _error(key: str, **placeholders: str) -> HomeAssistantError:
@@ -474,6 +475,27 @@ def async_setup_services(hass: HomeAssistant) -> None:
         entry = _entry_for_property(hass, call.data["property_id"])
         await _guard(hass, entry, children_ha.async_mark_home(entry.runtime_data.main, call.data["property_id"], call.data["person"]))
 
+    async def send_report(call: ServiceCall) -> dict[str, Any]:
+        if call.data.get("property_id"):
+            entry = _entry_for_property(hass, call.data["property_id"])
+            targets = [(entry.runtime_data.main, call.data["property_id"])]
+        else:
+            targets = [(e.runtime_data.main, p["id"]) for e in _entries(hass) for p in e.runtime_data.main.properties
+                       if e.runtime_data.main.residence_type(p) == RESIDENCE_PRIMARY]
+        if not targets:
+            raise _error("no_primary_home")
+        reports = [await report_ha.async_send(main, pid, manual=True) for main, pid in targets]
+        return {"reports": [{"property_id": r["property_id"], "title": r["title"], "message": r["message"], "report": r["report"]}
+                            for r in reports]}
+
+    async def delete_photos(call: ServiceCall) -> dict[str, Any]:
+        mains = [_entry_for_property(hass, call.data["property_id"]).runtime_data.main] if call.data.get("property_id") \
+            else [e.runtime_data.main for e in _entries(hass)]
+        removed = 0
+        for main in mains:
+            removed += await photos_ha.async_purge_all(main, call.data.get("property_id"))
+        return {"deleted": removed}
+
     async def list_profiles(call: ServiceCall) -> dict[str, Any]:
         out: dict[str, Any] = {}
         for entry in _entries(hass):
@@ -540,3 +562,5 @@ def async_setup_services(hass: HomeAssistant) -> None:
     reg(SERVICE_TEMP_DELETE, temp_delete, SCHEMA_TEMP_DELETE)
     reg(SERVICE_VACATION, vacation, SCHEMA_VACATION, SupportsResponse.OPTIONAL)
     reg(SERVICE_MARK_CHILD, mark_child, SCHEMA_MARK_CHILD)
+    reg(SERVICE_SEND_REPORT, send_report, SCHEMA_PROPERTY_OPT, SupportsResponse.OPTIONAL)
+    reg(SERVICE_DELETE_PHOTOS, delete_photos, SCHEMA_PROPERTY_OPT, SupportsResponse.OPTIONAL)

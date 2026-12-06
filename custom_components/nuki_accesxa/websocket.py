@@ -14,7 +14,7 @@ from homeassistant.util import dt as dt_util
 
 from .authz import auth_status
 from .codes import reservation_key
-from . import autolock_ha, children_ha, tempcodes_ha, vacation_ha
+from . import autolock_ha, battery_ha, children_ha, entries_ha, night_ha, photos_ha, report_ha, tempcodes_ha, vacation_ha
 from .const import (
     CONF_LOCKS, CONF_PROP_ID, CONF_PROP_NAME, CONF_RETURN_SCHEDULE, CONF_VACATION_KEEP, DOMAIN, KEYPAD_CODE_LIMIT,
     PROFILE_HISTORY_MAX, RESIDENCE_PRIMARY, TEMP_DURATIONS,
@@ -68,12 +68,32 @@ def _recent(event: dict[str, Any], is_admin: bool) -> dict[str, Any]:
     return event if is_admin else {**event, "actor_name": None}
 
 
-def _care(hass: HomeAssistant, main: Any, prop: dict[str, Any], is_admin: bool) -> dict[str, Any]:
+def _recent_with_photo(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, main: Any, lock_id: str, event: dict[str, Any],
+) -> dict[str, Any]:
+    """Entrée d'activité + vignette (lien signé) si une photo a été prise pour cet événement."""
+    out = _recent(event, connection.user.is_admin)
+    if connection.user.is_admin and event.get("log_id"):
+        photos = entries_ha.photo_map(main)
+        for prop in main.properties_of_lock(lock_id):
+            photo = photos.get(entries_ha.log_key(lock_id, event["log_id"], prop[CONF_PROP_ID]))
+            if photo:
+                return {**out, "photo_url": _photo_url(hass, connection, photo)}
+    return out
+
+
+def _photo_url(hass: HomeAssistant, connection: websocket_api.ActiveConnection, photo_id: str | None) -> str | None:
+    """Lien signé (1 h) vers une photo d'entrée : administrateurs seulement ; jamais une URL permanente."""
+    return photos_ha.signed_url(hass, photo_id, 60) if photo_id and connection.user.is_admin else None
+
+
+def _care(hass: HomeAssistant, main: Any, prop: dict[str, Any], connection: websocket_api.ActiveConnection) -> dict[str, Any]:
     """Fonctions de la maison principale pour les cartes : enfants, verrouillage auto, codes temporaires, vacances.
 
     Aucun code, aucun nom Nuki. Les libellés (enfants, codes temporaires, accès à garder) sont locaux à Home Assistant ;
     la liste des accès adoptés n'est donnée qu'aux administrateurs.
     """
+    is_admin = connection.user.is_admin
     pid = prop[CONF_PROP_ID]
     registry = er.async_get(hass)
     vac = vacation_ha.status(main, prop)
@@ -86,9 +106,21 @@ def _care(hass: HomeAssistant, main: Any, prop: dict[str, Any], is_admin: bool) 
         "temp_codes": tempcodes_ha.temp_list(main, pid),
         "temp_durations": list(TEMP_DURATIONS),
         "vacation": vac,
+        "night": night_ha.status(main, prop),
+        "photo": {
+            "enabled": photos_ha.enabled(prop), "camera": prop.get("photo_camera") if is_admin else None,
+            "retention_days": photos_ha.retention_days(prop), "source": prop.get("photo_source", "camera"),
+            "frigate": photos_ha.frigate_detected(hass, prop.get("photo_camera")),
+            "storage": prop.get("photo_storage", "config"), "notify": bool(prop.get("photo_notify", True)),
+        },
+        "report": {**report_ha.status(main, prop), "preview": report_ha.build(main, prop),
+                   "last": ((main._stored.get("report") or {}).get(pid) or {}).get("last")},
+        "entries": [{**{k: v for k, v in e.items() if k != "photo"}, "photo_url": _photo_url(hass, connection, e.get("photo"))}
+                    for e in entries_ha.recent_entries(main, pid, 25)],
         "entities": {
             "auto_lock": registry.async_get_entity_id("switch", DOMAIN, f"{pid}_auto_lock"),
             "vacation": registry.async_get_entity_id("switch", DOMAIN, f"{pid}_vacation_mode"),
+            "night_mode": registry.async_get_entity_id("switch", DOMAIN, f"{pid}_night_mode"),
         },
     }
 
@@ -124,7 +156,7 @@ def ws_overview(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
                 "residence_type": main.residence_type(p),
                 "household": main.household(pid) if main.residence_type(p) == RESIDENCE_PRIMARY else None,
                 "location": main.location_of(p),
-                "care": _care(hass, main, p, connection.user.is_admin) if main.residence_type(p) == RESIDENCE_PRIMARY else None,
+                "care": _care(hass, main, p, connection) if main.residence_type(p) == RESIDENCE_PRIMARY else None,
                 "profiles": [_profile(v) for v in ((main.data or {}).get(pid).profiles if (main.data or {}).get(pid) else [])],
                 "imported": main.imported_view(pid) if connection.user.is_admin else [],
                 "persons": sorted({m["entity"] for v in ((main.data or {}).get(pid).profiles if (main.data or {}).get(pid) else [])
@@ -143,7 +175,8 @@ def ws_overview(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
             locks[lock_id] = {
                 "snapshot": st.snapshot if st else {}, "optimistic": bool(st and st.optimistic),
                 "door_opened_at": opened, "door_open_minutes": open_minutes,
-                "recent": [_recent(e, connection.user.is_admin) for e in (st.recent[:15] if st else [])],
+                "recent": [_recent_with_photo(hass, connection, main, lock_id, e) for e in (st.recent[:15] if st else [])],
+                "battery": battery_ha.lock_view(main, lock_id, st.snapshot if st else {}),
                 "auths": ({"total": summary["total"], "by_type": summary["by_type"], "managed": summary["managed"],
                            "by_category": summary["by_category"], "existing": summary["existing"],
                            "keypad_codes": summary["keypad_codes"], "limit": KEYPAD_CODE_LIMIT} if summary else None),
@@ -303,11 +336,19 @@ def ws_profile_history(hass: HomeAssistant, connection: websocket_api.ActiveConn
                 profiles += [{"id": r["id"], "label": r["label"], "kind": r["kind"] or "imported", "imported": True,
                               "property_id": prop[CONF_PROP_ID], "property_name": prop[CONF_PROP_NAME]}
                              for r in main.imported_view(prop[CONF_PROP_ID])]
-        events += main.activity_journal(
+        journal = main.activity_journal(
             msg.get("property_id"), profile_id=msg.get("profile_id"), limit=PROFILE_HISTORY_MAX,
             include_door=msg.get("include_door", True), include_fob=msg.get("include_fob", True),
             include_imported=connection.user.is_admin,
         )
+        if connection.user.is_admin:  # vignettes : photos prises à l'entrée (liens signés, administrateurs seulement)
+            photos = entries_ha.photo_map(main)
+            for ev in journal:
+                pids = [ev["property_id"]] if ev.get("property_id") else list(ev.get("property_ids") or [])
+                photo = next((photos[k] for pid in pids if (k := f"{pid}@{ev.get('date')}") in photos), None)
+                if photo:
+                    ev["photo_url"] = _photo_url(hass, connection, photo)
+        events += journal
     events.sort(key=lambda e: e.get("date") or "", reverse=True)
     connection.send_result(msg["id"], {"events": events[:limit], "profiles": profiles})
 

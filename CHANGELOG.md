@@ -4,6 +4,42 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Les notes sont rédigées en français ; chaque version porte un **résumé en anglais** (`> 🇬🇧`).
 *Notes are written in French; every version carries an English summary (`> 🇬🇧`).*
 
+## [Non publié]
+
+> 🇬🇧 **Unreleased — four primary-home watch features** (all optional, off by default, labels and counters only, never a code or a name).
+> (1) **Photo on every entry**: pick any Home Assistant camera (Frigate optional) and a delay; on each identified entry a snapshot is stored in a private folder with automatic retention
+> (1–90 days), attached to the notification (companion app image), and shown as a thumbnail in the *History* card and the main card activity. Served only through an authenticated view or short-lived
+> signed links (never `/config/www`); Frigate snapshot when available, otherwise `camera.snapshot`; the Frigate clip is not supported. (2) **Night security**: a per-home switch and window; at the start of the night
+> the door is locked if it is unlocked and closed (never unlocked), or a "door open" alert is sent; alerts on every night entry (who, when, photo; family optional, silenceable per person) and a critical alert when the door
+> stays open more than N minutes; `nuki_accesxa_night` event and a 🏠 blueprint. (3) **Weekly report**: configurable day/time (Sunday 19:00), entries per group/profile, care visits done/planned/missed, out-of-hours and night
+> entries, temporary codes created/used, battery; notification, optional persistent notification, event, sensors, `send_weekly_report` service and a card section. (4) **Predictive battery**: linear-regression estimate of the
+> lock's remaining days and replacement date over 30–90 days, reset on a battery swap, unknown with too little data; reminder N days before and a repair when critical. **The Keypad API gives only a critical flag (no percentage), so there is no Keypad estimate.**
+
+### Ajouté
+
+- **Photo à chaque entrée** (maison principale, option, désactivée par défaut) : caméra au choix (toute entité `camera`, Frigate non obligatoire) et délai ; à chaque entrée identifiée (profil, famille, code temporaire, accès adopté,
+  télécommande liée ; un accès inconnu seulement de nuit), instantané rangé dans un **dossier privé** (`<config>/nuki_accesxa_photos`, ou le dossier média au choix), **conservation** de 1 à 90 jours avec balayage automatique,
+  jointe à la notification (`data.image`), **vignettes** dans l'historique et l'activité de la carte principale (administrateurs). Accès par une vue **authentifiée** ou un **lien signé** de courte durée, jamais par une adresse publique ;
+  instantané **Frigate** s'il est disponible, sinon `camera.snapshot`. Service `delete_entry_photos` ; photos supprimées au retrait de l'intégration.
+- **Sécurité de nuit** : interrupteur *Mode nuit* par maison (désactivé par défaut), plage (23:00–06:00) ; au début de la nuit, **verrouille** si la serrure est déverrouillée et la porte fermée (**jamais de déverrouillage**) ou alerte
+  « porte ouverte » ; alerte à chaque entrée de nuit (qui, quand, photo ; famille facultative et silencieuse par personne) ; alerte **critique** si la porte reste ouverte plus de N minutes (détecteur de porte requis) ;
+  événement `nuki_accesxa_night` ; blueprint 🏠 *Sécurité de nuit* (quatorze blueprints au total).
+- **Bilan de la semaine** : jour et heure réglables (dimanche 19:00), entrées par groupe et par profil, visites de soin faites / prévues / manquées, entrées hors créneau et de nuit, codes temporaires créés et utilisés, batterie ;
+  notification, notification persistante facultative, événement `nuki_accesxa_weekly_report`, capteurs *Bilan de la semaine* et *Entrées (7 jours)*, service `send_weekly_report`, section dans la carte principale.
+- **Batterie anticipée** : historique du pourcentage de la serrure, régression linéaire sur 30 à 90 jours, capteurs *jours restants (estimé)* et *remplacement estimé*, remise à zéro au changement de pile, inconnu avec trop peu de données ;
+  rappel N jours avant (événement `nuki_accesxa_battery_forecast`) et réparation « batterie critique » (serrure et Keypad).
+- Options → *Fonctions de la maison principale* : *Photo à chaque entrée*, *Sécurité de nuit*, *Bilan de la semaine*, *Batterie anticipée* ; cartes (principale, historique, vue d'ensemble : pastilles nuit, photos, batterie) ;
+  français et anglais complets ; diagnostics : comptages seulement (caméra et personnes silencieuses masquées).
+- Tests : règles pures (`tests/test_homewatch.py`) et banc Home Assistant (`tests_ha/test_ha_watch.py` : entrées, photos, vue authentifiée, rétention, nuit, bilan, batterie, options, confidentialité).
+- Captures (données fictives) : `docs/images/veille-photos-nuit-bilan-light.png`, `…-dark.png`, `historique-photos-light.png`.
+
+### Limites
+
+- Le **Keypad** n'a pas de pourcentage dans l'API Nuki : seul l'indicateur *critique* est suivi (pas d'estimation pour le Keypad).
+- Le **clip vidéo Frigate** n'est pas repris : instantané Frigate, sinon `camera.snapshot`.
+- Le verrouillage de nuit n'a lieu que **porte fermée** et ne déverrouille jamais ; l'alerte « porte ouverte trop longtemps » exige un détecteur de porte.
+- Les photos sont **facultatives** ; le stockage « média » les rend visibles dans le navigateur de médias de Home Assistant. Les séjours de voyageurs ne sont pas enregistrés ; les réglages de batterie viennent de la première maison principale de la serrure.
+
 ## [0.11.0] — 2026-12-06
 
 > 🇬🇧 **Released 2026-12-06 — four primary-home features.** (1) **Children coming home**: pick the children and an expected return time per weekday with a grace

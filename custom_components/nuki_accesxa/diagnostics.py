@@ -22,6 +22,8 @@ TO_REDACT = {
     "actor_name", "fingerprint_names", "email_masked", "account_user_id", "accountUserId", "fingerprints", "profile_key",
     # maison principale : enfants, services de notification, accès à garder, entités de jour off (noms et appareils personnels)
     CONF_NOTIFY_TARGETS, CONF_CHILD_MEMBERS, CONF_VACATION_KEEP, CONF_RETURN_SKIP, CONF_RETURN_WORKDAY, "return_schedule",
+    # photos, nuit, bilan : caméra choisie et personnes silencieuses (entités personnelles)
+    "photo_camera", "night_silent_persons",
 }
 
 
@@ -52,6 +54,12 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: NukiCon
         "locks": lock_info,
         "account": dict(locks.account),
         "known_auth_counts": {k: len(v) for k, v in (main._stored.get("known_auth_ids") or {}).items()},
+        "watch": {
+            "entries": len(main._stored.get("entries") or []),
+            "photos": sum(1 for e in (main._stored.get("entries") or []) if e.get("photo")),
+            "battery_points": {k[-4:]: len(v.get("points") or []) for k, v in (main._stored.get("battery") or {}).items()},
+            "reports_sent": len(main._stored.get("report") or {}),
+        },
         "imported": {"adoptions": len(main.adoptions), "history": len(main._stored.get("imported_history") or [])},
         "invalid_attempt_counts": {k: len(v) for k, v in (main._stored.get("invalid_attempts") or {}).items()},
         "update_interval": {"main": str(main.update_interval), "locks": str(locks.update_interval)},

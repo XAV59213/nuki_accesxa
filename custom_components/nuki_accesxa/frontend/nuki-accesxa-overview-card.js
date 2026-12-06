@@ -6,7 +6,7 @@ const NOC_I18N = {
   fr: {
     title: "Nuki Accès XA", loading: "Chargement…", error: "Erreur", no_property: "Aucun logement configuré.",
     tab_homes: "Logements", tab_status: "Statut",
-    care: { vac: "Vacances", vac_to: "jusqu'au {d}", late: "{n} pas encore rentré(s)", home_all: "Enfants rentrés", expected: "{n} attendu(s)", autolock: "Verrouillage auto", autolock_on: "activé", autolock_off: "désactivé", temp: "{n} code(s) temporaire(s)" },
+    care: { vac: "Vacances", vac_to: "jusqu'au {d}", late: "{n} pas encore rentré(s)", home_all: "Enfants rentrés", expected: "{n} attendu(s)", autolock: "Verrouillage auto", autolock_on: "activé", autolock_off: "désactivé", temp: "{n} code(s) temporaire(s)", night: "Mode nuit", night_on: "activé", photo: "Photos", photo_days: "{n} j", bat: "Batterie ≈ {n} j", bat_keypad: "Keypad : batterie critique" },
     hh: { home: "À la maison", nobody: "Personne", unknown: "Inconnu", last_open: "Dernière ouverture", never: "jamais", missed: "visite non constatée", family: "Famille", carers: "Soignants", friends: "Amis", services: "Services", other: "Autres", n: "{n} personne(s)", badge_primary: "Maison principale", badge_rental: "Location", sec_primary: "Maison principale", sec_rental: "Locations" },
     occupied: "Occupé", free: "Libre", primary: "Maison principale", until: "jusqu'au", nights: "nuit(s)",
     arrival: "Prochaine arrivée", departure: "Départ", none: "—", in_days: "dans {n} j", today: "aujourd'hui", tomorrow: "demain",
@@ -30,7 +30,7 @@ const NOC_I18N = {
   en: {
     title: "Nuki Accès XA", loading: "Loading…", error: "Error", no_property: "No property configured.",
     tab_homes: "Properties", tab_status: "Status",
-    care: { vac: "Vacation", vac_to: "until {d}", late: "{n} not home yet", home_all: "Children home", expected: "{n} expected", autolock: "Auto-lock", autolock_on: "on", autolock_off: "off", temp: "{n} temporary code(s)" },
+    care: { vac: "Vacation", vac_to: "until {d}", late: "{n} not home yet", home_all: "Children home", expected: "{n} expected", autolock: "Auto-lock", autolock_on: "on", autolock_off: "off", temp: "{n} temporary code(s)", night: "Night mode", night_on: "on", photo: "Photos", photo_days: "{n} d", bat: "Battery ≈ {n} d", bat_keypad: "Keypad: battery critical" },
     hh: { home: "At home", nobody: "Nobody", unknown: "Unknown", last_open: "Last opening", never: "never", missed: "visit not seen", family: "Family", carers: "Carers", friends: "Friends", services: "Services", other: "Other", n: "{n} people", badge_primary: "Primary home", badge_rental: "Rental", sec_primary: "Primary home", sec_rental: "Rentals" },
     occupied: "Occupied", free: "Vacant", primary: "Primary home", until: "until", nights: "night(s)",
     arrival: "Next arrival", departure: "Departure", none: "—", in_days: "in {n} d", today: "today", tomorrow: "tomorrow",
@@ -197,6 +197,14 @@ class NukiAccesXaOverviewCard extends HTMLElement {
       chips.push(`<span class="chip ${al.enabled ? "free" : ""}"><ha-icon icon="mdi:lock-clock"></ha-icon>${nocEsc(C.autolock)} · ${al.enabled ? C.autolock_on : C.autolock_off}</span>`);
       const tc = (c.temp_codes || []).filter((x) => x.status === "active" || x.status === "pending").length;
       if (tc) chips.push(`<span class="chip"><ha-icon icon="mdi:key-clock"></ha-icon>${nocEsc(nocFill(C.temp, { n: tc }))}</span>`);
+      if (c.night && c.night.enabled) chips.push(`<span class="chip free"><ha-icon icon="mdi:weather-night"></ha-icon>${nocEsc(C.night)} · ${C.night_on}${c.night.in_night ? ` · ${nocEsc(c.night.start)}–${nocEsc(c.night.end)}` : ""}</span>`);
+      if (c.photo && c.photo.enabled) chips.push(`<span class="chip"><ha-icon icon="mdi:camera-outline"></ha-icon>${nocEsc(C.photo)} · ${nocEsc(nocFill(C.photo_days, { n: c.photo.retention_days }))}</span>`);
+      for (const id of p.locks || []) {
+        const b = ((this._ov && this._ov.locks) || {})[id]?.battery;
+        if (!b) continue;
+        if (b.days != null && b.days <= 30) chips.push(`<span class="chip ${b.days <= 7 ? "bad" : "warn"}"><ha-icon icon="mdi:battery-clock-outline"></ha-icon>${nocEsc(nocFill(C.bat, { n: Math.round(b.days) }))}</span>`);
+        if (b.keypad_critical) chips.push(`<span class="chip bad"><ha-icon icon="mdi:battery-alert-variant-outline"></ha-icon>${nocEsc(C.bat_keypad)}</span>`);
+      }
       care = `<div class="pr">${chips.join("")}</div>`;
     }
     const act = (p.profiles || []).filter((x) => x.status === "active");

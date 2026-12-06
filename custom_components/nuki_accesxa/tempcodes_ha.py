@@ -23,6 +23,7 @@ from .const import (
     API_PAUSE, AUTH_PROPAGATION_INTERVAL, AUTH_PROPAGATION_TIMEOUT, CONF_PROP_ID, CONF_PROP_NAME, CONF_TEMP_NOTIFY_USE, DOMAIN,
     EVENT_TEMP_CODE, KEYPAD_CODE_SOFT_LIMIT, RESIDENCE_PRIMARY,
 )
+from .homewatch import parse_dt as _parse
 from .homecare import clean_label, parse_duration, temp_purge_reason, temp_view, temp_window
 from .messages import tr
 from .notify_ha import notify_home
@@ -100,6 +101,7 @@ async def async_create(
     except NukiApiError:
         await async_delete(main, key, quiet=True)  # annule ce qui a pu être créé
         raise
+    note_created(main, property_id, now)
     main.hass.bus.async_fire(EVENT_TEMP_CODE, {
         "type": "created", "property_id": property_id, "property_name": prop[CONF_PROP_NAME], "key": key,
         "valid_until": until.isoformat(), "single_use": bool(single_use)})
@@ -195,3 +197,16 @@ async def async_note_use(main: NukiLocationCoordinator, key: str, when: datetime
                                        name=prop[CONF_PROP_NAME]))
     main.async_update_listeners()
     return True
+
+
+def note_created(main: NukiLocationCoordinator, pid: str, when: datetime) -> None:
+    """Trace (sans libellé) d'un code temporaire créé, pour le bilan de la semaine."""
+    log = main._stored.setdefault("watch_log", {}).setdefault("temp_created", [])
+    log.append([pid, when.isoformat()])
+    cutoff = when - timedelta(days=100)
+    log[:] = [x for x in log if (_parse(x[1]) or when) >= cutoff][-500:]
+
+
+def created_count(main: NukiLocationCoordinator, pid: str, since: datetime) -> int:
+    return sum(1 for p, t in (main._stored.get("watch_log") or {}).get("temp_created", [])
+               if p == pid and (_parse(t) or since) >= since)

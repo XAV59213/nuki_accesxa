@@ -56,19 +56,31 @@ def _duration_label(lang: str, minutes: str) -> str:
 
 def notify_home(
     main: NukiLocationCoordinator, prop: dict[str, Any], message: str, *, buttons: list[dict[str, str]] | None = None,
-    tag: str | None = None,
+    tag: str | None = None, image: str | None = None, critical: bool = False, title: str | None = None,
 ) -> None:
-    """Envoie ``message`` aux cibles de la maison ; les boutons ne sont envoyés qu'aux services ``mobile_app_*``."""
+    """Envoie ``message`` aux cibles de la maison ; boutons, image et alerte critique : services ``mobile_app_*`` seulement.
+
+    ``image`` est un chemin Home Assistant signé et à durée courte (jamais une URL publique) ; ``critical`` demande
+    une alerte prioritaire (iOS : alerte critique ; Android : canal d'alarme, remise immédiate).
+    """
     hass = main.hass
     for service in targets_of(main, prop):
         domain, _, name = service.partition(".")
-        payload: dict[str, Any] = {"title": "Nuki Accès XA", "message": message}
-        if name.startswith("mobile_app_") and (buttons or tag):
+        payload: dict[str, Any] = {"title": title or "Nuki Accès XA", "message": message}
+        if name.startswith("mobile_app_") and (buttons or tag or image or critical):
             data: dict[str, Any] = {}
             if buttons:
                 data["actions"] = buttons
             if tag:
                 data["tag"] = tag
+            if image:
+                data["image"] = image
+                data["attachment"] = {"url": image, "content-type": "jpeg"}
+            if critical:
+                data["push"] = {"interruption-level": "critical", "sound": {"name": "default", "critical": 1, "volume": 1.0}}
+                data["ttl"] = 0
+                data["priority"] = "high"
+                data["channel"] = "alarm_stream"
             payload["data"] = data
         hass.async_create_task(_call(hass, domain, name, payload))
 

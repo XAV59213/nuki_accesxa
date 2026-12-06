@@ -13,7 +13,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .api import NukiApiError
-from . import autolock_ha, vacation_ha
+from . import autolock_ha, night_ha, vacation_ha
 from .const import CONF_ENABLE_OPENER, CONF_PROP_ID, CONF_PROP_NAME, DOMAIN, RESIDENCE_PRIMARY
 from .entity import LockEntityBase
 from .lock_coordinator import NukiLockCoordinator
@@ -33,7 +33,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: NukiConfigEntry, async_a
     async_add_entities(
         cls(main, p[CONF_PROP_ID], p[CONF_PROP_NAME])
         for p in main.properties if main.residence_type(p) == RESIDENCE_PRIMARY
-        for cls in (AutoLockSwitch, VacationSwitch)
+        for cls in (AutoLockSwitch, VacationSwitch, NightModeSwitch)
     )
     if main.manage_existing:
         _setup_existing_switches(entry, async_add_entities)
@@ -197,6 +197,38 @@ class AutoLockSwitch(PropertyEntity, SwitchEntity):
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         await autolock_ha.async_set_enabled(self.coordinator, self._property_id, False)
+
+
+class NightModeSwitch(PropertyEntity, SwitchEntity):
+    """Sécurité de nuit (désactivée par défaut) : verrouille au début de la nuit (porte fermée), alerte les entrées et la porte ouverte.
+
+    Ne déverrouille jamais. La fenêtre, la famille, les personnes silencieuses et la durée critique se règlent dans les options.
+    """
+
+    _attr_translation_key = "night_mode"
+
+    def __init__(self, coordinator: NukiLocationCoordinator, property_id: str, name: str) -> None:
+        super().__init__(coordinator, property_id, name)
+        self._attr_unique_id = f"{property_id}_night_mode"
+
+    @property
+    def is_on(self) -> bool:
+        return night_ha.is_enabled(self.coordinator, self._property_id)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        prop = self.coordinator.prop_by_id(self._property_id)
+        if prop is None:
+            return None
+        st = night_ha.status(self.coordinator, prop)
+        return {"in_night": st["in_night"], "start": st["start"], "end": st["end"],
+                "door_open_minutes": st["door_open_minutes"], "last_result": st["last_result"]}
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await night_ha.async_set_enabled(self.coordinator, self._property_id, True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await night_ha.async_set_enabled(self.coordinator, self._property_id, False)
 
 
 class VacationSwitch(PropertyEntity, SwitchEntity):

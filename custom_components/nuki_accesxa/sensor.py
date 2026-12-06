@@ -10,14 +10,14 @@ from typing import Any
 from homeassistant.components.sensor import (
     SensorDeviceClass, SensorEntity, SensorEntityDescription, SensorStateClass,
 )
-from homeassistant.const import EntityCategory, PERCENTAGE
+from homeassistant.const import EntityCategory, PERCENTAGE, UnitOfTime
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
-from . import tempcodes_ha
+from . import battery_ha, report_ha, tempcodes_ha
 from .children_ha import child_entities, child_view, slug_of
 from .const import CONF_LOCKS, CONF_PROP_ID, CONF_PROP_NAME, DOMAIN, KEYPAD_CODE_LIMIT, NAME, RESIDENCE_PRIMARY, RESIDENCE_RENTAL
 from .data import NukiConfigEntry
@@ -45,7 +45,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: NukiConfigEntry, async_a
         if main.residence_type(p) == RESIDENCE_PRIMARY:  # famille et visiteurs : pas de séjours ni d'occupation voyageur
             entities += [
                 FamilyPresenceSensor(main, pid, name), LastOpenedBySensor(main, pid, name), LastOpenedAtSensor(main, pid, name),
-                TempCodesSensor(main, pid, name),
+                TempCodesSensor(main, pid, name), WeeklyReportSensor(main, pid, name), EntriesWeekSensor(main, pid, name),
             ]
         else:
             entities += [
@@ -59,6 +59,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: NukiConfigEntry, async_a
         entities += [AuthCategorySensor(locks, main, lock_id, d) for d in AUTH_CATEGORY_SENSORS]
         entities.append(AssistSummarySensor(locks, main, lock_id))
         entities.append(DoorOpenedAtSensor(locks, main, lock_id))
+        entities += [BatteryDaysSensor(locks, main, lock_id), BatteryReplaceDateSensor(locks, main, lock_id)]
         entities += [LockJsonSensor(locks, lock_id, d) for d in LOCK_JSON_SENSORS]
     for p in main.properties:
         entities += [ProfileStatusSensor(main, p[CONF_PROP_ID], p[CONF_PROP_NAME], prof.id, prof.label) for prof in main.profiles_of(p)]
@@ -143,6 +144,123 @@ class TempCodesSensor(PropertyEntity, SensorEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         live = self._live()
         return {"next_expiry": min((v["valid_until"] for v in live), default=None)}
+
+
+class WeeklyReportSensor(PropertyEntity, SensorEntity):
+    """Dernier bilan de la semaine envoyé (date) ; le contenu est dans les attributs (libellés de profils et compteurs)."""
+
+    _attr_translation_key = "weekly_report"
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    def __init__(self, coordinator: Any, property_id: str, name: str) -> None:
+        super().__init__(coordinator, property_id, name)
+        self._attr_unique_id = f"{property_id}_weekly_report"
+        self._unrecorded_attributes = frozenset({"report"})
+
+    def _rec(self) -> dict[str, Any]:
+        return (self.coordinator._stored.get("report") or {}).get(self._property_id, {})
+
+    @property
+    def native_value(self) -> datetime | None:
+        raw = self._rec().get("last_sent")
+        return dt_util.parse_datetime(raw) if raw else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        prop = self.coordinator.prop_by_id(self._property_id)
+        if prop is None:
+            return None
+        return {**report_ha.status(self.coordinator, prop), "report": self._rec().get("last")}
+
+
+class EntriesWeekSensor(PropertyEntity, SensorEntity):
+    """Entrées identifiées sur 7 jours glissants (groupes, hors créneau, nuit dans les attributs ; aucun nom)."""
+
+    _attr_translation_key = "entries_week"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    def __init__(self, coordinator: Any, property_id: str, name: str) -> None:
+        super().__init__(coordinator, property_id, name)
+        self._attr_unique_id = f"{property_id}_entries_week"
+
+    def _report(self) -> dict[str, Any] | None:
+        prop = self.coordinator.prop_by_id(self._property_id)
+        return report_ha.build(self.coordinator, prop) if prop is not None else None
+
+    @property
+    def native_value(self) -> int | None:
+        rep = self._report()
+        return rep["total"] if rep else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        rep = self._report()
+        if rep is None:
+            return None
+        return {"groups": rep["groups"], "outside_slot": rep["outside"], "night": rep["night"],
+                "care": rep["care_totals"], "temporary_codes": rep["temp"]}
+
+
+class _BatteryForecastSensor(LockEntityBase, SensorEntity):
+    """Base : estimation d'autonomie de la serrure (le Keypad n'a que l'indicateur « critique », pas de pourcentage)."""
+
+    def __init__(self, coordinator: NukiLockCoordinator, main: Any, lock_id: str, key: str) -> None:
+        super().__init__(coordinator, lock_id)
+        self._main = main
+        self._attr_unique_id = f"lock_{lock_id}_{key}"
+        self._attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(self._main.async_add_listener(self.async_write_ha_state))
+
+    @property
+    def available(self) -> bool:
+        st = self.lock_state
+        return super().available and st is not None and st.snapshot.get("battery_pct") is not None
+
+    def _view(self) -> dict[str, Any]:
+        st = self.lock_state
+        return battery_ha.lock_view(self._main, self._lock_id, st.snapshot if st else {})
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        v = self._view()
+        est = battery_ha.forecast(self._main, self._lock_id)
+        return {"reason": v["reason"], "battery_pct": v["pct"], "samples": v["points"], "trend_per_day": est["slope_per_day"],
+                "battery_swap_detected": v["swap"], "replace_at_pct": v["threshold"],
+                "keypad_battery_critical": v["keypad_critical"]}
+
+
+class BatteryDaysSensor(_BatteryForecastSensor):
+    """Jours restants estimés avant le niveau de remplacement (inconnu tant que les relevés sont trop peu nombreux)."""
+
+    _attr_translation_key = "battery_days_left"
+    _attr_device_class = SensorDeviceClass.DURATION
+    _attr_native_unit_of_measurement = UnitOfTime.DAYS
+    _attr_suggested_display_precision = 0
+
+    def __init__(self, coordinator: NukiLockCoordinator, main: Any, lock_id: str) -> None:
+        super().__init__(coordinator, main, lock_id, "battery_days_left")
+
+    @property
+    def native_value(self) -> float | None:
+        return self._view()["days"]
+
+
+class BatteryReplaceDateSensor(_BatteryForecastSensor):
+    """Date estimée de remplacement des piles (horodatage)."""
+
+    _attr_translation_key = "battery_replace_date"
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    def __init__(self, coordinator: NukiLockCoordinator, main: Any, lock_id: str) -> None:
+        super().__init__(coordinator, main, lock_id, "battery_replace_date")
+
+    @property
+    def native_value(self) -> datetime | None:
+        raw = self._view()["date"]
+        return dt_util.parse_datetime(raw) if raw else None
 
 
 def _setup_fob_sensors(entry: NukiConfigEntry, locks: NukiLockCoordinator, async_add_entities: AddConfigEntryEntitiesCallback) -> None:

@@ -82,7 +82,20 @@ const NAC_I18N = {
       vac_family: "Suspendre aussi les codes de la famille", vac_keep: "Accès à garder", vac_keep_none: "Aucun accès à choisir.", vac_next: "Continuer", vac_preview_t: "Confirmer le mode vacances", vac_confirm: "Activer",
       vac_prev: "{p} code(s) de profil et {a} accès adopté(s) seront suspendus (désactivés, pas supprimés) ; {k} accès gardé(s).", vac_guard: "Les accès adoptés sont limités à 5 modifications par heure : comptez environ {h} h pour tous les suspendre.",
       vac_skipped: "{n} accès adopté(s) ne seront pas touchés : activez la gestion des accès existants dans les options.", vac_end_t: "Terminer le mode vacances ?", vac_end_d: "Les accès suspendus par le mode vacances seront rétablis exactement comme avant.",
-      vac_sum: "{n} suspendu(s) · {k} gardé(s)", vac_wait: "{n} en attente de la limite horaire", vac_from_to: "du {a} au {b}", loading: "Un instant…", error: "Erreur",
+      vac_sum: "{n} suspendu(s) · {k} gardé(s)", vac_wait: "{n} en attente de la limite horaire", vac_from_to: "du {a} au {b}", loading: "Un instant…",
+      watch: "Surveillance de la maison", night: "Mode nuit", night_on: "Activé", night_off: "Désactivé", night_win: "de {a} à {b}",
+      night_in: "La nuit est en cours", night_out: "Hors de la nuit", night_note: "Verrouille au début de la nuit si la porte est fermée, alerte les entrées et la porte restée ouverte plus de {n} min. Ne déverrouille jamais.",
+      photo: "Photo à chaque entrée", photo_on: "Activée", photo_off: "Désactivée", photo_days: "conservée {n} j", photo_frigate: "Frigate détecté",
+      photo_note: "Facultatif. Photos privées, liens signés de courte durée, supprimées après la durée de conservation (réservées aux administrateurs ici).",
+      entries_t: "Dernières entrées", entries_none: "Aucune entrée enregistrée pour l'instant.", entry_night: "Nuit", entry_outside: "Hors créneau", entry_unknown: "Non identifiée", entry_photo: "Photo de l'entrée",
+      grp: { family: "Famille", carers: "Soignants", friends: "Amis", services: "Services", other: "Autres", temp: "Codes temporaires", unknown: "Non identifiées" },
+      report_t: "Bilan de la semaine", report_on: "Automatique", report_off: "Manuel", report_at: "{d} à {t}", report_last: "Dernier envoi : {t}", report_never: "Aucun envoi pour l'instant",
+      report_send: "Envoyer le bilan maintenant", report_ok: "Bilan envoyé.", rp_entries: "{n} entrée(s) sur 7 jours", rp_care: "Visites de soins : {d} faites sur {p}, {m} manquée(s)",
+      rp_flags: "Hors créneau : {o} · De nuit : {n}", rp_temp: "Codes temporaires : {c} créé(s), {u} utilisé(s)",
+      bat_t: "Batterie anticipée", bat_days: "≈ {n} j restants", bat_date: "Remplacement estimé le {d}", bat_critical: "Batterie critique",
+      bat_keypad_crit: "Keypad : batterie critique", bat_keypad_ok: "Keypad : indicateur seul (Nuki ne donne pas de pourcentage)",
+      bat_why: { no_data: "Pas encore de relevé", few_points: "Estimation en cours : trop peu de relevés", short_span: "Estimation en cours : trop peu de recul", flat: "Aucune baisse mesurable", low: "Niveau de remplacement atteint" },
+      bat_swap: "Pile changée : la tendance repart de zéro", error: "Erreur",
     },
     ed: { show_auth_tab: "Onglet Autorisations (administrateurs)", title: "Titre", property: "Logement", lock: "Serrure", auto: "Automatique", show_buttons: "Boutons de commande", show_stay: "Séjour", show_activity: "Journal d'activité", show_profiles: "Intervenants", show_care: "Fonctions maison principale (enfants, verrouillage, code temporaire, vacances)", show_household: "Vue de la maison (famille et visiteurs)", show_imported: "Accès Nuki existants (profils importés)", show_map: "Section carte (repliable)", show_battery: "Batterie et état", activity_count: "Entrées d'activité", accent_color: "Couleur d'accent", language: "Langue" },
   },
@@ -165,7 +178,20 @@ const NAC_I18N = {
       vac_family: "Also suspend the family's codes", vac_keep: "Access to keep", vac_keep_none: "No access to choose from.", vac_next: "Continue", vac_preview_t: "Confirm vacation mode", vac_confirm: "Turn on",
       vac_prev: "{p} profile code(s) and {a} adopted access(es) will be suspended (disabled, not deleted); {k} kept.", vac_guard: "Adopted accesses are limited to 5 changes per hour: allow about {h} h to suspend them all.",
       vac_skipped: "{n} adopted access(es) will not be touched: enable existing-access management in the options.", vac_end_t: "End vacation mode?", vac_end_d: "Accesses suspended by vacation mode will be restored exactly as before.",
-      vac_sum: "{n} suspended · {k} kept", vac_wait: "{n} waiting for the hourly limit", vac_from_to: "from {a} to {b}", loading: "One moment…", error: "Error",
+      vac_sum: "{n} suspended · {k} kept", vac_wait: "{n} waiting for the hourly limit", vac_from_to: "from {a} to {b}", loading: "One moment…",
+      watch: "Home watch", night: "Night mode", night_on: "On", night_off: "Off", night_win: "from {a} to {b}",
+      night_in: "The night is on", night_out: "Outside the night", night_note: "Locks at the start of the night when the door is closed, alerts on entries and on a door left open for more than {n} min. Never unlocks.",
+      photo: "Photo at each entry", photo_on: "On", photo_off: "Off", photo_days: "kept {n} d", photo_frigate: "Frigate detected",
+      photo_note: "Optional. Private photos, short-lived signed links, deleted after the retention period (administrators only here).",
+      entries_t: "Latest entries", entries_none: "No entry recorded yet.", entry_night: "Night", entry_outside: "Out of slot", entry_unknown: "Unidentified", entry_photo: "Entry photo",
+      grp: { family: "Family", carers: "Carers", friends: "Friends", services: "Services", other: "Other", temp: "Temporary codes", unknown: "Unidentified" },
+      report_t: "Weekly report", report_on: "Automatic", report_off: "Manual", report_at: "{d} at {t}", report_last: "Last sent: {t}", report_never: "Not sent yet",
+      report_send: "Send the report now", report_ok: "Report sent.", rp_entries: "{n} entry(ies) in 7 days", rp_care: "Care visits: {d} done out of {p}, {m} missed",
+      rp_flags: "Out of slot: {o} · At night: {n}", rp_temp: "Temporary codes: {c} created, {u} used",
+      bat_t: "Battery forecast", bat_days: "≈ {n} d left", bat_date: "Replacement expected on {d}", bat_critical: "Battery critical",
+      bat_keypad_crit: "Keypad: battery critical", bat_keypad_ok: "Keypad: flag only (Nuki gives no percentage)",
+      bat_why: { no_data: "No reading yet", few_points: "Estimate in progress: too few readings", short_span: "Estimate in progress: not enough history", flat: "No measurable decrease", low: "Replacement level reached" },
+      bat_swap: "Battery replaced: the trend restarted", error: "Error",
     },
     ed: { show_auth_tab: "Authorizations tab (administrators)", title: "Title", property: "Property", lock: "Lock", auto: "Automatic", show_buttons: "Control buttons", show_stay: "Stay", show_activity: "Activity log", show_profiles: "Visitors & services", show_care: "Primary home features (children, auto-lock, temporary code, vacation)", show_household: "Household view (family and visitors)", show_imported: "Existing Nuki access (imported profiles)", show_map: "Map section (collapsible)", show_battery: "Battery and status", activity_count: "Activity entries", accent_color: "Accent color", language: "Language" },
   },
@@ -451,7 +477,54 @@ class NukiAccesXaCard extends HTMLElement {
     h += `<div class="sec-t">${C.vac}</div><div class="row"><span><ha-icon icon="mdi:beach"></ha-icon> ${nacEsc(C.vs[v.state] || v.state)}${v.start || v.end ? ` <span class="muted">${nacEsc(C.vac_from_to.replace("{a}", v.start ? this._fmt(v.start, false) : "…").replace("{b}", v.end ? this._fmt(v.end, false) : "…"))}</span>` : ""}</span>
       <span class="chips"><span class="chip ${v.state === "active" ? "warn" : ""}">${nacEsc(C.vs[v.state] || v.state)}</span>${admin ? (v.state === "off" ? `<button class="sec" data-act="care_vac" ${this._busy ? "disabled" : ""}>${C.vac_set}</button>` : `<button class="sec" data-act="care_vac_stop" ${this._busy ? "disabled" : ""}>${C.vac_stop}</button>`) : ""}</span></div>`;
     if (v.state !== "off") h += `<div class="muted">${nacEsc(C.vac_sum.replace("{n}", v.suspended ?? 0).replace("{k}", v.keep ?? 0))}${v.waiting_guard ? " · " + nacEsc(C.vac_wait.replace("{n}", v.waiting_guard)) : ""}</div>`;
-    return h + this._careDialog(t, prop);
+    return h + this._watchHtml(t, prop, admin) + this._careDialog(t, prop);
+  }
+  _watchHtml(t, prop, admin) {
+    const C = t.care, care = prop.care;
+    if (!care || !care.night) return "";
+    const busy = this._busy ? "disabled" : "";
+    const nt = care.night, sw = care.entities && care.entities.night_mode, ph = care.photo || {}, rp = care.report || {}, rv = rp.preview || {};
+    let h = `<div class="sec-t">${C.watch}</div>`;
+    // Sécurité de nuit
+    h += `<div class="row"><span><ha-icon icon="mdi:weather-night"></ha-icon> ${C.night} <span class="muted">${nacEsc(C.night_win.replace("{a}", nt.start).replace("{b}", nt.end))}</span></span>
+      <span class="chips"><span class="chip ${nt.enabled ? "ok" : ""}">${nt.enabled ? C.night_on : C.night_off}</span>${nt.enabled ? `<span class="chip">${nt.in_night ? C.night_in : C.night_out}</span>` : ""}${admin && sw ? `<button class="sec" data-act="care_night" data-entity="${nacEsc(sw)}" data-on="${nt.enabled ? 0 : 1}" ${busy}>${nt.enabled ? C.night_off : C.night_on}</button>` : ""}</span></div>
+      <div class="muted">${nacEsc(C.night_note.replace("{n}", nt.door_open_minutes))}</div>`;
+    // Photo à chaque entrée
+    h += `<div class="row"><span><ha-icon icon="mdi:camera-outline"></ha-icon> ${C.photo}</span><span class="chips"><span class="chip ${ph.enabled ? "ok" : ""}">${ph.enabled ? C.photo_on : C.photo_off}</span>${ph.enabled ? `<span class="chip">${nacEsc(C.photo_days.replace("{n}", ph.retention_days))}</span>` : ""}${ph.enabled && ph.frigate ? `<span class="chip">${C.photo_frigate}</span>` : ""}</span></div>
+      <div class="muted">${C.photo_note}</div>`;
+    // Dernières entrées (vignettes pour les administrateurs)
+    const ents = (care.entries || []).slice(0, 6);
+    h += `<div class="sec-t">${C.entries_t}</div>`;
+    h += ents.length ? `<ul class="log">${ents.map((e) => {
+      const who = e.who || C.entry_unknown, tags = [e.night ? C.entry_night : "", e.outside ? C.entry_outside : ""].filter(Boolean);
+      return `<li><time>${this._fmt(e.at)}</time><span>${nacEsc(who)}${tags.length ? ` · <span class="chip warn">${nacEsc(tags.join(" · "))}</span>` : ""}</span>${e.photo_url ? `<img class="thumb" src="${nacEsc(e.photo_url)}" alt="${nacEsc(C.entry_photo)}" loading="lazy" referrerpolicy="no-referrer">` : ""}</li>`;
+    }).join("")}</ul>` : `<div class="muted">${C.entries_none}</div>`;
+    // Bilan de la semaine
+    const day = (t.wd && t.wd[rp.day]) || rp.day || "";
+    h += `<div class="sec-t">${C.report_t}</div><div class="row"><span><ha-icon icon="mdi:file-chart-outline"></ha-icon> ${rp.enabled ? nacEsc(C.report_at.replace("{d}", day).replace("{t}", rp.time || "")) : ""}</span>
+      <span class="chips"><span class="chip ${rp.enabled ? "ok" : ""}">${rp.enabled ? C.report_on : C.report_off}</span>${admin ? `<button class="sec" data-act="care_report_send" ${busy}><ha-icon icon="mdi:send-outline"></ha-icon> ${C.report_send}</button>` : ""}</span></div>`;
+    h += `<div class="muted">${rp.last_sent ? nacEsc(C.report_last.replace("{t}", this._fmt(rp.last_sent))) : C.report_never}${this._reportOk ? ` · ${C.report_ok}` : ""}</div>`;
+    if (rv.groups) {
+      const chips = Object.entries(rv.groups).filter(([, n]) => n > 0).map(([g, n]) => `<span class="chip">${nacEsc((C.grp && C.grp[g]) || g)}: ${n}</span>`).join("");
+      h += `<div class="chips">${chips || ""}</div><div class="muted">${nacEsc(C.rp_entries.replace("{n}", rv.total ?? 0))}`;
+      if (rv.care && rv.care.length) h += ` · ${nacEsc(C.rp_care.replace("{d}", rv.care_totals.done).replace("{p}", rv.care_totals.planned).replace("{m}", rv.care_totals.missed))}`;
+      h += ` · ${nacEsc(C.rp_flags.replace("{o}", rv.outside ?? 0).replace("{n}", rv.night ?? 0))}`;
+      if (rv.temp && (rv.temp.created || rv.temp.used)) h += ` · ${nacEsc(C.rp_temp.replace("{c}", rv.temp.created).replace("{u}", rv.temp.used))}`;
+      h += `</div>`;
+    }
+    // Batterie anticipée (serrure : estimation ; Keypad : indicateur critique seulement)
+    const locks = (prop.locks || []).map((id) => (this._data?.locks || {})[id]).filter((l) => l && l.battery && l.battery.pct != null);
+    if (locks.length) {
+      h += `<div class="sec-t">${C.bat_t}</div>`;
+      h += locks.map((l) => {
+        const b = l.battery, left = b.days != null ? C.bat_days.replace("{n}", Math.round(b.days)) : ((C.bat_why && C.bat_why[b.reason]) || "");
+        const date = b.date && b.days != null ? ` · ${C.bat_date.replace("{d}", this._fmt(b.date, false))}` : "";
+        const kp = b.keypad ? (b.keypad_critical ? `<span class="chip bad">${C.bat_keypad_crit}</span>` : `<span class="muted">${C.bat_keypad_ok}</span>`) : "";
+        return `<div class="row"><span><ha-icon icon="mdi:battery-clock-outline"></ha-icon> …${nacEsc(b.lock)} <b>${b.pct} %</b> <span class="muted">${nacEsc(left)}${nacEsc(date)}${b.swap ? " · " + nacEsc(C.bat_swap) : ""}</span></span>
+          <span class="chips">${b.critical ? `<span class="chip bad">${C.bat_critical}</span>` : ""}${kp}</span></div>`;
+      }).join("");
+    }
+    return h;
   }
   _careDialog(t, prop) {
     const C = t.care, d = this._care || {}, care = prop.care || {};
@@ -526,7 +599,12 @@ class NukiAccesXaCard extends HTMLElement {
       this._busy = true; this._render();
       try { await this._careCall("mark_child_home", { property_id: prop.id, person: b.dataset.person }); } catch (e) { this._error = e?.message || String(e); }
       this._busy = false; this._load();
-    } else if (a === "care_autolock") {
+    } else if (a === "care_report_send") {
+      if (this._busy) return;
+      this._busy = true; this._reportOk = false; this._render();
+      try { await this._careCall("send_weekly_report", { property_id: prop.id }, true); this._reportOk = true; } catch (e) { this._error = e?.message || String(e); }
+      this._busy = false; this._load();
+    } else if (a === "care_autolock" || a === "care_night") {
       if (this._busy) return;
       this._busy = true; this._render();
       try { await this._hass.callService("switch", b.dataset.on === "1" ? "turn_on" : "turn_off", { entity_id: b.dataset.entity }); later(); } catch (e) { this._error = e?.message || String(e); }
@@ -671,6 +749,7 @@ class NukiAccesXaCard extends HTMLElement {
       ul.log li{display:flex;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--divider-color);font-size:.85rem}
       ul.log li:last-child{border-bottom:0}
       ul.log time{color:var(--secondary-text-color);min-width:92px}
+      ul.log .thumb{margin-left:auto;width:40px;height:40px;border-radius:8px;object-fit:cover;border:1px solid var(--divider-color)}
       .plist{display:flex;flex-direction:column;gap:8px}
       .prof{background:var(--secondary-background-color);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:4px}
       .ph{display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -819,7 +898,7 @@ class NukiAccesXaCard extends HTMLElement {
         const lbl = t.ev[e.action] || e.action;
         const who = (e.actor_name ? e.actor_name : "") || (t.actor[e.actor_type] ?? "");
         const ico = EV_ICON[e.action] || EV_ICON[e.actor_type] || (e.category === "door" ? "mdi:door" : "");
-        return `<li><time>${this._fmt(e.date)}</time><span>${ico ? `<ha-icon icon="${ico}"></ha-icon> ` : ""}${nacEsc(lbl)}${who ? ` · ${nacEsc(who)}` : ""}${e.source === "fingerprint" ? " · 🖐" : ""}${e.success === false ? " ⚠" : ""}</span></li>`;
+        return `<li><time>${this._fmt(e.date)}</time><span>${ico ? `<ha-icon icon="${ico}"></ha-icon> ` : ""}${nacEsc(lbl)}${who ? ` · ${nacEsc(who)}` : ""}${e.source === "fingerprint" ? " · 🖐" : ""}${e.success === false ? " ⚠" : ""}</span>${e.photo_url ? `<img class="thumb" src="${nacEsc(e.photo_url)}" alt="${nacEsc(t.care.entry_photo)}" loading="lazy" referrerpolicy="no-referrer">` : ""}</li>`;
       }).join("")}</ul>` : `<div class="muted">${t.no_activity}</div>`;
     }
     return h;
@@ -931,6 +1010,7 @@ class NukiAccesXaCard extends HTMLElement {
     this._dialog = null; this._busy = false; this._loadAuth();
   }
   _bind() {
+    this.shadowRoot.querySelectorAll("img.thumb").forEach((img) => img.addEventListener("error", () => { img.style.display = "none"; }));  // lien signé expiré ou photo purgée
     this.shadowRoot.querySelectorAll("button[data-act]").forEach((b) => b.addEventListener("click", () => this._onAct(b)));
     this.shadowRoot.querySelectorAll("select[data-adopt]").forEach((el) => el.addEventListener("change", () => { if (this._adopt) this._adopt[el.dataset.adopt] = el.value; }));
     this.shadowRoot.querySelectorAll("[data-care]").forEach((el) => el.addEventListener(el.type === "text" || el.type === "date" ? "input" : "change", () => this._careForm(el)));

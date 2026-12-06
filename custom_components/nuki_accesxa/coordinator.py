@@ -49,7 +49,7 @@ from .const import (
     DEFAULT_INVALID_THRESHOLD, DEFAULT_INVALID_WINDOW, EXISTING_CHANGES_MAX, EXISTING_CHANGES_WINDOW,
     CONF_PROFILE_DEVICES, CONF_TURNOVER, CONF_SHOW_IMPORTED, IMPORTED_HISTORY_MAX, CONF_ALLOW_REVEAL, API_PAUSE,
 )
-from . import autolock_ha, children_ha, tempcodes_ha, vacation_ha
+from . import autolock_ha, children_ha, night_ha, photos_ha, report_ha, tempcodes_ha, vacation_ha
 from .notify_ha import async_start_actions
 from .household_ha import (
     async_check_missed, async_extend_profile, async_start_family_watch, attached_here, household as household_view, note_pass,
@@ -1202,13 +1202,16 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
         now = dt_util.utcnow()
         await async_check_missed(self, now)
         for step in (children_ha.async_check_children, autolock_ha.async_check_autolock, tempcodes_ha.async_sweep,
-                     vacation_ha.async_vacation_tick):
+                     vacation_ha.async_vacation_tick, night_ha.async_night_tick, report_ha.async_report_tick,
+                     photos_ha.async_sweep):
             try:
                 await step(self, now)
             except HomeAssistantError:
                 _LOGGER.warning("Home feature step %s failed", step.__name__)
             except NukiApiError:
                 _LOGGER.warning("Home feature step %s: Nuki error", step.__name__)
+            except Exception:  # noqa: BLE001 : une étape ne doit jamais empêcher les suivantes ni le reste de la minute
+                _LOGGER.warning("Home feature step %s failed unexpectedly", step.__name__, exc_info=_LOGGER.isEnabledFor(logging.DEBUG))
         first = not self._stored.get("init")
         changed = first
         for state in self.data.values():

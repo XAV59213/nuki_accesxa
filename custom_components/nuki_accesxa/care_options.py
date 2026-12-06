@@ -12,6 +12,12 @@ import voluptuous as vol
 from homeassistant.helpers import selector
 
 from .const import (
+    CONF_BATTERY_REMIND_DAYS, CONF_BATTERY_WINDOW, CONF_NIGHT_END, CONF_NIGHT_FAMILY, CONF_NIGHT_NOTIFY, CONF_NIGHT_OPEN_MIN,
+    CONF_NIGHT_SILENT, CONF_NIGHT_START, CONF_PHOTO_CAMERA, CONF_PHOTO_DELAY, CONF_PHOTO_ENABLED, CONF_PHOTO_FAMILY,
+    CONF_PHOTO_NOTIFY, CONF_PHOTO_RETENTION, CONF_PHOTO_SOURCE, CONF_PHOTO_STORAGE, CONF_REPORT_DAY, CONF_REPORT_ENABLED,
+    CONF_REPORT_PERSISTENT, CONF_REPORT_TIME, DEFAULT_BATTERY_REMIND_DAYS, DEFAULT_BATTERY_WINDOW, DEFAULT_NIGHT_END,
+    DEFAULT_NIGHT_OPEN_MIN, DEFAULT_NIGHT_START, DEFAULT_PHOTO_DELAY, DEFAULT_PHOTO_RETENTION, DEFAULT_REPORT_DAY,
+    DEFAULT_REPORT_TIME, PHOTO_RETENTIONS, PHOTO_SOURCES, PHOTO_STORAGES,
     CONF_AUTOLOCK_DELAY, CONF_AUTOLOCK_NOTIFY, CONF_AUTOLOCK_VISITORS, CONF_CHILD_MEMBERS, CONF_CHILD_NOTIFY_HOME,
     CONF_CHILD_NOTIFY_LATE, CONF_NOTIFY_TARGETS, CONF_RETURN_GRACE, CONF_RETURN_SCHEDULE, CONF_RETURN_SKIP,
     CONF_RETURN_WORKDAY, CONF_TEMP_NOTIFY_USE, CONF_VACATION_FAMILY, CONF_VACATION_KEEP, CONF_VACATION_NOTIFY,
@@ -26,7 +32,13 @@ AUTOLOCK_KEYS = (CONF_AUTOLOCK_DELAY, CONF_AUTOLOCK_VISITORS, CONF_AUTOLOCK_NOTI
 TEMP_KEYS = (CONF_TEMP_NOTIFY_USE,)
 VACATION_KEYS = (CONF_VACATION_KEEP, CONF_VACATION_FAMILY, CONF_VACATION_NOTIFY)
 NOTIFY_KEYS = (CONF_NOTIFY_TARGETS,)
-CARE_KEYS = CHILDREN_KEYS + AUTOLOCK_KEYS + TEMP_KEYS + VACATION_KEYS + NOTIFY_KEYS
+PHOTO_KEYS = (CONF_PHOTO_ENABLED, CONF_PHOTO_CAMERA, CONF_PHOTO_DELAY, CONF_PHOTO_RETENTION, CONF_PHOTO_SOURCE,
+              CONF_PHOTO_STORAGE, CONF_PHOTO_FAMILY, CONF_PHOTO_NOTIFY)
+NIGHT_KEYS = (CONF_NIGHT_START, CONF_NIGHT_END, CONF_NIGHT_FAMILY, CONF_NIGHT_SILENT, CONF_NIGHT_OPEN_MIN, CONF_NIGHT_NOTIFY)
+REPORT_KEYS = (CONF_REPORT_ENABLED, CONF_REPORT_DAY, CONF_REPORT_TIME, CONF_REPORT_PERSISTENT)
+BATTERY_KEYS = (CONF_BATTERY_REMIND_DAYS, CONF_BATTERY_WINDOW)
+CARE_KEYS = (CHILDREN_KEYS + AUTOLOCK_KEYS + TEMP_KEYS + VACATION_KEYS + NOTIFY_KEYS + PHOTO_KEYS + NIGHT_KEYS + REPORT_KEYS
+             + BATTERY_KEYS)
 DAY_FIELDS = {d: f"return_{d}" for d in DAYS}
 SKIP_DOMAINS = ["calendar", "binary_sensor", "input_boolean", "schedule", "switch"]
 
@@ -95,6 +107,109 @@ def vacation_schema(d: dict[str, Any], keep_options: list[dict[str, str]]) -> vo
         vol.Required(CONF_VACATION_FAMILY, default=d.get(CONF_VACATION_FAMILY, False)): bool,
         vol.Required(CONF_VACATION_NOTIFY, default=d.get(CONF_VACATION_NOTIFY, True)): bool,
     })
+
+
+def _hhmm(value: Any, default: str) -> str:
+    """``HH:MM`` ou ``HH:MM:SS`` → ``HH:MM:SS`` (format du sélecteur d'heure)."""
+    text = str(value or default)
+    return text if text.count(":") == 2 else f"{text}:00"
+
+
+def photo_schema(d: dict[str, Any]) -> vol.Schema:
+    """Photo à chaque entrée : désactivée par défaut ; n'importe quelle caméra de Home Assistant."""
+    retention = d.get(CONF_PHOTO_RETENTION, DEFAULT_PHOTO_RETENTION)
+    return vol.Schema({
+        vol.Required(CONF_PHOTO_ENABLED, default=d.get(CONF_PHOTO_ENABLED, False)): bool,
+        vol.Optional(CONF_PHOTO_CAMERA, description={"suggested_value": d.get(CONF_PHOTO_CAMERA)}): selector.EntitySelector(
+            selector.EntitySelectorConfig(domain="camera")),
+        vol.Required(CONF_PHOTO_DELAY, default=d.get(CONF_PHOTO_DELAY, DEFAULT_PHOTO_DELAY)): vol.All(
+            vol.Coerce(int), vol.Range(min=0, max=30)),
+        vol.Required(CONF_PHOTO_RETENTION, default=str(retention)): selector.SelectSelector(selector.SelectSelectorConfig(
+            options=[str(x) for x in PHOTO_RETENTIONS], translation_key="photo_retention", mode=selector.SelectSelectorMode.DROPDOWN)),
+        vol.Required(CONF_PHOTO_SOURCE, default=d.get(CONF_PHOTO_SOURCE, "camera")): selector.SelectSelector(
+            selector.SelectSelectorConfig(options=list(PHOTO_SOURCES), translation_key="photo_source",
+                                          mode=selector.SelectSelectorMode.LIST)),
+        vol.Required(CONF_PHOTO_STORAGE, default=d.get(CONF_PHOTO_STORAGE, "config")): selector.SelectSelector(
+            selector.SelectSelectorConfig(options=list(PHOTO_STORAGES), translation_key="photo_storage",
+                                          mode=selector.SelectSelectorMode.LIST)),
+        vol.Required(CONF_PHOTO_FAMILY, default=d.get(CONF_PHOTO_FAMILY, True)): bool,
+        vol.Required(CONF_PHOTO_NOTIFY, default=d.get(CONF_PHOTO_NOTIFY, True)): bool,
+    })
+
+
+def photo_to_prop(user_input: dict[str, Any]) -> dict[str, Any]:
+    out: dict[str, Any] = {CONF_PHOTO_ENABLED: bool(user_input.get(CONF_PHOTO_ENABLED, False))}
+    if user_input.get(CONF_PHOTO_CAMERA):
+        out[CONF_PHOTO_CAMERA] = user_input[CONF_PHOTO_CAMERA]
+    out[CONF_PHOTO_DELAY] = int(user_input.get(CONF_PHOTO_DELAY, DEFAULT_PHOTO_DELAY))
+    days = int(user_input.get(CONF_PHOTO_RETENTION, DEFAULT_PHOTO_RETENTION))
+    out[CONF_PHOTO_RETENTION] = days if days in PHOTO_RETENTIONS else DEFAULT_PHOTO_RETENTION
+    out[CONF_PHOTO_SOURCE] = user_input.get(CONF_PHOTO_SOURCE) if user_input.get(CONF_PHOTO_SOURCE) in PHOTO_SOURCES else "camera"
+    out[CONF_PHOTO_STORAGE] = user_input.get(CONF_PHOTO_STORAGE) if user_input.get(CONF_PHOTO_STORAGE) in PHOTO_STORAGES else "config"
+    out[CONF_PHOTO_FAMILY] = bool(user_input.get(CONF_PHOTO_FAMILY, True))
+    out[CONF_PHOTO_NOTIFY] = bool(user_input.get(CONF_PHOTO_NOTIFY, True))
+    return out
+
+
+def night_schema(d: dict[str, Any]) -> vol.Schema:
+    return vol.Schema({
+        vol.Required(CONF_NIGHT_START, default=_hhmm(d.get(CONF_NIGHT_START), DEFAULT_NIGHT_START)): selector.TimeSelector(),
+        vol.Required(CONF_NIGHT_END, default=_hhmm(d.get(CONF_NIGHT_END), DEFAULT_NIGHT_END)): selector.TimeSelector(),
+        vol.Required(CONF_NIGHT_OPEN_MIN, default=d.get(CONF_NIGHT_OPEN_MIN, DEFAULT_NIGHT_OPEN_MIN)): vol.All(
+            vol.Coerce(int), vol.Range(min=1, max=240)),
+        vol.Required(CONF_NIGHT_FAMILY, default=d.get(CONF_NIGHT_FAMILY, False)): bool,
+        vol.Optional(CONF_NIGHT_SILENT, description={"suggested_value": d.get(CONF_NIGHT_SILENT) or []}): selector.EntitySelector(
+            selector.EntitySelectorConfig(domain="person", multiple=True)),
+        vol.Required(CONF_NIGHT_NOTIFY, default=d.get(CONF_NIGHT_NOTIFY, True)): bool,
+    })
+
+
+def night_to_prop(user_input: dict[str, Any]) -> dict[str, Any]:
+    out: dict[str, Any] = {
+        CONF_NIGHT_START: str(user_input.get(CONF_NIGHT_START) or DEFAULT_NIGHT_START)[:5],
+        CONF_NIGHT_END: str(user_input.get(CONF_NIGHT_END) or DEFAULT_NIGHT_END)[:5],
+        CONF_NIGHT_OPEN_MIN: int(user_input.get(CONF_NIGHT_OPEN_MIN, DEFAULT_NIGHT_OPEN_MIN)),
+        CONF_NIGHT_FAMILY: bool(user_input.get(CONF_NIGHT_FAMILY, False)),
+        CONF_NIGHT_NOTIFY: bool(user_input.get(CONF_NIGHT_NOTIFY, True)),
+    }
+    silent = [str(x) for x in (user_input.get(CONF_NIGHT_SILENT) or [])]
+    if silent:
+        out[CONF_NIGHT_SILENT] = silent
+    return out
+
+
+def report_schema(d: dict[str, Any]) -> vol.Schema:
+    return vol.Schema({
+        vol.Required(CONF_REPORT_ENABLED, default=d.get(CONF_REPORT_ENABLED, False)): bool,
+        vol.Required(CONF_REPORT_DAY, default=d.get(CONF_REPORT_DAY, DEFAULT_REPORT_DAY)): selector.SelectSelector(
+            selector.SelectSelectorConfig(options=list(DAYS), translation_key="weekday", mode=selector.SelectSelectorMode.DROPDOWN)),
+        vol.Required(CONF_REPORT_TIME, default=_hhmm(d.get(CONF_REPORT_TIME), DEFAULT_REPORT_TIME)): selector.TimeSelector(),
+        vol.Required(CONF_REPORT_PERSISTENT, default=d.get(CONF_REPORT_PERSISTENT, True)): bool,
+    })
+
+
+def report_to_prop(user_input: dict[str, Any]) -> dict[str, Any]:
+    day = user_input.get(CONF_REPORT_DAY)
+    return {
+        CONF_REPORT_ENABLED: bool(user_input.get(CONF_REPORT_ENABLED, False)),
+        CONF_REPORT_DAY: day if day in DAYS else DEFAULT_REPORT_DAY,
+        CONF_REPORT_TIME: str(user_input.get(CONF_REPORT_TIME) or DEFAULT_REPORT_TIME)[:5],
+        CONF_REPORT_PERSISTENT: bool(user_input.get(CONF_REPORT_PERSISTENT, True)),
+    }
+
+
+def battery_schema(d: dict[str, Any]) -> vol.Schema:
+    return vol.Schema({
+        vol.Required(CONF_BATTERY_REMIND_DAYS, default=d.get(CONF_BATTERY_REMIND_DAYS, DEFAULT_BATTERY_REMIND_DAYS)): vol.All(
+            vol.Coerce(int), vol.Range(min=1, max=60)),
+        vol.Required(CONF_BATTERY_WINDOW, default=d.get(CONF_BATTERY_WINDOW, DEFAULT_BATTERY_WINDOW)): vol.All(
+            vol.Coerce(int), vol.Range(min=30, max=90)),
+    })
+
+
+def battery_to_prop(user_input: dict[str, Any]) -> dict[str, Any]:
+    return {CONF_BATTERY_REMIND_DAYS: int(user_input.get(CONF_BATTERY_REMIND_DAYS, DEFAULT_BATTERY_REMIND_DAYS)),
+            CONF_BATTERY_WINDOW: int(user_input.get(CONF_BATTERY_WINDOW, DEFAULT_BATTERY_WINDOW))}
 
 
 def notify_schema(d: dict[str, Any], services: list[str]) -> vol.Schema:

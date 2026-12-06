@@ -12,7 +12,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers import config_validation as cv, device_registry as dr, entity_registry as er
 from homeassistant.helpers.typing import ConfigType
 
-from . import websocket
+from . import photos_ha, websocket
 from .api import NukiApi
 from .const import CONF_PROP_ID, CONF_TOKEN, DOMAIN, RESIDENCE_PRIMARY, STORAGE_VERSION
 from .coordinator import NukiLocationCoordinator
@@ -38,6 +38,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Actions, API WebSocket et cartes : enregistrées une fois, indépendamment des entrées."""
     async_setup_services(hass)
     websocket.async_setup(hass)
+    hass.http.register_view(photos_ha.PhotoView())
     await async_register_cards(hass)
     return True
 
@@ -141,6 +142,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: NukiConfigEntry) -> boo
 
 async def async_remove_entry(hass: HomeAssistant, entry: NukiConfigEntry) -> None:
     """Suppression de l'entrée : retire le webhook Nuki et le cloudhook éventuels (au mieux)."""
+    await photos_ha.async_remove_files(hass)  # confidentialité : les photos d'entrées ne survivent pas à l'intégration
     stored = await Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}").async_load() or {}
     if stored.get("webhook"):
         api = NukiApi(async_get_clientsession(hass), entry.data[CONF_TOKEN])

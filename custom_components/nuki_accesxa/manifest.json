@@ -2,7 +2,9 @@
   "domain": "nuki_accesxa",
   "name": "Nuki Accès XA",
   "after_dependencies": [
-    "cloud"
+    "camera",
+    "cloud",
+    "image"
   ],
   "codeowners": [
     "@XAV59213"

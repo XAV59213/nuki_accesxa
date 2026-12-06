@@ -102,6 +102,19 @@ Pour des types différents selon la serrure, créer un logement par serrure.
   garde-fou de 5 modifications par heure), restauration exacte (ce qui était déjà suspendu ne l'est pas rétabli), jamais de suppression, les accès non adoptés ne sont jamais touchés.
 - **Verrouillage** : seule l'action `lock` (2) est envoyée, jamais `unlock` ; porte ouverte, présence inconnue, Opener ou serrure non déverrouillée : aucune action.
 
+### Veille de la maison principale (photos, nuit, bilan, batterie)
+
+- **Règles pures** dans `homewatch.py` (plage de nuit et identifiant de nuit, alerte de nuit, porte ouverte trop longtemps, calendrier du bilan, identifiants et purge des photos, enregistrement d'une entrée,
+  synthèse des soins, bilan, régression de batterie) ; câblage dans `entries_ha.py` (point d'entrée central `async_note_events`, appelé par `lock_coordinator._update_log` : identification par libellé, dédoublonnage par empreinte,
+  photo et alerte), `photos_ha.py` (instantané caméra ou Frigate, stockage, vue authentifiée `/api/nuki_accesxa/photo/<id>`, liens signés, balayage), `night_ha.py`, `report_ha.py` et `battery_ha.py`.
+  Options dans `care_options.py` (étapes *photo*, *nuit*, *bilan*, *batterie*).
+- **Cycle** : le tick par minute exécute `night_ha.async_night_tick`, `report_ha.async_report_tick` et `photos_ha.async_sweep` ; le relevé de batterie se fait à chaque lecture de la serrure. État persistant :
+  `entries`, `night`, `battery`, `report`, `watch_log` (étiquettes seulement : jamais de code, de nom Nuki ni d'identifiant de serrure complet).
+- **Photos** : fichiers `<id>.jpg` écrits par l'exécuteur (fichier temporaire puis remplacement), dossier privé (jamais `/config/www`), vue `requires_auth` avec en-têtes `private, no-store`, `nosniff`, CSP stricte ;
+  liens signés (`async_sign_path`) de 24 h dans les notifications et de 60 min dans les réponses WebSocket (administrateurs). `camera` et `image` sont importés à la demande (`after_dependencies`).
+- **Nuit** : seule l'action `lock` (2) est envoyée, jamais `unlock` ; alerte critique si la porte reste ouverte ; une exécution par nuit (`last_start`).
+- **Batterie** : points `[date, %]` (120 jours, 700 points au plus), régression sur 30 à 90 jours, remontée de 10 points = changement de pile ; le Keypad n'a que l'indicateur critique.
+
 ## 3. Modèle de données
 
 ```
@@ -212,7 +225,7 @@ ou les diagnostics (testé dans `tests_ha/test_ha_reveal.py`) ; l'entité `lock`
 `custom_components/nuki_accesxa/` : `__init__`, `config_flow`, `coordinator`, `lock_coordinator`, `api`, `services`,
 `websocket`, `reservations` (lecture des calendriers et iCal, partagée avec l'assistant d'import), `preview` (aperçu des
 séjours, dates seulement), `status` (page Statut), `apistats` (compteurs d'appels), `frontend` (+ `frontend/*.js`), `diagnostics`, `repairs`, `entity`, `data`, `const`, plateformes ; modules
-purs testés : `codes`, `ical`, `rotation`, `profiles`, `activity`, `authz`, `location`, `nuki_map`, `lockcfg`, `household`, `homecare`.
+purs testés : `codes`, `ical`, `rotation`, `profiles`, `activity`, `authz`, `location`, `nuki_map`, `lockcfg`, `household`, `homecare`, `homewatch`.
 `tests/` : pytest (modules purs, client API contre un faux serveur, cohérence du paquet). `tests_ha/` : vrai Home Assistant
 (flux, réauthentification, notifications et événements avec un faux calendrier, WebSocket, appareils périmés, révélation des codes).
 

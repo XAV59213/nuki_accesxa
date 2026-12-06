@@ -11,7 +11,7 @@ const NAH_I18N = {
     kind: { cleaning: "Ménage", doctor: "Médecin", nurse: "Infirmière", guardian: "Gardien", friends: "Amis", family: "Famille", custom: "Personnalisé" },
     actor: { profile_code: "code d'un intervenant", fingerprint: "empreinte", keypad_code: "code Keypad", app: "application", fob: "télécommande", button: "bouton" },
     door_action: { door_opened: "Porte ouverte", door_closed: "Porte fermée", door_ajar: "Porte restée ouverte", door_status_mismatch: "État de porte incohérent", fob_used: "Télécommande", ring: "Sonnerie (Opener)" },
-    ring_suppressed: "sonnerie coupée", turnover: "Ménage entre séjours",
+    ring_suppressed: "sonnerie coupée", turnover: "Ménage entre séjours", photo: "Photo de l'entrée", close: "Fermer",
     no_member: "Intervenant", passages: "passage(s)", filter: "Filtres",
     ed: { title: "Titre", property: "Logement", profile: "Profil", language: "Langue", auto: "Automatique", limit: "Nombre de passages", all: "Tous" },
   },
@@ -23,7 +23,7 @@ const NAH_I18N = {
     kind: { cleaning: "Cleaning", doctor: "Doctor", nurse: "Nurse", guardian: "Caretaker", friends: "Friends", family: "Family", custom: "Custom" },
     actor: { profile_code: "access profile code", fingerprint: "fingerprint", keypad_code: "Keypad code", app: "app", fob: "fob", button: "button" },
     door_action: { door_opened: "Door opened", door_closed: "Door closed", door_ajar: "Door left open", door_status_mismatch: "Door state mismatch", fob_used: "Fob", ring: "Doorbell (Opener)" },
-    ring_suppressed: "doorbell muted", turnover: "Cleaning between stays",
+    ring_suppressed: "doorbell muted", turnover: "Cleaning between stays", photo: "Entry photo", close: "Close",
     no_member: "Visitor", passages: "passage(s)", filter: "Filters",
     ed: { title: "Title", property: "Property", profile: "Profile", language: "Language", auto: "Automatic", limit: "Number of passages", all: "All" },
   },
@@ -123,6 +123,10 @@ class NukiAccesXaHistoryCard extends HTMLElement {
       .muted{color:var(--secondary-text-color);font-size:.85rem}
       .err{color:var(--error-color,#db4437);font-size:.85rem;padding:6px 0}
       .meth{display:inline-flex;align-items:center;gap:4px}
+      .side{display:flex;align-items:center;gap:8px}
+      .thumb{width:44px;height:44px;border-radius:8px;object-fit:cover;cursor:zoom-in;border:1px solid var(--divider-color);background:var(--secondary-background-color)}
+      .lb{position:fixed;inset:0;z-index:9;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;cursor:zoom-out;padding:16px;box-sizing:border-box}
+      .lb img{max-width:100%;max-height:100%;border-radius:8px}
     </style>`;
     let body;
     if (!this._data && !this._error) body = `<div class="muted">${t.loading}</div>`;
@@ -155,7 +159,8 @@ class NukiAccesXaHistoryCard extends HTMLElement {
             <span class="time">${nahEsc(hm)}</span>
             <span class="who"><b><ha-icon icon="${leading}"></ha-icon> ${nahEsc(who)}</b>
               <span class="muted">${nahEsc(bits.join(" · "))}</span></span>
-            <span class="chip meth"><ha-icon icon="${NAH_ICON[method] || NAH_ICON.unknown}"></ha-icon>${nahEsc(t.method[method] || method)}</span>
+            <span class="side">${e.photo_url ? `<img class="thumb" data-photo="${nahEsc(e.photo_url)}" src="${nahEsc(e.photo_url)}" alt="${nahEsc(t.photo)}" loading="lazy" referrerpolicy="no-referrer">` : ""}
+              <span class="chip meth"><ha-icon icon="${NAH_ICON[method] || NAH_ICON.unknown}"></ha-icon>${nahEsc(t.method[method] || method)}</span></span>
           </li>`;
         }
         body += html + `</ul>`;
@@ -165,6 +170,16 @@ class NukiAccesXaHistoryCard extends HTMLElement {
     const focus = this.shadowRoot.activeElement && this.shadowRoot.activeElement.dataset && this.shadowRoot.activeElement.dataset.flt;
     const focusVal = focus ? this.shadowRoot.activeElement.value : null;
     this.shadowRoot.innerHTML = `${style}<ha-card><div class="hd"><h2>${nahEsc(title)}</h2></div>${body}${this._error && this._data ? `<div class="err">${nahEsc(this._error)}</div>` : ""}</ha-card>`;
+    this.shadowRoot.querySelectorAll("img[data-photo]").forEach((img) => {
+      img.addEventListener("error", () => { img.style.display = "none"; });  // lien signé expiré ou photo purgée : on masque
+      img.addEventListener("click", () => {
+        const lb = document.createElement("div");
+        lb.className = "lb";
+        lb.innerHTML = `<img src="${nahEsc(img.dataset.photo)}" alt="${nahEsc(t.photo)}" referrerpolicy="no-referrer">`;
+        lb.addEventListener("click", () => lb.remove());
+        this.shadowRoot.appendChild(lb);
+      });
+    });
     this.shadowRoot.querySelectorAll("[data-flt]").forEach((el) => {
       el.addEventListener("change", () => { this._flt[el.dataset.flt] = el.value; this._render(); });
     });

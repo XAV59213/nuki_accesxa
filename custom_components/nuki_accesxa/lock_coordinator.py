@@ -30,6 +30,7 @@ from .activity import (
     next_interval, parse_log, select_new,
 )
 from .api import NukiApi, NukiApiAuthError, NukiApiConnectionError, NukiApiError, NukiApiRateLimitError
+from . import battery_ha, entries_ha
 from .codes import reservation_key
 from .const import (
     CONF_ACTIVITY_INTERVAL, CONF_ARRIVAL_INTERVAL, CONF_PROP_ID, DEFAULT_ACTIVITY_INTERVAL,
@@ -163,6 +164,7 @@ class NukiLockCoordinator(DataUpdateCoordinator[dict[str, LockState]]):
             st.snapshot["last_ring"] = previous.snapshot["last_ring"]
         await self._update_log(lock_id, st)
         await self.main.async_track_door(lock_id, st.snapshot, self._recent.get(lock_id, []))
+        await battery_ha.async_note_lock(self.main, lock_id, st.snapshot)
         return st
 
     async def _update_log(self, lock_id: str, st: LockState) -> None:
@@ -182,6 +184,7 @@ class NukiLockCoordinator(DataUpdateCoordinator[dict[str, LockState]]):
             for ev in events:
                 await self.main.async_note_profile_pass(lock_id, ev, silent=True)
             await self.main.async_note_imported_log(lock_id, events)
+            await entries_ha.async_note_events(self.main, lock_id, events, silent=True)
             await self.main.async_set_cursor(lock_id, cursor.as_dict())
             return
         entries = await self.api.async_get_logs_since(lock_id, cursor.date, max_pages=5)
@@ -201,6 +204,7 @@ class NukiLockCoordinator(DataUpdateCoordinator[dict[str, LockState]]):
         await self.main.async_note_door_events(lock_id, events)
         await self.main.async_note_fob_log(lock_id, events)
         await self.main.async_note_imported_log(lock_id, events)
+        await entries_ha.async_note_events(self.main, lock_id, events, silent=False)
         props = [p[CONF_PROP_ID] for p in self.main.properties_of_lock(lock_id)]
         for ev in events:
             if is_relevant(ev):
