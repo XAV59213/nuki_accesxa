@@ -14,6 +14,7 @@ Les notes sont rédigées en français ; chaque version porte un **résumé en a
 - Dans ces versions, l'entrée *Langue du message* propose les cinq langues (français, anglais, allemand, italien, néerlandais) et vaut par défaut la langue du dossier ; les textes de notification gardent les versions française et anglaise et ajoutent les trois nouvelles, et le bouton « Créer un code 2 h » de la sonnerie est traduit lui aussi. Les 15 blueprints bilingues d'origine ne changent pas.
 - Documentation : les boutons d'import de `README.de.md`, `README.it.md` et `README.nl.md` visent les versions traduites, avec un paragraphe qui l'explique ; `README.md`, `README.en.md` et `info.md` signalent les nouvelles versions.
 - Tests : présence des 45 fichiers, logique identique à la source, textes dans la langue du dossier, étiquettes traduites, compilation des gabarits et liens d'import des README par langue.
+- **Bouton d'import du blueprint *Code ménage par séjour*** (`cleaner_code`), qui manquait : ajouté juste après *Message d'accueil* dans la section Blueprints de `README.md`, `README.en.md`, `README.de.md`, `README.it.md` et `README.nl.md` (versions traduites pour de/it/nl), avec une description d'une ligne dans chaque langue. `info.md` ne liste pas les boutons. Les tests des liens d'import exigent désormais les 15 blueprints.
 
 ## [0.14.2] — 2026-12-11
 

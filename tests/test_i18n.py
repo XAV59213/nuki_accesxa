@@ -615,14 +615,16 @@ def test_translated_blueprint_templates_compile_and_render(lang, src):
 def test_language_readmes_import_the_translated_blueprints(lang):
     text = _read(f"README.{lang}.md")
     links = re.findall(r"blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2F([^)\s]+)", text)
-    assert len(links) == 14
+    assert len(links) == 15
     assert all(link.startswith(f"{lang}%2F") for link in links), links
     for link in links:
         assert (BP_DIR / lang / link.split("%2F")[1]).is_file(), link
+    assert sorted(link.split("%2F")[1] for link in links) == sorted(p.name for p in BLUEPRINTS), f"les 15 blueprints ont un bouton d'import : {lang}"
     assert f"blueprints/automation/nuki_accesxa/{lang}/" in text
 
 
 def test_french_and_english_readmes_keep_bilingual_blueprint_links():
     for rel in ("README.md", "README.en.md"):
         links = re.findall(r"blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2F([^)\s]+)", _read(rel))
-        assert len(links) == 14 and not any("%2F" in link for link in links), rel
+        assert len(links) == 15 and not any("%2F" in link for link in links), rel
+        assert sorted(links) == sorted(p.name for p in BLUEPRINTS), f"les 15 blueprints ont un bouton d'import : {rel}"
