@@ -4,9 +4,9 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Les notes sont rédigées en français ; chaque version porte un **résumé en anglais** (`> 🇬🇧`).
 *Notes are written in French; every version carries an English summary (`> 🇬🇧`).*
 
-## [Non publié]
+## [0.14.3] — 2026-12-11
 
-> 🇬🇧 **Unreleased.** The 15 automation blueprints, until now bilingual French / English only, are also available in German, Italian and Dutch, in separate files under `blueprints/automation/nuki_accesxa/de/`, `it/` and `nl/` (same file names, same logic).
+> 🇬🇧 **Released 2026-12-11.** The 15 automation blueprints, until now bilingual French / English only, are also available in German, Italian and Dutch, in separate files under `blueprints/automation/nuki_accesxa/de/`, `it/` and `nl/` (same file names, same logic).
 
 ### Ajouté
 

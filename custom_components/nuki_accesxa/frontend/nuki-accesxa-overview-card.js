@@ -1,7 +1,7 @@
 /* Nuki Accès XA — carte « Vue d'ensemble » : tous les logements d'un coup d'œil + page Statut.
  * JS pur, thèmes clair/sombre via les variables CSS de Home Assistant (couleur d'accent configurable).
  * Aucun code Keypad, aucun nom de voyageur : dates, occupation, serrures, compteurs de codes, état de la synchronisation. */
-const NOC_VERSION = "0.14.2";
+const NOC_VERSION = "0.14.3";
 const NOC_I18N = {
   fr: {
     title: "Nuki Accès XA", loading: "Chargement…", error: "Erreur", no_property: "Aucun logement configuré.",

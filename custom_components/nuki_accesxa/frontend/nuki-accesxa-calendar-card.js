@@ -1,7 +1,7 @@
 /* Nuki Accès XA — carte calendrier du mois (séjours en bandes, couleurs par logement).
  * Source : API calendrier de Home Assistant (GET calendars/<entité>), enrichie par l'intégration
  * (état du code, arrivée réelle). Semaine commençant le lundi. Aucun nom de voyageur n'est affiché. */
-const NCC_VERSION = "0.14.2";
+const NCC_VERSION = "0.14.3";
 const NCC_I18N = {
   fr: {
     title: "Séjours", today: "Aujourd'hui", prev: "Mois précédent", next: "Mois suivant", occupancy: "Occupation", nights: "nuits",
