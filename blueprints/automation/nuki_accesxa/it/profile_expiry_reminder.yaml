@@ -1,0 +1,94 @@
+blueprint:
+  name: Nuki Accès XA – [🏠 Residenza principale] Promemoria prima della fine di un accesso
+  description: >-
+    Ti avvisa N giorni prima della data di fine di un profilo di accesso (pulizie, infermiera, famiglia…), per
+    prolungare o lasciar scadere il codice Keypad. Non viene usato alcun codice né nome.
+  domain: automation
+  author: XAV59213
+  homeassistant:
+    min_version: 2026.8.0
+  source_url: https://github.com/XAV59213/nuki_accesxa/blob/main/blueprints/automation/nuki_accesxa/it/profile_expiry_reminder.yaml
+  input:
+    profile_sensor:
+      name: Sensore del profilo di accesso
+      selector:
+        entity:
+          filter:
+            - integration: nuki_accesxa
+              domain: sensor
+    days_before:
+      name: Avvisare N giorni prima
+      default: 3
+      selector:
+        number:
+          min: 0
+          max: 60
+          mode: box
+    at:
+      name: Ora del promemoria
+      default: "09:00:00"
+      selector:
+        time: {}
+    notify_action:
+      name: Notifica da inviare
+      description: >-
+        Azioni eseguite (la variabile `message` contiene il testo).
+      selector:
+        action: {}
+    language:
+      name: Lingua del messaggio
+      description: Lingua del testo generato (variabile `message`).
+      default: it
+      selector:
+        select:
+          options:
+            - label: Français
+              value: fr
+            - label: English
+              value: en
+            - label: Deutsch
+              value: de
+            - label: Italiano
+              value: it
+            - label: Nederlands
+              value: nl
+
+mode: single
+
+variables:
+  profile: !input profile_sensor
+  days_before: !input days_before
+
+triggers:
+  - trigger: time
+    at: !input at
+
+conditions:
+  - condition: template
+    value_template: >-
+      {% set d = state_attr(profile, 'date_to') %}
+      {{ d not in [none, ''] and (as_datetime(d).date() - now().date()).days == (days_before | int) }}
+
+actions:
+  - variables:
+      language: !input language
+      message: >-
+        {% if language == 'de' %}
+        Der Zugang „{{ state_attr(profile, 'label') }}“ endet am {{ state_attr(profile, 'date_to') }}
+        (in {{ days_before | int }} Tag(en)).
+        {% elif language == 'it' %}
+        L'accesso « {{ state_attr(profile, 'label') }} » termina il {{ state_attr(profile, 'date_to') }}
+        (tra {{ days_before | int }} giorno/i).
+        {% elif language == 'nl' %}
+        De toegang „{{ state_attr(profile, 'label') }}” eindigt op {{ state_attr(profile, 'date_to') }}
+        (over {{ days_before | int }} dag(en)).
+        {% elif language == 'en' %}
+        Access "{{ state_attr(profile, 'label') }}" ends on {{ state_attr(profile, 'date_to') }}
+        (in {{ days_before | int }} day(s)).
+        {% else %}
+        L'accès « {{ state_attr(profile, 'label') }} » se termine le {{ state_attr(profile, 'date_to') }}
+        (dans {{ days_before | int }} jour(s)).
+        {% endif %}
+  - alias: Notificare
+    choose: []
+    default: !input notify_action

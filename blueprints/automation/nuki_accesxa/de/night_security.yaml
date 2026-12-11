@@ -1,0 +1,118 @@
+blueprint:
+  name: Nuki Accès XA – [🏠 Hauptwohnsitz] Nachtsicherheit
+  description: >-
+    Reagiert auf das Ereignis nuki_accesxa_night des Nachtmodus: Eintritt während der Nacht (Typ entry: wer und wann),
+    Tür zu Beginn der Nacht verriegelt (start_locked), Tür zu Beginn der Nacht offen (start_door_open), Verriegelung
+    nicht möglich (start_lock_failed) und Tür zu lange offen gelassen (door_open_critical). Das Nachtfenster, die
+    Familie, die stillen Personen und die kritische Dauer werden unter Optionen → Funktionen des Hauptwohnsitzes →
+    Nachtsicherheit eingestellt, und der Modus wird mit dem Schalter „Nachtmodus“ des Zuhauses aktiviert; die
+    Integration entriegelt nie. Variablen: `message`, `kind` und `trigger.event.data` (niemals ein Code oder der Name
+    eines Gastes).
+  domain: automation
+  author: XAV59213
+  homeassistant:
+    min_version: 2026.8.0
+  source_url: https://github.com/XAV59213/nuki_accesxa/blob/main/blueprints/automation/nuki_accesxa/de/night_security.yaml
+  input:
+    kinds:
+      name: Zu meldende Situationen
+      description: >-
+        Wähle aus, was die Automatisierung auslösen soll.
+      default:
+        - entry
+        - start_door_open
+        - start_lock_failed
+        - door_open_critical
+      selector:
+        select:
+          multiple: true
+          options:
+            - label: Eintritt während der Nacht
+              value: entry
+            - label: Tür zu Beginn der Nacht verriegelt
+              value: start_locked
+            - label: Tür offen zu Beginn der Nacht
+              value: start_door_open
+            - label: Verriegelung nicht möglich
+              value: start_lock_failed
+            - label: Tür zu lange offen gelassen
+              value: door_open_critical
+    notify_action:
+      name: Auszuführende Aktionen
+      description: >-
+        Benachrichtigung, Sirene, Licht usw. (die Variable `message` enthält den Text, `kind` die Situation).
+      selector:
+        action: {}
+    language:
+      name: Sprache der Nachricht
+      description: Sprache des erzeugten Textes (Variable `message`).
+      default: de
+      selector:
+        select:
+          options:
+            - label: Français
+              value: fr
+            - label: English
+              value: en
+            - label: Deutsch
+              value: de
+            - label: Italiano
+              value: it
+            - label: Nederlands
+              value: nl
+
+mode: queued
+max_exceeded: silent
+
+variables:
+  wanted: !input kinds
+
+triggers:
+  - trigger: event
+    event_type: nuki_accesxa_night
+
+conditions:
+  - condition: template
+    value_template: "{{ trigger.event.data.type in wanted }}"
+
+actions:
+  - variables:
+      language: !input language
+      kind: "{{ trigger.event.data.type }}"
+      message: >-
+        {% set home = trigger.event.data.property_name %}
+        {% set k = trigger.event.data.type %}
+        {% if language == 'de' %}
+        {% if k == 'entry' %}Nächtlicher Eintritt bei {{ home }}{% if trigger.event.data.label %} ({{ trigger.event.data.label }}){% endif %}{% if trigger.event.data.photo %}, Foto aufgenommen{% endif %}.
+        {% elif k == 'start_locked' %}Nachtmodus: Die Tür von {{ home }} war entriegelt und wurde verriegelt.
+        {% elif k == 'start_door_open' %}Nachtmodus: Die Tür von {{ home }} ist offen und kann nicht verriegelt werden. Bitte schließe sie.
+        {% elif k == 'start_lock_failed' %}Nachtmodus: Die Verriegelung der Tür von {{ home }} ist fehlgeschlagen.
+        {% else %}Die Tür von {{ home }} ist seit {{ trigger.event.data.minutes }} min mitten in der Nacht offen.{% endif %}
+        {% elif language == 'it' %}
+        {% if k == 'entry' %}Ingresso notturno a {{ home }}{% if trigger.event.data.label %} ({{ trigger.event.data.label }}){% endif %}{% if trigger.event.data.photo %}, foto scattata{% endif %}.
+        {% elif k == 'start_locked' %}Modalità notte: la porta di {{ home }} era sbloccata ed è stata bloccata.
+        {% elif k == 'start_door_open' %}Modalità notte: la porta di {{ home }} è aperta e non può essere bloccata. Chiudila, per favore.
+        {% elif k == 'start_lock_failed' %}Modalità notte: il blocco della porta di {{ home }} non è riuscito.
+        {% else %}La porta di {{ home }} è aperta da {{ trigger.event.data.minutes }} min in piena notte.{% endif %}
+        {% elif language == 'nl' %}
+        {% if k == 'entry' %}Nachtelijke binnenkomst bij {{ home }}{% if trigger.event.data.label %} ({{ trigger.event.data.label }}){% endif %}{% if trigger.event.data.photo %}, foto gemaakt{% endif %}.
+        {% elif k == 'start_locked' %}Nachtmodus: de deur van {{ home }} was ontgrendeld en is vergrendeld.
+        {% elif k == 'start_door_open' %}Nachtmodus: de deur van {{ home }} is open en kan niet worden vergrendeld. Sluit hem alsjeblieft.
+        {% elif k == 'start_lock_failed' %}Nachtmodus: het vergrendelen van de deur van {{ home }} is mislukt.
+        {% else %}De deur van {{ home }} staat al {{ trigger.event.data.minutes }} min open midden in de nacht.{% endif %}
+        {% elif language == 'en' %}
+        {% if k == 'entry' %}Night entry at {{ home }}{% if trigger.event.data.label %} ({{ trigger.event.data.label }}){% endif %}{% if trigger.event.data.photo %}, photo taken{% endif %}.
+        {% elif k == 'start_locked' %}Night mode: the door of {{ home }} was unlocked and has been locked.
+        {% elif k == 'start_door_open' %}Night mode: the door of {{ home }} is open and cannot be locked. Please close it.
+        {% elif k == 'start_lock_failed' %}Night mode: locking the door of {{ home }} failed.
+        {% else %}The door of {{ home }} has been open for {{ trigger.event.data.minutes }} min in the middle of the night.{% endif %}
+        {% else %}
+        {% if k == 'entry' %}Entrée de nuit à {{ home }}{% if trigger.event.data.label %} ({{ trigger.event.data.label }}){% endif %}{% if trigger.event.data.photo %}, photo prise{% endif %}.
+        {% elif k == 'start_locked' %}Mode nuit : la porte de {{ home }} était déverrouillée, elle a été verrouillée.
+        {% elif k == 'start_door_open' %}Mode nuit : la porte de {{ home }} est ouverte et ne peut pas être verrouillée. Merci de la fermer.
+        {% elif k == 'start_lock_failed' %}Mode nuit : le verrouillage de la porte de {{ home }} a échoué.
+        {% else %}La porte de {{ home }} est ouverte depuis {{ trigger.event.data.minutes }} min en pleine nuit.{% endif %}
+        {% endif %}
+  - alias: Ausführen
+    choose: []
+    default: !input notify_action

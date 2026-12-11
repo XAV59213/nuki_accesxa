@@ -488,3 +488,141 @@ def test_readme_switcher_parity_and_press_in_all_languages():
     info = _read("info.md")
     for rel in ("README.en.md", "README.de.md", "README.it.md", "README.nl.md"):
         assert f"https://github.com/XAV59213/nuki_accesxa/blob/main/{rel}" in info.splitlines()[0], rel
+
+
+# ------------------------------------------------------------------ blueprints allemands, italiens et néerlandais
+BP_DIR = ROOT / "blueprints" / "automation" / "nuki_accesxa"
+BP_LANGS = ("de", "it", "nl")
+BP_TAGS = {
+    "fr_en": ("[🏠 Maison principale / Primary home]", "[🧳 Location / Rental]", "[🔑 Tous types / All types]"),
+    "de": ("[🏠 Hauptwohnsitz]", "[🧳 Vermietung]", "[🔑 Alle Typen]"),
+    "it": ("[🏠 Residenza principale]", "[🧳 Affitto]", "[🔑 Tutti i tipi]"),
+    "nl": ("[🏠 Hoofdwoning]", "[🧳 Verhuur]", "[🔑 Alle typen]"),
+}
+TRANSLATED_BLUEPRINTS = [(lang, src) for lang in BP_LANGS for src in BLUEPRINTS]
+
+
+def _strip_aliases(node):
+    if isinstance(node, dict):
+        return {k: _strip_aliases(v) for k, v in node.items() if k != "alias"}
+    if isinstance(node, list):
+        return [_strip_aliases(x) for x in node]
+    return node
+
+
+def _normalise_for_logic(data):
+    """Retire les textes (noms, descriptions, libellés, alias) et le contenu des messages : ne reste que la logique."""
+    import copy
+
+    data = _strip_aliases(copy.deepcopy(data))
+    bp = data["blueprint"]
+    for key in ("name", "description", "source_url"):
+        bp.pop(key, None)
+    for key, spec in bp["input"].items():
+        spec.pop("name", None)
+        spec.pop("description", None)
+        if key == "language":
+            spec.pop("default", None)
+            spec["selector"] = {"select": "language"}
+        elif "select" in spec.get("selector", {}):
+            for opt in spec["selector"]["select"].get("options", []):
+                if isinstance(opt, dict):
+                    opt.pop("label", None)
+
+    def walk(node):
+        if isinstance(node, dict):
+            return {
+                k: ("MESSAGE" if k in ("message", "title") and isinstance(v, str) and "language" in v else walk(v))
+                for k, v in node.items()
+            }
+        if isinstance(node, list):
+            return [walk(x) for x in node]
+        return node
+
+    return walk(data)
+
+
+@pytest.mark.parametrize(("lang", "src"), TRANSLATED_BLUEPRINTS, ids=lambda x: x if isinstance(x, str) else x.name)
+def test_translated_blueprints_exist_and_keep_the_logic(lang, src):
+    target = BP_DIR / lang / src.name
+    assert target.is_file(), f"{lang}/{src.name} manquant"
+    source, translated = _load_blueprint(src), _load_blueprint(target)
+    assert _normalise_for_logic(source) == _normalise_for_logic(translated), f"{lang}/{src.name} : logique différente de la source"
+    bp = translated["blueprint"]
+    assert bp["source_url"].endswith(f"/nuki_accesxa/{lang}/{src.name}")
+    raw = target.read_text(encoding="utf-8")
+    used = set(re.findall(r"!input (\w+)", raw))
+    assert used <= set(bp["input"])
+    assert not re.search(r"\b\d{6}\b\s*$", raw, re.M) and "ghp_" not in raw
+
+
+@pytest.mark.parametrize(("lang", "src"), TRANSLATED_BLUEPRINTS, ids=lambda x: x if isinstance(x, str) else x.name)
+def test_translated_blueprints_are_in_their_language(lang, src):
+    target = BP_DIR / lang / src.name
+    source, translated = _load_blueprint(src), _load_blueprint(target)
+    sbp, bp = source["blueprint"], translated["blueprint"]
+    assert " / " not in bp["name"], "nom dans une seule langue attendu"
+    index = [i for i, t in enumerate(BP_TAGS["fr_en"]) if t in sbp["name"]]
+    assert len(index) == 1 and BP_TAGS[lang][index[0]] in bp["name"], bp["name"]
+    assert len([p for p in re.split(r"\n+", bp["description"]) if p.strip()]) == 1, "description dans une seule langue"
+    language = bp["input"]["language"]
+    options = [o["value"] for o in language["selector"]["select"]["options"]]
+    assert options == ["fr", "en", "de", "it", "nl"] and language["default"] == lang
+    for key, spec in bp["input"].items():
+        assert " / " not in spec["name"], f"{key} : nom dans une seule langue attendu"
+    for key, spec in bp["input"].items():
+        src_opts = sbp["input"][key].get("selector", {}).get("select", {}).get("options", [])
+        opts = spec.get("selector", {}).get("select", {}).get("options", [])
+        if key != "language":
+            for a, b in zip(src_opts, opts):
+                assert " / " not in b["label"] and a["label"] != b["label"], (key, b["label"])
+    # Les textes de notification de la langue cible et le français / anglais d'origine sont présents.
+    raw = target.read_text(encoding="utf-8")
+    assert f"language == '{lang}'" in raw
+    assert "language == 'en'" in raw and "{% else %}" in raw
+
+
+def test_translated_blueprint_folders_match_the_source_list():
+    expected = sorted(p.name for p in BLUEPRINTS)
+    assert len(expected) == 15
+    for lang in BP_LANGS:
+        assert sorted(p.name for p in (BP_DIR / lang).glob("*.yaml")) == expected, lang
+    assert sorted(p.name for p in BP_DIR.iterdir() if p.is_dir()) == sorted(BP_LANGS)
+
+
+@pytest.mark.parametrize(("lang", "src"), TRANSLATED_BLUEPRINTS, ids=lambda x: x if isinstance(x, str) else x.name)
+def test_translated_blueprint_templates_compile_and_render(lang, src):
+    jinja2 = pytest.importorskip("jinja2")
+    env = jinja2.Environment()
+    data = _load_blueprint(BP_DIR / lang / src.name)
+
+    def walk(x):
+        if isinstance(x, str):
+            if "{%" in x or "{{" in x:
+                yield x
+        elif isinstance(x, dict):
+            for v in x.values():
+                yield from walk(v)
+        elif isinstance(x, list):
+            for v in x:
+                yield from walk(v)
+
+    for template in walk({k: v for k, v in data.items() if k != "blueprint"}):
+        env.parse(template)
+
+
+@pytest.mark.parametrize("lang", BP_LANGS)
+def test_language_readmes_import_the_translated_blueprints(lang):
+    text = _read(f"README.{lang}.md")
+    links = re.findall(r"blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2F([^)\s]+)", text)
+    assert len(links) == 14
+    assert all(link.startswith(f"{lang}%2F") for link in links), links
+    for link in links:
+        assert (BP_DIR / lang / link.split("%2F")[1]).is_file(), link
+    assert f"blueprints/automation/nuki_accesxa/{lang}/" in text
+
+
+def test_french_and_english_readmes_keep_bilingual_blueprint_links():
+    for rel in ("README.md", "README.en.md"):
+        links = re.findall(r"blueprint_url=https%3A%2F%2Fgithub.com%2FXAV59213%2Fnuki_accesxa%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fnuki_accesxa%2F([^)\s]+)", _read(rel))
+        assert len(links) == 14 and not any("%2F" in link for link in links), rel

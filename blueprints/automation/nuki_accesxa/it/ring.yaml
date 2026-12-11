@@ -1,0 +1,126 @@
+blueprint:
+  name: Nuki Accès XA – [🔑 Tutti i tipi] Campanello (Nuki Opener)
+  description: >-
+    Reagisce a una suonata rilevata da un Nuki Opener (evento nuki_accesxa_ring, letto nel registro Nuki Web: quasi in
+    tempo reale con i webhook, altrimenti al ritmo del polling). Variabili: `message`, `suppressed` (suoneria
+    silenziata dalla soppressione della suoneria dell'Opener) e `trigger.event.data`.
+  domain: automation
+  author: XAV59213
+  homeassistant:
+    min_version: 2026.8.0
+  source_url: https://github.com/XAV59213/nuki_accesxa/blob/main/blueprints/automation/nuki_accesxa/it/ring.yaml
+  input:
+    only_when_suppressed:
+      name: Solo se la suoneria è silenziata
+      description: >-
+        Utile per essere avvisato quando il citofono non suona (soppressione della suoneria attiva).
+      default: false
+      selector:
+        boolean: {}
+    offer_code:
+      name: Proporre un codice temporaneo
+      description: >-
+        Invia una notifica con il pulsante « Crea un codice di 2 h » (solo residenza principale). Il codice non appare
+        mai nella notifica: viene mostrato nella scheda, a un amministratore.
+      default: false
+      selector:
+        boolean: {}
+    offer_property:
+      name: Casa per il codice
+      description: >-
+        Identificativo della residenza principale (visibile negli attributi delle sue entità o nella scheda).
+        Richiesto se viene proposto il pulsante.
+      default: ""
+      selector:
+        text: {}
+    offer_notify:
+      name: Servizio di notifica
+      description: >-
+        Servizio notify dell'app mobile, per esempio notify.mobile_app_telefono (i pulsanti esistono solo nell'app
+        Home Assistant).
+      default: ""
+      selector:
+        text: {}
+    notify_action:
+      name: Azioni da eseguire
+      description: Notifica, campanello, telecamera, ecc.
+      selector:
+        action: {}
+    language:
+      name: Lingua del messaggio
+      description: Lingua del testo generato (variabile `message`).
+      default: it
+      selector:
+        select:
+          options:
+            - label: Français
+              value: fr
+            - label: English
+              value: en
+            - label: Deutsch
+              value: de
+            - label: Italiano
+              value: it
+            - label: Nederlands
+              value: nl
+
+mode: queued
+max_exceeded: silent
+
+variables:
+  only_suppressed: !input only_when_suppressed
+  offer_code: !input offer_code
+  offer_property: !input offer_property
+  offer_notify: !input offer_notify
+
+triggers:
+  - trigger: event
+    event_type: nuki_accesxa_ring
+
+conditions:
+  - condition: template
+    value_template: "{{ not only_suppressed or trigger.event.data.suppressed }}"
+
+actions:
+  - variables:
+      language: !input language
+      suppressed: "{{ trigger.event.data.suppressed }}"
+      message: >-
+        {% if language == 'de' %}
+        Es klingelt an der Gegensprechanlage (Opener …{{ trigger.event.data.smartlock_id | string | slice(-4) }})
+        um {{ as_timestamp(trigger.event.data.date) | timestamp_custom('%H:%M') }}.
+        {% if trigger.event.data.suppressed %}Klingeln stummgeschaltet.{% endif %}
+        {% elif language == 'it' %}
+        Suonano al citofono (Opener …{{ trigger.event.data.smartlock_id | string | slice(-4) }})
+        alle {{ as_timestamp(trigger.event.data.date) | timestamp_custom('%H:%M') }}.
+        {% if trigger.event.data.suppressed %}Suoneria silenziata.{% endif %}
+        {% elif language == 'nl' %}
+        Er wordt gebeld aan de intercom (Opener …{{ trigger.event.data.smartlock_id | string | slice(-4) }})
+        om {{ as_timestamp(trigger.event.data.date) | timestamp_custom('%H:%M') }}.
+        {% if trigger.event.data.suppressed %}Bel gedempt.{% endif %}
+        {% elif language == 'en' %}
+        The intercom is ringing (Opener …{{ trigger.event.data.smartlock_id | string | slice(-4) }})
+        at {{ as_timestamp(trigger.event.data.date) | timestamp_custom('%H:%M') }}.
+        {% if trigger.event.data.suppressed %}Ring muted.{% endif %}
+        {% else %}
+        Ça sonne à l'interphone (Opener …{{ trigger.event.data.smartlock_id | string | slice(-4) }})
+        à {{ as_timestamp(trigger.event.data.date) | timestamp_custom('%H:%M') }}.
+        {% if trigger.event.data.suppressed %}Sonnerie coupée.{% endif %}
+        {% endif %}
+  - alias: Proporre un codice temporaneo
+    if:
+      - condition: template
+        value_template: "{{ offer_code and offer_property and offer_notify }}"
+    then:
+      - action: "{{ offer_notify }}"
+        data:
+          title: Nuki Accès XA
+          message: "{{ message }}"
+          data:
+            tag: "nax_ring_{{ offer_property }}"
+            actions:
+              - action: "NAX|temp|{{ offer_property }}|120"
+                title: "{{ ('Create a 2 h code' if language == 'en' else ('2-h-Code erstellen' if language == 'de' else ('Maak een code van 2 u' if language == 'nl' else ('Crea un codice di 2 h' if language == 'it' else 'Créer un code 2 h')))) }}"
+  - alias: Eseguire
+    choose: []
+    default: !input notify_action

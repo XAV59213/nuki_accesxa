@@ -1,0 +1,112 @@
+blueprint:
+  name: Nuki Accès XA – [🧳 Affitto] Codice di pulizia per soggiorno
+  description: >-
+    Ti avvisa quando il codice di pulizia di un soggiorno viene creato, aggiornato, eliminato, saltato o rigenerato
+    (evento nuki_accesxa_cleaner_code). L'evento non contiene **mai** il codice né il nome di un ospite: solo le date
+    di validità. Attiva prima *Opzioni → Codice di pulizia per soggiorno* per l'affitto. Il messaggio viene passato
+    all'azione che scegli (variabile `message`); nulla viene inviato a terzi senza che tu l'abbia configurato.
+  domain: automation
+  author: XAV59213
+  homeassistant:
+    min_version: 2026.8.0
+  source_url: https://github.com/XAV59213/nuki_accesxa/blob/main/blueprints/automation/nuki_accesxa/it/cleaner_code.yaml
+  input:
+    property_id:
+      name: Identificativo dell'alloggio (facoltativo)
+      description: >-
+        Lascia vuoto per tutti gli affitti. Visibile nell'attributo `property_id` dei sensori dell'alloggio.
+      default: ""
+      selector:
+        text: {}
+    event_types:
+      name: Eventi da segnalare
+      default:
+        - created
+        - deleted
+      selector:
+        select:
+          multiple: true
+          options:
+            - label: Codice creato
+              value: created
+            - label: Date aggiornate
+              value: updated
+            - label: Codice eliminato
+              value: deleted
+            - label: Soggiorno saltato o ripristinato
+              value: skipped
+            - label: Codice rigenerato
+              value: regenerated
+    notify_action:
+      name: Notifica da inviare
+      description: >-
+        Azioni eseguite (la variabile `message` contiene il testo, senza codice).
+      selector:
+        action: {}
+    language:
+      name: Lingua del messaggio
+      default: it
+      selector:
+        select:
+          options:
+            - label: Français
+              value: fr
+            - label: English
+              value: en
+            - label: Deutsch
+              value: de
+            - label: Italiano
+              value: it
+            - label: Nederlands
+              value: nl
+
+mode: queued
+max_exceeded: silent
+
+triggers:
+  - trigger: event
+    event_type: nuki_accesxa_cleaner_code
+
+variables:
+  wanted_property: !input property_id
+  event_types: !input event_types
+
+conditions:
+  - alias: Alloggio interessato
+    condition: template
+    value_template: >-
+      {{ wanted_property | trim == '' or trigger.event.data.property_id == wanted_property | trim }}
+  - alias: Tipo di evento scelto
+    condition: template
+    value_template: >-
+      {{ trigger.event.data.type in event_types }}
+
+actions:
+  - variables:
+      language: !input language
+      message: >-
+        {% set d = trigger.event.data %}
+        {% set fr = {'created': 'créé', 'updated': 'mis à jour', 'deleted': 'supprimé', 'skipped': 'ignoré',
+                     'restored': 'rétabli', 'regenerated': 'régénéré'} %}
+        {% set en = {'created': 'created', 'updated': 'updated', 'deleted': 'deleted', 'skipped': 'skipped',
+                     'restored': 'restored', 'regenerated': 'regenerated'} %}
+        {% set de = {'created': 'erstellt', 'updated': 'aktualisiert', 'deleted': 'gelöscht', 'skipped': 'übersprungen',
+                     'restored': 'wiederhergestellt', 'regenerated': 'neu erzeugt'} %}
+        {% set it = {'created': 'creato', 'updated': 'aggiornato', 'deleted': 'eliminato', 'skipped': 'saltato',
+                     'restored': 'ripristinato', 'regenerated': 'rigenerato'} %}
+        {% set nl = {'created': 'aangemaakt', 'updated': 'bijgewerkt', 'deleted': 'verwijderd', 'skipped': 'overgeslagen',
+                     'restored': 'hersteld', 'regenerated': 'opnieuw gegenereerd'} %}
+        {% if language == 'de' %}
+        Reinigungscode {{ de.get(d.type, d.type) }} für {{ d.property_name }}{% if d.valid_from %}, gültig vom {{ as_timestamp(d.valid_from) | timestamp_custom('%d/%m %H:%M') }} bis {{ as_timestamp(d.valid_until) | timestamp_custom('%d/%m %H:%M') }}{% endif %}.
+        {% elif language == 'it' %}
+        Codice di pulizia {{ it.get(d.type, d.type) }} per {{ d.property_name }}{% if d.valid_from %}, valido dal {{ as_timestamp(d.valid_from) | timestamp_custom('%d/%m %H:%M') }} al {{ as_timestamp(d.valid_until) | timestamp_custom('%d/%m %H:%M') }}{% endif %}.
+        {% elif language == 'nl' %}
+        Schoonmaakcode {{ nl.get(d.type, d.type) }} voor {{ d.property_name }}{% if d.valid_from %}, geldig van {{ as_timestamp(d.valid_from) | timestamp_custom('%d/%m %H:%M') }} tot {{ as_timestamp(d.valid_until) | timestamp_custom('%d/%m %H:%M') }}{% endif %}.
+        {% elif language == 'en' %}
+        Cleaning code {{ en.get(d.type, d.type) }} for {{ d.property_name }}{% if d.valid_from %}, valid from {{ as_timestamp(d.valid_from) | timestamp_custom('%d/%m %H:%M') }} to {{ as_timestamp(d.valid_until) | timestamp_custom('%d/%m %H:%M') }}{% endif %}.
+        {% else %}
+        Code ménage {{ fr.get(d.type, d.type) }} pour {{ d.property_name }}{% if d.valid_from %}, valable du {{ as_timestamp(d.valid_from) | timestamp_custom('%d/%m %H:%M') }} au {{ as_timestamp(d.valid_until) | timestamp_custom('%d/%m %H:%M') }}{% endif %}.
+        {% endif %}
+  - alias: Notificare
+    choose: []
+    default: !input notify_action

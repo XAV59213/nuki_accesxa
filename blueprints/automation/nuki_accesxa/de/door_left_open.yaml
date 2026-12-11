@@ -1,0 +1,103 @@
+blueprint:
+  name: Nuki Accès XA – [🔑 Alle Typen] Tür offen gelassen
+  description: >-
+    Benachrichtigt dich, wenn die Tür länger offen bleibt als die Verzögerung des Zuhauses (Optionen → *Tür offen
+    gelassen*). Das Ereignis nuki_accesxa_door_left_open wird beim Alarm, bei seiner Verstärkung und bei jeder
+    Erinnerung ausgelöst; sein Feld `level` ist `alert` oder `strong` (Nachtmodus, alle abwesend, Urlaubsmodus, leere
+    Vermietung) und `reasons` nennt die Gründe. Es enthält weder Code noch Namen eines Gastes. Die Integration
+    verriegelt die Tür nie von selbst.
+  domain: automation
+  author: XAV59213
+  homeassistant:
+    min_version: 2026.8.0
+  source_url: https://github.com/XAV59213/nuki_accesxa/blob/main/blueprints/automation/nuki_accesxa/de/door_left_open.yaml
+  input:
+    property_id:
+      name: Kennung der Unterkunft (optional)
+      description: >-
+        Leer lassen für alle Unterkünfte.
+      default: ""
+      selector:
+        text: {}
+    only_strong:
+      name: Nur starke Alarme
+      description: >-
+        Nur starke Alarme melden (die eigene Benachrichtigung der Integration folgt weiterhin den Optionen).
+      default: false
+      selector:
+        boolean: {}
+    notify_action:
+      name: Zu sendende Benachrichtigung
+      description: >-
+        Ausgeführte Aktionen (die Variable `message` enthält den Text).
+      selector:
+        action: {}
+    language:
+      name: Sprache der Nachricht
+      description: Sprache des erzeugten Textes (Variable `message`).
+      default: de
+      selector:
+        select:
+          options:
+            - label: Français
+              value: fr
+            - label: English
+              value: en
+            - label: Deutsch
+              value: de
+            - label: Italiano
+              value: it
+            - label: Nederlands
+              value: nl
+
+mode: queued
+max_exceeded: silent
+
+triggers:
+  - trigger: event
+    event_type: nuki_accesxa_door_left_open
+
+variables:
+  wanted_property: !input property_id
+  only_strong: !input only_strong
+
+conditions:
+  - alias: Betroffene Unterkunft
+    condition: template
+    value_template: >-
+      {{ wanted_property | trim == '' or trigger.event.data.property_id == wanted_property | trim }}
+  - alias: Gewählte Stufe
+    condition: template
+    value_template: >-
+      {{ not only_strong or trigger.event.data.level == 'strong' }}
+
+actions:
+  - variables:
+      language: !input language
+      message: >-
+        {% set d = trigger.event.data %}
+        {% set fr = {'night': 'mode nuit', 'away': 'tout le monde est parti', 'vacation': 'mode vacances', 'vacant': 'location vide'} %}
+        {% set en = {'night': 'night mode', 'away': 'everyone is away', 'vacation': 'vacation mode', 'vacant': 'vacant rental'} %}
+        {% set de = {'night': 'Nachtmodus', 'away': 'alle sind weg', 'vacation': 'Urlaubsmodus', 'vacant': 'leere Vermietung'} %}
+        {% set it = {'night': 'modalità notte', 'away': 'tutti sono fuori', 'vacation': 'modalità vacanza', 'vacant': 'affitto vuoto'} %}
+        {% set nl = {'night': 'nachtmodus', 'away': 'iedereen is weg', 'vacation': 'vakantiemodus', 'vacant': 'lege verhuur'} %}
+        {% set why = d.reasons | default([]) %}
+        {% if language == 'de' %}
+        {{ 'ALARM – ' if d.level == 'strong' else '' }}Tür seit {{ d.open_minutes }} min offen bei {{ d.property_name }}
+        (Schwelle {{ d.threshold_minutes }} min){% if why %} – {{ why | map('extract', de) | join(', ') }}{% endif %}.
+        {% elif language == 'it' %}
+        {{ 'ALLARME – ' if d.level == 'strong' else '' }}Porta aperta da {{ d.open_minutes }} min presso {{ d.property_name }}
+        (soglia {{ d.threshold_minutes }} min){% if why %} – {{ why | map('extract', it) | join(', ') }}{% endif %}.
+        {% elif language == 'nl' %}
+        {{ 'ALARM – ' if d.level == 'strong' else '' }}Deur al {{ d.open_minutes }} min open bij {{ d.property_name }}
+        (drempel {{ d.threshold_minutes }} min){% if why %} – {{ why | map('extract', nl) | join(', ') }}{% endif %}.
+        {% elif language == 'en' %}
+        {{ 'ALERT – ' if d.level == 'strong' else '' }}Door open for {{ d.open_minutes }} min at {{ d.property_name }}
+        (threshold {{ d.threshold_minutes }} min){% if why %} – {{ why | map('extract', en) | join(', ') }}{% endif %}.
+        {% else %}
+        {{ 'ALERTE – ' if d.level == 'strong' else '' }}Porte ouverte depuis {{ d.open_minutes }} min chez {{ d.property_name }}
+        (seuil {{ d.threshold_minutes }} min){% if why %} – {{ why | map('extract', fr) | join(', ') }}{% endif %}.
+        {% endif %}
+  - alias: Benachrichtigen
+    choose: []
+    default: !input notify_action

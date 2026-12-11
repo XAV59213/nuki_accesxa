@@ -1,0 +1,73 @@
+blueprint:
+  name: Nuki Accès XA – [🔑 Tutti i tipi] Telecomando usato
+  description: >-
+    Attiva una scena, un arrivo o una notifica quando viene usato un telecomando Nuki Fob. L'uso viene rilevato
+    principalmente dall'avanzamento di lastActiveDate (il registro Nuki spesso non indica l'identificativo del Fob).
+    L'associazione di un telecomando si fa sulla serratura, non tramite l'API. Il nome appare solo se l'opzione di
+    visualizzazione dei nomi è attiva.
+  domain: automation
+  author: XAV59213
+  homeassistant:
+    min_version: 2026.8.0
+  source_url: https://github.com/XAV59213/nuki_accesxa/blob/main/blueprints/automation/nuki_accesxa/it/fob_used.yaml
+  input:
+    notify_action:
+      name: Azioni da eseguire
+      description: >-
+        Scena, script o notifica. La variabile `message` contiene un testo pronto da inviare; `trigger.event.data`
+        porta l'identificativo, il profilo collegato (se presente) e l'ora.
+      selector:
+        action: {}
+    language:
+      name: Lingua del messaggio
+      description: Lingua del testo generato (variabile `message`).
+      default: it
+      selector:
+        select:
+          options:
+            - label: Français
+              value: fr
+            - label: English
+              value: en
+            - label: Deutsch
+              value: de
+            - label: Italiano
+              value: it
+            - label: Nederlands
+              value: nl
+
+mode: queued
+max_exceeded: silent
+
+triggers:
+  - trigger: event
+    event_type: nuki_accesxa_fob_used
+
+actions:
+  - variables:
+      language: !input language
+      message: >-
+        {% if language == 'de' %}
+        Fernbedienung benutzt am Schloss …{{ trigger.event.data.smartlock_id | string | slice(-4) }}.
+        {% if trigger.event.data.name %}Name: {{ trigger.event.data.name }}.{% endif %}
+        {% if trigger.event.data.profile_id %}Verknüpftes Profil: {{ trigger.event.data.profile_id }}.{% endif %}
+        {% elif language == 'it' %}
+        Telecomando usato sulla serratura …{{ trigger.event.data.smartlock_id | string | slice(-4) }}.
+        {% if trigger.event.data.name %}Nome: {{ trigger.event.data.name }}.{% endif %}
+        {% if trigger.event.data.profile_id %}Profilo collegato: {{ trigger.event.data.profile_id }}.{% endif %}
+        {% elif language == 'nl' %}
+        Afstandsbediening gebruikt op slot …{{ trigger.event.data.smartlock_id | string | slice(-4) }}.
+        {% if trigger.event.data.name %}Naam: {{ trigger.event.data.name }}.{% endif %}
+        {% if trigger.event.data.profile_id %}Gekoppeld profiel: {{ trigger.event.data.profile_id }}.{% endif %}
+        {% elif language == 'en' %}
+        Fob used on lock …{{ trigger.event.data.smartlock_id | string | slice(-4) }}.
+        {% if trigger.event.data.name %}Name: {{ trigger.event.data.name }}.{% endif %}
+        {% if trigger.event.data.profile_id %}Linked profile: {{ trigger.event.data.profile_id }}.{% endif %}
+        {% else %}
+        Télécommande utilisée sur la serrure …{{ trigger.event.data.smartlock_id | string | slice(-4) }}.
+        {% if trigger.event.data.name %}Nom : {{ trigger.event.data.name }}.{% endif %}
+        {% if trigger.event.data.profile_id %}Profil lié : {{ trigger.event.data.profile_id }}.{% endif %}
+        {% endif %}
+  - alias: Eseguire
+    choose: []
+    default: !input notify_action

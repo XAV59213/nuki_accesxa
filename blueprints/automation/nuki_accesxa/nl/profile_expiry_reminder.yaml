@@ -1,0 +1,94 @@
+blueprint:
+  name: Nuki Accès XA – [🏠 Hoofdwoning] Herinnering voordat een toegang afloopt
+  description: >-
+    Waarschuwt je N dagen vóór de einddatum van een toegangsprofiel (schoonmaak, verpleegkundige, familie…), zodat je
+    de Keypad-code kunt verlengen of laten verlopen. Er wordt geen code en geen naam gebruikt.
+  domain: automation
+  author: XAV59213
+  homeassistant:
+    min_version: 2026.8.0
+  source_url: https://github.com/XAV59213/nuki_accesxa/blob/main/blueprints/automation/nuki_accesxa/nl/profile_expiry_reminder.yaml
+  input:
+    profile_sensor:
+      name: Sensor van het toegangsprofiel
+      selector:
+        entity:
+          filter:
+            - integration: nuki_accesxa
+              domain: sensor
+    days_before:
+      name: N dagen van tevoren waarschuwen
+      default: 3
+      selector:
+        number:
+          min: 0
+          max: 60
+          mode: box
+    at:
+      name: Tijd van de herinnering
+      default: "09:00:00"
+      selector:
+        time: {}
+    notify_action:
+      name: Te verzenden melding
+      description: >-
+        Uitgevoerde acties (de variabele `message` bevat de tekst).
+      selector:
+        action: {}
+    language:
+      name: Taal van het bericht
+      description: Taal van de gegenereerde tekst (variabele `message`).
+      default: nl
+      selector:
+        select:
+          options:
+            - label: Français
+              value: fr
+            - label: English
+              value: en
+            - label: Deutsch
+              value: de
+            - label: Italiano
+              value: it
+            - label: Nederlands
+              value: nl
+
+mode: single
+
+variables:
+  profile: !input profile_sensor
+  days_before: !input days_before
+
+triggers:
+  - trigger: time
+    at: !input at
+
+conditions:
+  - condition: template
+    value_template: >-
+      {% set d = state_attr(profile, 'date_to') %}
+      {{ d not in [none, ''] and (as_datetime(d).date() - now().date()).days == (days_before | int) }}
+
+actions:
+  - variables:
+      language: !input language
+      message: >-
+        {% if language == 'de' %}
+        Der Zugang „{{ state_attr(profile, 'label') }}“ endet am {{ state_attr(profile, 'date_to') }}
+        (in {{ days_before | int }} Tag(en)).
+        {% elif language == 'it' %}
+        L'accesso « {{ state_attr(profile, 'label') }} » termina il {{ state_attr(profile, 'date_to') }}
+        (tra {{ days_before | int }} giorno/i).
+        {% elif language == 'nl' %}
+        De toegang „{{ state_attr(profile, 'label') }}” eindigt op {{ state_attr(profile, 'date_to') }}
+        (over {{ days_before | int }} dag(en)).
+        {% elif language == 'en' %}
+        Access "{{ state_attr(profile, 'label') }}" ends on {{ state_attr(profile, 'date_to') }}
+        (in {{ days_before | int }} day(s)).
+        {% else %}
+        L'accès « {{ state_attr(profile, 'label') }} » se termine le {{ state_attr(profile, 'date_to') }}
+        (dans {{ days_before | int }} jour(s)).
+        {% endif %}
+  - alias: Melden
+    choose: []
+    default: !input notify_action

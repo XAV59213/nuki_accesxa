@@ -1,0 +1,81 @@
+blueprint:
+  name: Nuki Accès XA – [🔑 Alle Typen] Neue Berechtigung außerhalb der Integration
+  description: >-
+    Benachrichtigt dich, wenn eine Berechtigung (App-Konto, Keypad-Code, Fernbedienung, Badge) außerhalb von Nuki
+    Accès XA erstellt wird – typischerweise über die Nuki-App. Es ist kein Code enthalten. Der Name erscheint nur,
+    wenn er im Ereignis enthalten ist (Option „Namen der Berechtigungen anzeigen“).
+  domain: automation
+  author: XAV59213
+  homeassistant:
+    min_version: 2026.8.0
+  source_url: https://github.com/XAV59213/nuki_accesxa/blob/main/blueprints/automation/nuki_accesxa/de/unmanaged_auth.yaml
+  input:
+    notify_action:
+      name: Zu sendende Benachrichtigung
+      description: >-
+        Ausgeführte Aktionen (die Variable `message` enthält den Text).
+      selector:
+        action: {}
+    language:
+      name: Sprache der Nachricht
+      description: Sprache des erzeugten Textes (Variable `message`).
+      default: de
+      selector:
+        select:
+          options:
+            - label: Français
+              value: fr
+            - label: English
+              value: en
+            - label: Deutsch
+              value: de
+            - label: Italiano
+              value: it
+            - label: Nederlands
+              value: nl
+
+mode: queued
+max_exceeded: silent
+
+triggers:
+  - trigger: event
+    event_type: nuki_accesxa_unmanaged_auth_created
+
+actions:
+  - variables:
+      language: !input language
+      message: >-
+        {% if language == 'de' %}
+        Neue Berechtigung ({{ trigger.event.data.category }})
+        am Schloss …{{ trigger.event.data.smartlock_id | string | slice(-4) }},
+        außerhalb von Nuki Accès XA erstellt.
+        {% if trigger.event.data.name %}Name: {{ trigger.event.data.name }}.{% endif %}
+        Öffne den Tab Berechtigungen, um sie zu prüfen. Die Integration hat sie nicht verändert.
+        {% elif language == 'it' %}
+        Nuova autorizzazione ({{ trigger.event.data.category }})
+        sulla serratura …{{ trigger.event.data.smartlock_id | string | slice(-4) }},
+        creata fuori da Nuki Accès XA.
+        {% if trigger.event.data.name %}Nome: {{ trigger.event.data.name }}.{% endif %}
+        Apri la scheda Autorizzazioni per verificarla. L'integrazione non l'ha modificata.
+        {% elif language == 'nl' %}
+        Nieuwe autorisatie ({{ trigger.event.data.category }})
+        op slot …{{ trigger.event.data.smartlock_id | string | slice(-4) }},
+        aangemaakt buiten Nuki Accès XA.
+        {% if trigger.event.data.name %}Naam: {{ trigger.event.data.name }}.{% endif %}
+        Open het tabblad Autorisaties om haar te controleren. De integratie heeft haar niet aangeraakt.
+        {% elif language == 'en' %}
+        New authorization ({{ trigger.event.data.category }})
+        on lock …{{ trigger.event.data.smartlock_id | string | slice(-4) }},
+        created outside Nuki Accès XA.
+        {% if trigger.event.data.name %}Name: {{ trigger.event.data.name }}.{% endif %}
+        Open the Authorizations tab to check it. The integration did not touch it.
+        {% else %}
+        Nouvelle autorisation ({{ trigger.event.data.category }})
+        sur la serrure …{{ trigger.event.data.smartlock_id | string | slice(-4) }},
+        créée hors de Nuki Accès XA.
+        {% if trigger.event.data.name %}Nom : {{ trigger.event.data.name }}.{% endif %}
+        Ouvrez l'onglet Autorisations pour la vérifier. L'intégration n'y a pas touché.
+        {% endif %}
+  - alias: Benachrichtigen
+    choose: []
+    default: !input notify_action

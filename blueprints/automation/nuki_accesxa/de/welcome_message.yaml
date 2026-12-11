@@ -1,0 +1,214 @@
+blueprint:
+  name: Nuki Accès XA – [🧳 Vermietung] Willkommensnachricht mit Karte und Links
+  description: >-
+    Bereitet eine Willkommensnachricht (Code, Adresse, Links zu Google Maps / Waze / Apple Karten) für den Gast vor,
+    bei der Erstellung des Codes oder bei der Anreise. Die Nachricht wird an die Aktion deiner Wahl übergeben
+    (Variable `message`); **der Code wird niemals** im Blueprint oder im Repository gespeichert. Prüfe deine Aktion,
+    bevor du sie aktivierst: Sie ist es, die die Nachricht an den Gast sendet. Option „Reinigung zwischen
+    Aufenthalten“: benachrichtigt die Reinigungskraft, wenn der Code des Reinigungsprofils zwischen zwei Aufenthalten
+    geplant ist (Ereignis code_created mit turnover: true).
+  domain: automation
+  author: XAV59213
+  homeassistant:
+    min_version: 2026.8.0
+  source_url: https://github.com/XAV59213/nuki_accesxa/blob/main/blueprints/automation/nuki_accesxa/de/welcome_message.yaml
+  input:
+    property_id:
+      name: Kennung der Unterkunft
+      description: >-
+        Sichtbar im Attribut `property_id` der Sensoren der Unterkunft oder im Dienst get_access_info.
+      selector:
+        text: {}
+    when:
+      name: Senden
+      default: code_created
+      selector:
+        select:
+          options:
+            - label: Bei der Erstellung des Codes (einige Tage vorher)
+              value: code_created
+            - label: Bei der geplanten Anreise
+              value: arrival
+            - label: Reinigung zwischen Aufenthalten (Reinigungskraft benachrichtigen)
+              value: turnover
+    intro:
+      name: Anfang der Nachricht
+      description: >-
+        Leer lassen für den Standardtext der gewählten Sprache.
+      default: ""
+      selector:
+        text:
+          multiline: true
+    outro:
+      name: Ende der Nachricht
+      description: >-
+        Leer lassen für den Standardtext der gewählten Sprache.
+      default: ""
+      selector:
+        text:
+          multiline: true
+    send_action:
+      name: Sendeaktion
+      description: >-
+        Aktionen, die mit den Variablen `message` und `info` ausgeführt werden (zum Beispiel ein notify.* an den
+        Nachrichtendienst des Gastes).
+      selector:
+        action: {}
+    language:
+      name: Sprache der Nachricht
+      description: Sprache des erzeugten Textes (Variable `message`).
+      default: de
+      selector:
+        select:
+          options:
+            - label: Français
+              value: fr
+            - label: English
+              value: en
+            - label: Deutsch
+              value: de
+            - label: Italiano
+              value: it
+            - label: Nederlands
+              value: nl
+
+mode: queued
+max_exceeded: silent
+
+variables:
+  wanted_property: !input property_id
+  wanted_when: !input when
+  intro: !input intro
+  outro: !input outro
+
+triggers:
+  - trigger: event
+    event_type: nuki_accesxa_code_created
+    id: code_created
+  - trigger: event
+    event_type: nuki_accesxa_arrival
+    id: arrival
+
+conditions:
+  - condition: template
+    value_template: >-
+      {% set d = trigger.event.data %}
+      {{ d.property_id == wanted_property and (
+           (wanted_when == 'code_created' and trigger.id == 'code_created' and d.kind == 'guest')
+           or (wanted_when == 'arrival' and trigger.id == 'arrival')
+           or (wanted_when == 'turnover' and trigger.id == 'code_created' and (d.turnover | default(false)))) }}
+
+actions:
+  - if:
+      - condition: template
+        value_template: "{{ wanted_when == 'turnover' }}"
+    then:
+      - action: nuki_accesxa.get_access_info
+        data:
+          property_id: "{{ wanted_property }}"
+          profile_id: "{{ trigger.event.data.profile_id }}"
+        response_variable: info
+    else:
+      - action: nuki_accesxa.get_access_info
+        data:
+          property_id: "{{ wanted_property }}"
+          reservation_key: "{{ trigger.event.data.reservation_key | default(trigger.event.data.key) }}"
+        response_variable: info
+  - variables:
+      language: !input language
+      links: "{{ info.location.links | default({}) }}"
+      message: >-
+        {% if language == 'de' %}
+        {{ intro if intro else 'Willkommen! Hier sind die Informationen für deinen Aufenthalt.' }}
+        {% if wanted_when == 'turnover' %}
+        Reinigung zwischen zwei Aufenthalten: vom {{ as_timestamp(trigger.event.data.valid_from) | timestamp_custom('%d/%m %H:%M') }}
+        bis {{ as_timestamp(trigger.event.data.valid_until) | timestamp_custom('%d/%m %H:%M') }}.
+        {% endif %}
+        {% if info.code %}
+        Code für das Tastenfeld: {{ info.code }}
+        {% endif %}
+        {% if info.location.address %}
+        Adresse: {{ info.location.address }}
+        {% endif %}
+        {% if links.google_maps %}
+        Google Maps: {{ links.google_maps }}
+        Waze: {{ links.waze }}
+        Apple Karten: {{ links.apple_maps }}
+        {% endif %}
+        {{ outro if outro else 'Schönen Aufenthalt!' }}
+        {% elif language == 'it' %}
+        {{ intro if intro else 'Benvenuto! Ecco le informazioni per il tuo soggiorno.' }}
+        {% if wanted_when == 'turnover' %}
+        Pulizia tra due soggiorni: dal {{ as_timestamp(trigger.event.data.valid_from) | timestamp_custom('%d/%m %H:%M') }}
+        al {{ as_timestamp(trigger.event.data.valid_until) | timestamp_custom('%d/%m %H:%M') }}.
+        {% endif %}
+        {% if info.code %}
+        Codice della tastiera: {{ info.code }}
+        {% endif %}
+        {% if info.location.address %}
+        Indirizzo: {{ info.location.address }}
+        {% endif %}
+        {% if links.google_maps %}
+        Google Maps: {{ links.google_maps }}
+        Waze: {{ links.waze }}
+        Mappe di Apple: {{ links.apple_maps }}
+        {% endif %}
+        {{ outro if outro else 'Buon soggiorno!' }}
+        {% elif language == 'nl' %}
+        {{ intro if intro else 'Welkom! Hier is de informatie voor je verblijf.' }}
+        {% if wanted_when == 'turnover' %}
+        Schoonmaak tussen twee verblijven: van {{ as_timestamp(trigger.event.data.valid_from) | timestamp_custom('%d/%m %H:%M') }}
+        tot {{ as_timestamp(trigger.event.data.valid_until) | timestamp_custom('%d/%m %H:%M') }}.
+        {% endif %}
+        {% if info.code %}
+        Code van het toetsenbord: {{ info.code }}
+        {% endif %}
+        {% if info.location.address %}
+        Adres: {{ info.location.address }}
+        {% endif %}
+        {% if links.google_maps %}
+        Google Maps: {{ links.google_maps }}
+        Waze: {{ links.waze }}
+        Apple Kaarten: {{ links.apple_maps }}
+        {% endif %}
+        {{ outro if outro else 'Fijn verblijf!' }}
+        {% elif language == 'en' %}
+        {{ intro if intro else 'Welcome! Here is the information for your stay.' }}
+        {% if wanted_when == 'turnover' %}
+        Turnover cleaning between two stays: from {{ as_timestamp(trigger.event.data.valid_from) | timestamp_custom('%d/%m %H:%M') }}
+        to {{ as_timestamp(trigger.event.data.valid_until) | timestamp_custom('%d/%m %H:%M') }}.
+        {% endif %}
+        {% if info.code %}
+        Keypad code: {{ info.code }}
+        {% endif %}
+        {% if info.location.address %}
+        Address: {{ info.location.address }}
+        {% endif %}
+        {% if links.google_maps %}
+        Google Maps: {{ links.google_maps }}
+        Waze: {{ links.waze }}
+        Apple Maps: {{ links.apple_maps }}
+        {% endif %}
+        {{ outro if outro else 'Enjoy your stay!' }}
+        {% else %}
+        {{ intro if intro else 'Bienvenue ! Voici les informations pour votre séjour.' }}
+        {% if wanted_when == 'turnover' %}
+        Ménage entre deux séjours : du {{ as_timestamp(trigger.event.data.valid_from) | timestamp_custom('%d/%m %H:%M') }}
+        au {{ as_timestamp(trigger.event.data.valid_until) | timestamp_custom('%d/%m %H:%M') }}.
+        {% endif %}
+        {% if info.code %}
+        Code du clavier : {{ info.code }}
+        {% endif %}
+        {% if info.location.address %}
+        Adresse : {{ info.location.address }}
+        {% endif %}
+        {% if links.google_maps %}
+        Google Maps : {{ links.google_maps }}
+        Waze : {{ links.waze }}
+        Plans : {{ links.apple_maps }}
+        {% endif %}
+        {{ outro if outro else 'Bon séjour !' }}
+        {% endif %}
+  - alias: Nachricht senden
+    choose: []
+    default: !input send_action

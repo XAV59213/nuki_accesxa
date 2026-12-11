@@ -4,6 +4,17 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Les notes sont rédigées en français ; chaque version porte un **résumé en anglais** (`> 🇬🇧`).
 *Notes are written in French; every version carries an English summary (`> 🇬🇧`).*
 
+## [Non publié]
+
+> 🇬🇧 **Unreleased.** The 15 automation blueprints, until now bilingual French / English only, are also available in German, Italian and Dutch, in separate files under `blueprints/automation/nuki_accesxa/de/`, `it/` and `nl/` (same file names, same logic).
+
+### Ajouté
+
+- **Blueprints en allemand, italien et néerlandais** : les blueprints de Home Assistant n'ont pas de mécanisme de traduction, donc chaque blueprint bilingue français / anglais a désormais une version par langue dans un sous-dossier : `blueprints/automation/nuki_accesxa/de/`, `it/` et `nl/` (15 fichiers par langue, 45 fichiers, même nom de fichier que la source). Nom (avec l'étiquette du type de logement traduite), description, noms et descriptions des entrées, libellés des options des sélecteurs, alias des étapes et textes des notifications sont dans la langue du dossier. Déclencheurs, conditions, actions, sélecteurs, valeurs par défaut et `!input` sont identiques à la source ; seul `source_url` pointe vers le fichier traduit.
+- Dans ces versions, l'entrée *Langue du message* propose les cinq langues (français, anglais, allemand, italien, néerlandais) et vaut par défaut la langue du dossier ; les textes de notification gardent les versions française et anglaise et ajoutent les trois nouvelles, et le bouton « Créer un code 2 h » de la sonnerie est traduit lui aussi. Les 15 blueprints bilingues d'origine ne changent pas.
+- Documentation : les boutons d'import de `README.de.md`, `README.it.md` et `README.nl.md` visent les versions traduites, avec un paragraphe qui l'explique ; `README.md`, `README.en.md` et `info.md` signalent les nouvelles versions.
+- Tests : présence des 45 fichiers, logique identique à la source, textes dans la langue du dossier, étiquettes traduites, compilation des gabarits et liens d'import des README par langue.
+
 ## [0.14.2] — 2026-12-11
 
 > 🇬🇧 **Released 2026-12-11.** Full READMEs in German, Italian and Dutch, a language switcher on every README and on `info.md`, and an “In the press” section listing five articles from 9 December 2026. Dutch (Nederlands) joins French, English, German and Italian: setup wizard, options, entities, repairs, actions, Lovelace cards (language selector included), notifications, welcome message and Assist sentences. Blueprints stay bilingual French / English.

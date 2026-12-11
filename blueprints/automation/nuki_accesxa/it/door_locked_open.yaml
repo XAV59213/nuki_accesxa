@@ -1,0 +1,66 @@
+blueprint:
+  name: Nuki Accès XA – [🔑 Tutti i tipi] Porta aperta con serratura bloccata
+  description: >-
+    Ti avvisa quando il sensore porta segnala una porta aperta mentre la serratura è bloccata (stato insolito: porta
+    forzata o sensore da ricalibrare). L'evento nuki_accesxa_door_locked_open viene emesso una sola volta finché
+    questo stato dura. Non contiene alcun codice.
+  domain: automation
+  author: XAV59213
+  homeassistant:
+    min_version: 2026.8.0
+  source_url: https://github.com/XAV59213/nuki_accesxa/blob/main/blueprints/automation/nuki_accesxa/it/door_locked_open.yaml
+  input:
+    notify_action:
+      name: Notifica da inviare
+      description: >-
+        Azioni eseguite (la variabile `message` contiene il testo).
+      selector:
+        action: {}
+    language:
+      name: Lingua del messaggio
+      description: Lingua del testo generato (variabile `message`).
+      default: it
+      selector:
+        select:
+          options:
+            - label: Français
+              value: fr
+            - label: English
+              value: en
+            - label: Deutsch
+              value: de
+            - label: Italiano
+              value: it
+            - label: Nederlands
+              value: nl
+
+mode: queued
+max_exceeded: silent
+
+triggers:
+  - trigger: event
+    event_type: nuki_accesxa_door_locked_open
+
+actions:
+  - variables:
+      language: !input language
+      message: >-
+        {% if language == 'de' %}
+        Tür geöffnet, während das Schloss …{{ trigger.event.data.smartlock_id | string | slice(-4) }}
+        verriegelt ist. Prüfe die Tür oder die Kalibrierung des Sensors.
+        {% elif language == 'it' %}
+        Porta aperta mentre la serratura …{{ trigger.event.data.smartlock_id | string | slice(-4) }}
+        è bloccata. Controlla la porta o la calibrazione del sensore.
+        {% elif language == 'nl' %}
+        Deur geopend terwijl het slot …{{ trigger.event.data.smartlock_id | string | slice(-4) }}
+        vergrendeld is. Controleer de deur of de kalibratie van de sensor.
+        {% elif language == 'en' %}
+        Door opened while lock …{{ trigger.event.data.smartlock_id | string | slice(-4) }}
+        is locked. Check the door or the sensor calibration.
+        {% else %}
+        Porte ouverte alors que la serrure …{{ trigger.event.data.smartlock_id | string | slice(-4) }}
+        est verrouillée. Vérifiez la porte ou le calibrage du détecteur.
+        {% endif %}
+  - alias: Notificare
+    choose: []
+    default: !input notify_action

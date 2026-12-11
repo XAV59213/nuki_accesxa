@@ -1,0 +1,108 @@
+blueprint:
+  name: Nuki Accès XA – [🔑 Alle typen] Geweigerde Keypad-pogingen
+  description: >-
+    Waarschuwt je wanneer een aantal Keypad-codes, vingerafdrukken of NFC-badges binnen een tijdvenster wordt
+    geweigerd (mogelijke poging tot inbraak). De gebeurtenis nuki_accesxa_invalid_code bevat **nooit** de ingevoerde
+    code. Een vertraging gelijk aan het venster voorkomt een melding bij elke volgende poging.
+  domain: automation
+  author: XAV59213
+  homeassistant:
+    min_version: 2026.8.0
+  source_url: https://github.com/XAV59213/nuki_accesxa/blob/main/blueprints/automation/nuki_accesxa/nl/invalid_code.yaml
+  input:
+    threshold:
+      name: Aantal weigeringen vóór een melding
+      default: 3
+      selector:
+        number:
+          min: 1
+          max: 50
+          mode: box
+    window_minutes:
+      name: Venster (minuten)
+      default: 10
+      selector:
+        number:
+          min: 1
+          max: 60
+          mode: box
+    notify_action:
+      name: Te verzenden melding
+      description: >-
+        Uitgevoerde acties (de variabele `message` bevat de tekst). Er staat geen code in.
+      selector:
+        action: {}
+    language:
+      name: Taal van het bericht
+      description: Taal van de gegenereerde tekst (variabele `message`).
+      default: nl
+      selector:
+        select:
+          options:
+            - label: Français
+              value: fr
+            - label: English
+              value: en
+            - label: Deutsch
+              value: de
+            - label: Italiano
+              value: it
+            - label: Nederlands
+              value: nl
+
+mode: single
+max_exceeded: silent
+
+variables:
+  threshold: !input threshold
+  window_minutes: !input window_minutes
+
+triggers:
+  - trigger: event
+    event_type: nuki_accesxa_invalid_code
+
+conditions:
+  - condition: template
+    value_template: >-
+      {% set win = window_minutes | int %}
+      {% set cut = now().timestamp() - (win * 60) %}
+      {% set recent = trigger.event.data.recent | default([]) %}
+      {% set n = recent | selectattr('ts', 'defined') | selectattr('ts', 'ge', cut) | list | length %}
+      {{ n >= (threshold | int) }}
+
+actions:
+  - variables:
+      language: !input language
+      window_minutes: !input window_minutes
+      threshold: !input threshold
+      n: >-
+        {% set win = window_minutes | int %}
+        {% set cut = now().timestamp() - (win * 60) %}
+        {{ trigger.event.data.recent | default([]) | selectattr('ts', 'defined') | selectattr('ts', 'ge', cut) | list | length }}
+      message: >-
+        {% if language == 'de' %}
+        {{ n }} abgelehnte(r) Zugangsversuch(e) innerhalb von {{ window_minutes }} min
+        am Schloss …{{ trigger.event.data.smartlock_id | string | slice(-4) }}.
+        Letzte Methode: {{ trigger.event.data.method }}. Es wird kein Code gespeichert.
+        {% elif language == 'it' %}
+        {{ n }} tentativo/i di accesso rifiutato/i in {{ window_minutes }} min
+        sulla serratura …{{ trigger.event.data.smartlock_id | string | slice(-4) }}.
+        Ultimo metodo: {{ trigger.event.data.method }}. Nessun codice viene registrato.
+        {% elif language == 'nl' %}
+        {{ n }} geweigerde toegangspoging(en) binnen {{ window_minutes }} min
+        op slot …{{ trigger.event.data.smartlock_id | string | slice(-4) }}.
+        Laatste methode: {{ trigger.event.data.method }}. Er wordt geen code opgeslagen.
+        {% elif language == 'en' %}
+        {{ n }} refused access attempt(s) within {{ window_minutes }} min
+        on lock …{{ trigger.event.data.smartlock_id | string | slice(-4) }}.
+        Last method: {{ trigger.event.data.method }}. No code is recorded.
+        {% else %}
+        {{ n }} tentative(s) d'accès refusée(s) en {{ window_minutes }} min
+        sur la serrure …{{ trigger.event.data.smartlock_id | string | slice(-4) }}.
+        Dernière méthode : {{ trigger.event.data.method }}. Aucun code n'est enregistré.
+        {% endif %}
+  - alias: Melden
+    choose: []
+    default: !input notify_action
+  - delay:
+      minutes: !input window_minutes

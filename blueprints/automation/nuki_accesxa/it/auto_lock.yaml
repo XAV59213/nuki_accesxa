@@ -1,0 +1,107 @@
+blueprint:
+  name: Nuki Accès XA – [🏠 Residenza principale] Blocco automatico quando tutti sono usciti
+  description: >-
+    Reagisce all'evento nuki_accesxa_auto_lock: la serratura è stata bloccata perché tutta la famiglia è uscita
+    (result = locked), il blocco non è riuscito (failed), la porta è rimasta aperta (door_open) oppure si presume che
+    un visitatore sia all'interno (visitor). Il blocco stesso si imposta in Opzioni → Funzioni della residenza
+    principale e con l'interruttore «Blocco automatico» della casa; l'integrazione non sblocca mai. Variabili:
+    `message`, `result` e `trigger.event.data`.
+  domain: automation
+  author: XAV59213
+  homeassistant:
+    min_version: 2026.8.0
+  source_url: https://github.com/XAV59213/nuki_accesxa/blob/main/blueprints/automation/nuki_accesxa/it/auto_lock.yaml
+  input:
+    results:
+      name: Risultati da segnalare
+      description: >-
+        Scegli cosa deve attivare l'automazione.
+      default:
+        - failed
+        - door_open
+      selector:
+        select:
+          multiple: true
+          options:
+            - label: Bloccata
+              value: locked
+            - label: Errore
+              value: failed
+            - label: Porta lasciata aperta
+              value: door_open
+            - label: Visitatore all'interno
+              value: visitor
+    notify_action:
+      name: Azioni da eseguire
+      description: >-
+        Notifica, sirena, luce, ecc. (la variabile `message` contiene il testo).
+      selector:
+        action: {}
+    language:
+      name: Lingua del messaggio
+      description: Lingua del testo generato (variabile `message`).
+      default: it
+      selector:
+        select:
+          options:
+            - label: Français
+              value: fr
+            - label: English
+              value: en
+            - label: Deutsch
+              value: de
+            - label: Italiano
+              value: it
+            - label: Nederlands
+              value: nl
+
+mode: queued
+max_exceeded: silent
+
+variables:
+  wanted: !input results
+
+triggers:
+  - trigger: event
+    event_type: nuki_accesxa_auto_lock
+
+conditions:
+  - condition: template
+    value_template: "{{ trigger.event.data.result in wanted }}"
+
+actions:
+  - variables:
+      language: !input language
+      result: "{{ trigger.event.data.result }}"
+      message: >-
+        {% set home = trigger.event.data.property_name %}
+        {% set r = trigger.event.data.result %}
+        {% if language == 'de' %}
+        {% if r == 'locked' %}Alle haben {{ home }} verlassen: Die Tür wurde verriegelt.
+        {% elif r == 'door_open' %}Die Tür von {{ home }} wurde offen gelassen: Sie wurde nicht verriegelt.
+        {% elif r == 'visitor' %}Die ganze Familie hat {{ home }} verlassen, aber ein Besucher scheint im Haus zu sein: Die Tür wurde nicht verriegelt.
+        {% else %}Die automatische Verriegelung von {{ home }} ist fehlgeschlagen. Bitte prüfe die Tür.{% endif %}
+        {% elif language == 'it' %}
+        {% if r == 'locked' %}Tutti hanno lasciato {{ home }}: la porta è stata bloccata.
+        {% elif r == 'door_open' %}La porta di {{ home }} è rimasta aperta: non è stata bloccata.
+        {% elif r == 'visitor' %}Tutta la famiglia ha lasciato {{ home }} ma un visitatore sembra essere all'interno: la porta non è stata bloccata.
+        {% else %}Il blocco automatico di {{ home }} non è riuscito. Controlla la porta.{% endif %}
+        {% elif language == 'nl' %}
+        {% if r == 'locked' %}Iedereen is weg uit {{ home }}: de deur is vergrendeld.
+        {% elif r == 'door_open' %}De deur van {{ home }} is open gelaten: hij is niet vergrendeld.
+        {% elif r == 'visitor' %}De hele familie heeft {{ home }} verlaten, maar er lijkt een bezoeker binnen te zijn: de deur is niet vergrendeld.
+        {% else %}Het automatisch vergrendelen van {{ home }} is mislukt. Controleer de deur.{% endif %}
+        {% elif language == 'en' %}
+        {% if r == 'locked' %}Everyone has left {{ home }}: the door was locked.
+        {% elif r == 'door_open' %}The door of {{ home }} was left open: it was not locked.
+        {% elif r == 'visitor' %}Everyone from the family has left {{ home }} but a visitor seems to be inside: the door was not locked.
+        {% else %}Automatic locking of {{ home }} failed. Please check the door.{% endif %}
+        {% else %}
+        {% if r == 'locked' %}Tout le monde est parti de {{ home }} : la porte a été verrouillée.
+        {% elif r == 'door_open' %}La porte de {{ home }} est restée ouverte : elle n'a pas été verrouillée.
+        {% elif r == 'visitor' %}Toute la famille a quitté {{ home }} mais une personne de passage semble à l'intérieur : la porte n'a pas été verrouillée.
+        {% else %}Le verrouillage automatique de {{ home }} a échoué. Vérifiez la porte.{% endif %}
+        {% endif %}
+  - alias: Eseguire
+    choose: []
+    default: !input notify_action

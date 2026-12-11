@@ -60,7 +60,7 @@ The other devices of the account are supported too: Smart Lock 1/2/3/4/5, Smart 
 | Lock | State, door (paired sensor), battery, Keypad, remotes, mode, connection, firmware, activity log; **optional** `lock` entity |
 | Nuki Web API | Full coverage through services: see [docs/API_COVERAGE.en.md](docs/API_COVERAGE.en.md) |
 | All authorizations | App accounts, Keypad codes, **fingerprints** (as a property of a Keypad code), **remotes (Fob)** and NFC badges, Nuki Web account users, listed **read-only** by default (*Authorizations* tab of the card) |
-| Français / English / Deutsch / Italiano / Nederlands | Interface, cards and notifications in **five languages** (Home Assistant language), blueprints bilingual French / English; French README: [README.md](README.md) |
+| Français / English / Deutsch / Italiano / Nederlands | Interface, cards and notifications in **five languages** (Home Assistant language), blueprints bilingual French / English plus German, Italian and Dutch versions; French README: [README.md](README.md) |
 | Lovelace cards | Five cards with a visual editor: main (*Authorizations* tab), calendar, geographic map, passage history, overview (Status page) |
 | Cleaning between stays | The cleaning profile code is scheduled automatically **from departure (+ delay) to the next arrival**, with a latest end time, a maximum duration and a "no next stay" case |
 | Nuki Opener | States (online, Ring to Open, continuous mode), **doorbell** (with ring suppression) from the log, RTO / continuous mode / strike actions **behind an option**, profile Keypad codes on the Opener |
@@ -116,7 +116,7 @@ at Nuki during the assistant.
 ### Languages
 
 **Supported languages: Français, English, Deutsch, Italiano, Nederlands.** The setup wizard, entities, states, repairs, actions, Lovelace
-cards and notifications are available in these five languages; blueprints stay bilingual French / English. The language
+cards and notifications are available in these five languages; blueprints come bilingual French / English and, in separate files, in German, Italian and Dutch. The language
 follows Home Assistant's (other languages fall back to English); card dates
 follow your region and the 12 h / 24 h format of your profile. Notifications sent by the integration use Home Assistant's
 language; each blueprint offers a *Message language* input (French by default). This guide also exists in [French](README.md),
@@ -712,6 +712,8 @@ Services that read or write a code are **reserved for administrators**.
 Fifteen automation blueprints are provided in [`blueprints/automation/nuki_accesxa/`](blueprints/automation/nuki_accesxa)
 (HACS does not install blueprints: import them by their address). Each name carries a tag: **🏠 Primary home**, **🧳 Rental** or **🔑 All types**. Names, descriptions and inputs are bilingual, and each
 one has a *Message language* input (French by default).
+
+Each blueprint also exists **in German, Italian and Dutch**, in separate files: [`de/`](blueprints/automation/nuki_accesxa/de), [`it/`](blueprints/automation/nuki_accesxa/it) and [`nl/`](blueprints/automation/nuki_accesxa/nl) (same file name, same logic). Name, description, inputs, option labels and notification texts are in the language of the folder; the *Message language* input there offers the five languages and defaults to the folder's language. The import buttons below point to the bilingual version.
 
 | Blueprint | Role | Import |
 |---|---|---|

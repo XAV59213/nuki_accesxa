@@ -1,0 +1,67 @@
+blueprint:
+  name: Nuki Accès XA – [🏠 Hoofdwoning] Gemist bezoek of doorgang buiten het tijdvak
+  description: >-
+    Waarschuwt je wanneer een verwacht bezoek (arts, verpleegkundige, schoonmaak, beheerder) niet heeft plaatsgevonden
+    tijdens zijn tijdvak, of wanneer een toegang buiten zijn tijdvak wordt gebruikt. De gebeurtenis
+    nuki_accesxa_household_alert bevat geen code en geen Nuki-naam.
+  domain: automation
+  author: XAV59213
+  homeassistant:
+    min_version: 2026.8.0
+  source_url: https://github.com/XAV59213/nuki_accesxa/blob/main/blueprints/automation/nuki_accesxa/nl/household_alert.yaml
+  input:
+    notify_action:
+      name: Te verzenden melding
+      description: >-
+        Uitgevoerde acties (de variabele `message` bevat de tekst).
+      selector:
+        action: {}
+    language:
+      name: Taal van het bericht
+      description: Taal van de gegenereerde tekst (variabele `message`).
+      default: nl
+      selector:
+        select:
+          options:
+            - label: Français
+              value: fr
+            - label: English
+              value: en
+            - label: Deutsch
+              value: de
+            - label: Italiano
+              value: it
+            - label: Nederlands
+              value: nl
+
+mode: queued
+max_exceeded: silent
+
+triggers:
+  - trigger: event
+    event_type: nuki_accesxa_household_alert
+
+actions:
+  - variables:
+      language: !input language
+      message: >-
+        {% set e = trigger.event.data %}
+        {% if language == 'de' %}
+        {% if e.type == 'missed_visit' %}Kein Besuch festgestellt: {{ e.label }} wurde von {{ e.slot_from }} bis {{ e.slot_until }} erwartet ({{ e.property_name }}).
+        {% else %}{{ e.label }}: Durchgang außerhalb des geplanten Zeitfensters ({{ e.property_name }}).{% endif %}
+        {% elif language == 'it' %}
+        {% if e.type == 'missed_visit' %}Visita non constatata: {{ e.label }} era atteso/a dalle {{ e.slot_from }} alle {{ e.slot_until }} ({{ e.property_name }}).
+        {% else %}{{ e.label }}: passaggio fuori dalla fascia prevista ({{ e.property_name }}).{% endif %}
+        {% elif language == 'nl' %}
+        {% if e.type == 'missed_visit' %}Geen bezoek vastgesteld: {{ e.label }} werd verwacht van {{ e.slot_from }} tot {{ e.slot_until }} ({{ e.property_name }}).
+        {% else %}{{ e.label }}: doorgang buiten het geplande tijdvak ({{ e.property_name }}).{% endif %}
+        {% elif language == 'en' %}
+        {% if e.type == 'missed_visit' %}No visit seen: {{ e.label }} was expected from {{ e.slot_from }} to {{ e.slot_until }} ({{ e.property_name }}).
+        {% else %}{{ e.label }}: passage outside the planned slot ({{ e.property_name }}).{% endif %}
+        {% else %}
+        {% if e.type == 'missed_visit' %}Visite non constatée : {{ e.label }} était attendu(e) de {{ e.slot_from }} à {{ e.slot_until }} ({{ e.property_name }}).
+        {% else %}{{ e.label }} : passage hors du créneau prévu ({{ e.property_name }}).{% endif %}
+        {% endif %}
+  - alias: Melden
+    choose: []
+    default: !input notify_action

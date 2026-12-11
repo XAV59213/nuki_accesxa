@@ -1,0 +1,67 @@
+blueprint:
+  name: Nuki Accès XA – [🏠 Hoofdwoning] Familielid komt thuis of vertrekt
+  description: >-
+    Waarschuwt je wanneer een familielid thuiskomt of vertrekt (status van zijn person-entiteit), en wanneer er
+    niemand meer thuis is. De gebeurtenis nuki_accesxa_family_presence bevat geen code en geen Nuki-naam.
+  domain: automation
+  author: XAV59213
+  homeassistant:
+    min_version: 2026.8.0
+  source_url: https://github.com/XAV59213/nuki_accesxa/blob/main/blueprints/automation/nuki_accesxa/nl/family_presence.yaml
+  input:
+    notify_action:
+      name: Te verzenden melding
+      description: >-
+        Uitgevoerde acties (de variabele `message` bevat de tekst).
+      selector:
+        action: {}
+    language:
+      name: Taal van het bericht
+      description: Taal van de gegenereerde tekst (variabele `message`).
+      default: nl
+      selector:
+        select:
+          options:
+            - label: Français
+              value: fr
+            - label: English
+              value: en
+            - label: Deutsch
+              value: de
+            - label: Italiano
+              value: it
+            - label: Nederlands
+              value: nl
+
+mode: queued
+max_exceeded: silent
+
+triggers:
+  - trigger: event
+    event_type: nuki_accesxa_family_presence
+
+actions:
+  - variables:
+      language: !input language
+      message: >-
+        {% set who = trigger.event.data.person_name %}
+        {% set home = trigger.event.data.property_name %}
+        {% if language == 'de' %}
+        {% if trigger.event.data.state == 'arrived' %}{{ who }} ist in {{ home }} angekommen.{% else %}{{ who }} hat {{ home }} verlassen.{% endif %}
+        {% if trigger.event.data.someone_home == false %} Niemand ist mehr zu Hause.{% endif %}
+        {% elif language == 'it' %}
+        {{ who }} {{ 'è arrivato/a a' if trigger.event.data.state == 'arrived' else 'è partito/a da' }} {{ home }}.
+        {% if trigger.event.data.someone_home == false %} Non c'è più nessuno in casa.{% endif %}
+        {% elif language == 'nl' %}
+        {{ who }} {{ 'is aangekomen bij' if trigger.event.data.state == 'arrived' else 'is vertrokken van' }} {{ home }}.
+        {% if trigger.event.data.someone_home == false %} Er is niemand meer thuis.{% endif %}
+        {% elif language == 'en' %}
+        {{ who }} {{ 'arrived at' if trigger.event.data.state == 'arrived' else 'left' }} {{ home }}.
+        {% if trigger.event.data.someone_home == false %} Nobody is home any more.{% endif %}
+        {% else %}
+        {{ who }} est {{ 'arrivé(e) à' if trigger.event.data.state == 'arrived' else 'parti(e) de' }} {{ home }}.
+        {% if trigger.event.data.someone_home == false %} Plus personne à la maison.{% endif %}
+        {% endif %}
+  - alias: Melden
+    choose: []
+    default: !input notify_action

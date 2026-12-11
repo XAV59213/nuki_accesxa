@@ -1,4 +1,4 @@
-**🇫🇷 Français** · [🇬🇧 English](https://github.com/XAV59213/nuki_accesxa/blob/main/README.en.md) · [🇩🇪 Deutsch](https://github.com/XAV59213/nuki_accesxa/blob/main/README.de.md) · [🇮🇹 Italiano](https://github.com/XAV59213/nuki_accesxa/blob/main/README.it.md) · [🇳🇱 Nederlands](https://github.com/XAV59213/nuki_accesxa/blob/main/README.nl.md) — *Interface, cartes et notifications en français, English, Deutsch, Italiano et Nederlands ; blueprints bilingues français / anglais.*
+**🇫🇷 Français** · [🇬🇧 English](https://github.com/XAV59213/nuki_accesxa/blob/main/README.en.md) · [🇩🇪 Deutsch](https://github.com/XAV59213/nuki_accesxa/blob/main/README.de.md) · [🇮🇹 Italiano](https://github.com/XAV59213/nuki_accesxa/blob/main/README.it.md) · [🇳🇱 Nederlands](https://github.com/XAV59213/nuki_accesxa/blob/main/README.nl.md) — *Interface, cartes et notifications en français, English, Deutsch, Italiano et Nederlands ; blueprints bilingues français / anglais et versions en allemand, italien et néerlandais.*
 
 # Nuki Accès XA
 

@@ -1,0 +1,109 @@
+blueprint:
+  name: Nuki Accès XA – [🏠 Hoofdwoning] Thuiskomst van kinderen
+  description: >-
+    Reageert op de thuiskomst van een kind (gebeurtenis nuki_accesxa_child_home: zijn Keypad-code, vingerafdruk, badge
+    of app, anders zijn aanwezigheid) en op de melding „nog niet thuis” (gebeurtenis nuki_accesxa_child_late, na de
+    verwachte tijd en de respijtperiode ingesteld onder Opties → Functies van de hoofdwoning). Variabelen: `message`,
+    `kind` (home of late), `person_name`, `method` en `trigger.event.data`. Er wordt nooit een code doorgegeven.
+  domain: automation
+  author: XAV59213
+  homeassistant:
+    min_version: 2026.8.0
+  source_url: https://github.com/XAV59213/nuki_accesxa/blob/main/blueprints/automation/nuki_accesxa/nl/child_return.yaml
+  input:
+    only_person:
+      name: Eén kind (optioneel)
+      description: >-
+        Laat leeg voor alle kinderen van het huis; anders reageert het alleen op deze persoon.
+      default: ""
+      selector:
+        entity:
+          filter:
+            - domain: person
+    what:
+      name: Welke gebeurtenissen
+      description: >-
+        Thuiskomst, melding van te laat, of beide.
+      default: both
+      selector:
+        select:
+          options:
+            - label: Thuiskomst en te laat
+              value: both
+            - label: Alleen thuiskomst
+              value: home
+            - label: Alleen te laat
+              value: late
+    notify_action:
+      name: Uit te voeren acties
+      description: >-
+        Melding, spraakbericht, licht, enz. (de variabele `message` bevat de tekst).
+      selector:
+        action: {}
+    language:
+      name: Taal van het bericht
+      description: Taal van de gegenereerde tekst (variabele `message`).
+      default: nl
+      selector:
+        select:
+          options:
+            - label: Français
+              value: fr
+            - label: English
+              value: en
+            - label: Deutsch
+              value: de
+            - label: Italiano
+              value: it
+            - label: Nederlands
+              value: nl
+
+mode: queued
+max_exceeded: silent
+
+variables:
+  only_person: !input only_person
+  what: !input what
+
+triggers:
+  - trigger: event
+    event_type: nuki_accesxa_child_home
+    id: home
+  - trigger: event
+    event_type: nuki_accesxa_child_late
+    id: late
+
+conditions:
+  - condition: template
+    value_template: "{{ what == 'both' or what == trigger.id }}"
+  - condition: template
+    value_template: "{{ not only_person or trigger.event.data.person == only_person }}"
+
+actions:
+  - variables:
+      language: !input language
+      kind: "{{ trigger.id }}"
+      person_name: "{{ trigger.event.data.person_name }}"
+      method: "{{ trigger.event.data.method | default('') }}"
+      message: >-
+        {% set who = trigger.event.data.person_name %}
+        {% set home = trigger.event.data.property_name %}
+        {% if language == 'de' %}
+        {% if trigger.id == 'late' %}{{ who }} ist noch nicht zu Hause (erwartet um {{ trigger.event.data.expected }}) – {{ home }}.
+        {% else %}{{ who }} ist zu Hause ({{ home }}){% if trigger.event.data.late %} – später als erwartet{% endif %}.{% endif %}
+        {% elif language == 'it' %}
+        {% if trigger.id == 'late' %}{{ who }} non è ancora rientrato/a (previsto alle {{ trigger.event.data.expected }}) – {{ home }}.
+        {% else %}{{ who }} è rientrato/a ({{ home }}){% if trigger.event.data.late %} – più tardi del previsto{% endif %}.{% endif %}
+        {% elif language == 'nl' %}
+        {% if trigger.id == 'late' %}{{ who }} is nog niet thuis (verwacht om {{ trigger.event.data.expected }}) – {{ home }}.
+        {% else %}{{ who }} is thuis ({{ home }}){% if trigger.event.data.late %} – later dan verwacht{% endif %}.{% endif %}
+        {% elif language == 'en' %}
+        {% if trigger.id == 'late' %}{{ who }} is not home yet (expected at {{ trigger.event.data.expected }}) – {{ home }}.
+        {% else %}{{ who }} is home ({{ home }}){% if trigger.event.data.late %} – later than expected{% endif %}.{% endif %}
+        {% else %}
+        {% if trigger.id == 'late' %}{{ who }} n'est pas encore rentré(e) (prévu à {{ trigger.event.data.expected }}) – {{ home }}.
+        {% else %}{{ who }} est rentré(e) ({{ home }}){% if trigger.event.data.late %} – plus tard que prévu{% endif %}.{% endif %}
+        {% endif %}
+  - alias: Uitvoeren
+    choose: []
+    default: !input notify_action
