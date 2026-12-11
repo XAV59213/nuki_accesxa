@@ -1,11 +1,11 @@
 # Soumission à la liste par défaut de HACS (`hacs/default`)
 
-> 🇬🇧 *Checklist of every HACS default-inclusion requirement for Nuki Accès XA (all met on 2026-12-06, re-verified for 0.13.1) and a ready-to-paste
-> pull-request text. **No fork and no pull request have been opened**: the submission is Xavier's decision and must be made
-> from his personal account (an organisation account is refused).*
+> 🇬🇧 *Checklist of every HACS default-inclusion requirement for Nuki Accès XA (all met on 2026-12-06, re-verified for 0.14.0) and the
+> pull-request text. **Pull request https://github.com/hacs/default/pull/15785 has been open since 6 December 2026** (fork `XAV59213/default`,
+> branch `add-nuki_accesxa`), awaiting review. The failing "Require Pull Request labels" check is normal: labels are set by the HACS maintainers.*
 
 Sources : [Include default repositories](https://www.hacs.xyz/docs/publish/include/) et
-[Integrations](https://www.hacs.xyz/docs/publish/integration/) (re-lues le 6 décembre 2026, mises à jour après la publication de la 0.13.1).
+[Integrations](https://www.hacs.xyz/docs/publish/integration/) (re-lues le 6 décembre 2026, mises à jour après la publication de la 0.14.0 le 11 décembre 2026).
 
 ## 1. Contrôles de la revue automatique de HACS
 
@@ -15,7 +15,7 @@ Sources : [Include default repositories](https://www.hacs.xyz/docs/publish/inclu
 | Ajout comme dépôt personnalisé | l'intégration s'installe déjà ainsi | ✅ | README, « Via HACS » ; release avec `nuki_accesxa.zip` (`zip_release`) |
 | Action HACS (sans `ignore`) | passe sans erreur ni exception | ✅ | `.github/workflows/validate.yaml` (`hacs/action@main`, `category: integration`, aucun `ignore`) |
 | Action hassfest | présente et au vert | ✅ | `.github/workflows/hassfest.yaml` |
-| Release complète (pas seulement un tag) | au moins une, créée après les actions au vert | ✅ | v0.4.0 à v0.13.1 ; la dernière : v0.13.1 (avec `nuki_accesxa.zip`) |
+| Release complète (pas seulement un tag) | au moins une, créée après les actions au vert | ✅ | v0.4.0 à v0.14.0 ; la dernière : v0.14.0 (avec `nuki_accesxa.zip`) |
 | Un seul dossier dans `custom_components/` | une intégration par dépôt | ✅ | `custom_components/nuki_accesxa/` |
 | `manifest.json` | `domain`, `documentation`, `issue_tracker`, `codeowners`, `name`, `version` | ✅ | tous présents (`codeowners: ["@XAV59213"]`), plus `categories` (valeurs reconnues) ; aucune clé inconnue |
 | `hacs.json` | au moins un `name` | ✅ | `name`, `zip_release`, `filename`, `homeassistant` (2026.8.0), `hacs` (1.33.0), `render_readme` ; que des clés prises en charge ; pas de `country` (usage mondial) |
@@ -31,7 +31,7 @@ Sources : [Include default repositories](https://www.hacs.xyz/docs/publish/inclu
 
 Les contrôles « images » ne s'appliquent qu'aux plugins et aux thèmes.
 
-**Contrôles refaits pour la 0.13.1** (6 décembre 2026) :
+**Contrôles refaits pour la 0.13.1** (6 décembre 2026) **puis pour la 0.14.0** (11 décembre 2026 : release v0.14.0 publiée après des exécutions HACS, hassfest et tests au vert sur le même commit `4996755`) :
 
 - Dépôt : public, non archivé, licence MIT reconnue, tickets activés, description et 6 sujets présents (lus via l'API GitHub).
   Aucun changement des réglages du dépôt n'a été nécessaire.
@@ -42,6 +42,18 @@ Les contrôles « images » ne s'appliquent qu'aux plugins et aux thèmes.
 - Actions : HACS (`hacs/action@main`, sans `ignore`), hassfest (sans exception) et tests ; la CI des tests couvre maintenant
   Home Assistant ancienne (Python 3.13), stable (Python 3.14) et bêta (non bloquante).
 - Prérequis : HACS ≥ 1.33.0 et Home Assistant ≥ 2026.8.0 (`hacs.json`) ; tests réels sur 2026.2 et 2026.10.
+
+## État de la soumission
+
+- La PR **https://github.com/hacs/default/pull/15785** (« Add XAV59213/nuki_accesxa ») est **ouverte depuis le 6 décembre 2026**
+  (17:48, heure de Paris), depuis le fork `XAV59213/default`, branche `add-nuki_accesxa`. Elle **attend la relecture** par les
+  mainteneurs de HACS, qui peut prendre des mois. Ne pas demander de relecture (cela fait fermer la PR).
+- L'échec du contrôle **« Require Pull Request labels »** est **normal** : les labels sont posés par les mainteneurs de HACS,
+  pas par l'auteur de la PR (qui ne peut pas les poser). Les contrôles de forme (JQ, JSON schema, Sorted, Editable PR, Preflight)
+  sont passés. Les contrôles de validation (HACS action, Hassfest, Releases, Owner…) sont **ignorés** (« skipping ») tant que
+  la PR ne porte pas le label `New default repository`, posé par les mainteneurs ou leur bot.
+- Le corps de la PR a été rédigé le 6 décembre 2026 et cite encore la v0.13.0. Les liens vers la dernière release (v0.14.0)
+  sont au §3 ci-dessous, si la revue demande une mise à jour. Ce document ne modifie pas la PR.
 
 ## 2. Avant de soumettre (à refaire à chaque fois)
 
@@ -55,7 +67,7 @@ Les contrôles « images » ne s'appliquent qu'aux plugins et aux thèmes.
    `pickeld/nuki_integration`, `koenraadhaedens/nuki-mqtt-events`. Nuki Accès XA est complémentaire (codes Keypad par
    séjour, rotation, occupation) ; on peut le préciser si la revue pose la question.
 
-## 3. Texte de la PR, prêt à coller
+## 3. Texte de la PR (envoyé le 6 décembre 2026, liens mis à jour pour la v0.14.0)
 
 **Titre** : `Add XAV59213/nuki_accesxa`
 
@@ -79,18 +91,19 @@ Les contrôles « images » ne s'appliquent qu'aux plugins et aux thèmes.
 
 ## Links
 
-Link to current release: https://github.com/XAV59213/nuki_accesxa/releases/tag/v0.13.1
-Link to successful HACS action (without the `ignore` key): https://github.com/XAV59213/nuki_accesxa/actions/runs/47682243226
-Link to successful hassfest action (if integration): https://github.com/XAV59213/nuki_accesxa/actions/runs/47682246640
+Link to current release: https://github.com/XAV59213/nuki_accesxa/releases/tag/v0.14.0
+Link to successful HACS action (without the `ignore` key): https://github.com/XAV59213/nuki_accesxa/actions/runs/48761672081
+Link to successful hassfest action (if integration): https://github.com/XAV59213/nuki_accesxa/actions/runs/48761678312
 ```
 
-> Liens de la v0.13.1 (commit `5f3a69f`, tous au vert, sans `ignore`) : release
-> `https://github.com/XAV59213/nuki_accesxa/releases/tag/v0.13.1`, HACS
-> `https://github.com/XAV59213/nuki_accesxa/actions/runs/47682243226`, hassfest
-> `https://github.com/XAV59213/nuki_accesxa/actions/runs/47682246640`. Tests sur le même commit (push `main`) :
-> `https://github.com/XAV59213/nuki_accesxa/actions/runs/47680348642` ; sur le tag :
-> `https://github.com/XAV59213/nuki_accesxa/actions/runs/47682249909`. Ne gardez que des liens vers des
-> exécutions au vert, sans `ignore`. **Remplacez-les** si une version plus récente est publiée avant l'envoi.
+> Liens de la v0.14.0 (commit `4996755`, tous au vert, sans `ignore`) : release
+> `https://github.com/XAV59213/nuki_accesxa/releases/tag/v0.14.0` (publiée le 11 décembre 2026 à 11:15, heure de Paris), HACS
+> `https://github.com/XAV59213/nuki_accesxa/actions/runs/48761672081`, hassfest
+> `https://github.com/XAV59213/nuki_accesxa/actions/runs/48761678312`. Tests sur le même commit (push `main`) :
+> `https://github.com/XAV59213/nuki_accesxa/actions/runs/48760811214` ; sur le tag :
+> `https://github.com/XAV59213/nuki_accesxa/actions/runs/48761900562` ; zip joint par
+> `https://github.com/XAV59213/nuki_accesxa/actions/runs/48761839884`. Ne gardez que des liens vers des
+> exécutions au vert, sans `ignore`. **Remplacez-les** si une version plus récente est publiée.
 
 **Description libre (optionnelle, en anglais)** :
 
