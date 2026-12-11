@@ -1,0 +1,1914 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Nuki Accès XA",
+        "description": "Erstelle ein Token auf web.nuki.io → API → API-Tokens. Erforderliche Berechtigungen (Scopes): smartlock, smartlock.auth, smartlock.log.",
+        "data": {
+          "token": "Nuki-Web-API-Token"
+        }
+      },
+      "property": {
+        "title": "Unterkunft",
+        "description": "Vermietete Unterkünfte benötigen einen Home-Assistant-Kalender (oder eine iCal-URL). Hauptwohnsitze benötigen keinen Kalender. Adresse und Standort sind optional und werden in Willkommensnachrichten verwendet.",
+        "data": {
+          "name": "Name der Unterkunft",
+          "smartlock_ids": "Schlösser",
+          "calendar_entities": "Home-Assistant-Kalender (empfohlen)",
+          "ical_urls": "iCal-URLs (optional)",
+          "checkin_time": "Standard-Check-in-Zeit",
+          "checkout_time": "Standard-Check-out-Zeit",
+          "margin_before_min": "Puffer vor der Anreise (Min.)",
+          "margin_after_min": "Puffer nach der Abreise (Min.)",
+          "create_days_before": "Code N Tage vor der Anreise erstellen",
+          "address": "Adresse (für Willkommensnachrichten)",
+          "location": "Standort"
+        },
+        "data_description": {
+          "address": "Optional. Wird für Links zu Google Maps / Waze / Apple Karten verwendet.",
+          "location": "Standardmäßig dein Home-Assistant-Zuhause bei einem Hauptwohnsitz; bei jeder Vermietung einen eigenen Standort festlegen."
+        }
+      },
+      "more": {
+        "title": "Noch etwas hinzufügen?",
+        "menu_options": {
+          "residence": "Unterkunft hinzufügen",
+          "profile": "Zugangsprofil hinzufügen",
+          "finish": "Fertigstellen"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Nuki-Token abgelaufen",
+        "description": "Gib ein neues Nuki-Web-API-Token ein.",
+        "data": {
+          "token": "Nuki-Web-API-Token"
+        }
+      },
+      "reconfigure": {
+        "title": "Token ersetzen",
+        "description": "Gib ein neues Nuki-Web-API-Token ein. Erforderliche Berechtigungen (Scopes): smartlock, smartlock.auth, smartlock.log (und smartlock.action für die Schloss-Entität).",
+        "data": {
+          "token": "Nuki-Web-API-Token"
+        }
+      },
+      "residence": {
+        "title": "Welche Art von Unterkunft?",
+        "description": "Wähle zuerst, denn die beiden Typen funktionieren unterschiedlich (du kannst später unter Optionen → Typ einer Unterkunft ändern wechseln).\n\n🏠 Hauptwohnsitz: Familie und Besucher. Anwesenheit der Familie, wer zuletzt geöffnet hat, Gruppen (Familie, Pflegekräfte, Freunde, Dienstleister), ein wöchentlicher Zugangsplan, optionale Benachrichtigungen. Kein Kalender nötig.\n\n🧳 Vermietung: Gästeaufenthalte aus einem Kalender oder einer iCal-URL, ein Keypad-Code pro Aufenthalt, An- und Abreisen, Reinigung zwischen den Aufenthalten.",
+        "data": {
+          "residence_type": "Art der Unterkunft"
+        }
+      },
+      "profile": {
+        "title": "Zugangsprofil",
+        "description": "Wiederkehrender Zugang für Reinigungskraft, Arzt, Pflegekraft, Hausmeister, Freunde oder Familie. Ein Keypad-Code wird automatisch mit den erlaubten Tagen und Uhrzeiten erstellt.",
+        "data": {
+          "property": "Unterkunft",
+          "kind": "Profiltyp",
+          "label": "Bezeichnung (bleibt in Home Assistant)",
+          "weekdays": "Erlaubte Tage",
+          "time_from": "Von",
+          "time_until": "Bis",
+          "date_from": "Startdatum (optional)",
+          "date_to": "Enddatum (optional)",
+          "calendar_entity": "Zeitplan aus einem Kalender (optional)",
+          "members": "Verknüpfte Personen (nur Familie)",
+          "notify": "Bei jedem Durchgang benachrichtigen",
+          "notify_member": "Die Person zusätzlich auf ihrem Handy benachrichtigen"
+        },
+        "data_description": {
+          "kind": "Kurzer Typ, der im Nuki-Codenamen verwendet wird (NA-MEN-…, NA-MED-…). Es wird nie ein persönlicher Name an Nuki gesendet.",
+          "label": "Lesbarer Name, der in Karten und Benachrichtigungen angezeigt wird, z. B. die Firma oder Person. Wird nie an Nuki gesendet.",
+          "time_from": "Beginn des täglichen Zeitfensters.",
+          "time_until": "Ende des täglichen Zeitfensters.",
+          "date_from": "Der Code wird einige Tage vor diesem Datum erstellt.",
+          "date_to": "Der Code wird nach diesem Datum gelöscht.",
+          "calendar_entity": "Das aktuelle oder nächste Ereignis dieses Home-Assistant-Kalenders als Zugangsfenster verwenden.",
+          "members": "Jede Person erhält ihren eigenen Code; Durchgänge werden ihr lokal zugeordnet.",
+          "notify_member": "Verwendet notify.mobile_app_*, das aus der Person abgeleitet wird, sofern vorhanden."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Token von Nuki abgelehnt (401).",
+      "cannot_connect": "api.nuki.io ist nicht erreichbar.",
+      "no_locks": "Mit diesem Token wurde kein Schloss gefunden.",
+      "no_lock": "Wähle mindestens ein Schloss aus.",
+      "no_source": "Wähle einen Home-Assistant-Kalender oder optional eine iCal-URL (vermietete Unterkünfte).",
+      "invalid_profile": "Ungültiges Profil: Tage, Uhrzeiten und Datumsangaben prüfen.",
+      "members_family_only": "Verknüpfte Personen sind nur für den Typ Familie verfügbar.",
+      "already_exists": "Eine Unterkunft mit diesem Namen existiert bereits.",
+      "lock_shared": "Eine andere Unterkunft verwendet bereits eines dieser Schlösser. Mehrere Unterkünfte an einem Schloss werden unterstützt (jede behält ihre eigenen Codes), aber melde denselben Aufenthalt nie zweimal an. Zum Bestätigen erneut absenden."
+    },
+    "abort": {
+      "already_configured": "Nuki Accès XA ist bereits eingerichtet.",
+      "reauth_successful": "Token aktualisiert.",
+      "reconfigure_successful": "Token aktualisiert."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Nuki Accès XA",
+        "menu_options": {
+          "add_property": "Unterkunft hinzufügen",
+          "edit_property": "Unterkunft bearbeiten",
+          "change_type": "Typ einer Unterkunft ändern (Vermietung ↔ Hauptwohnsitz)",
+          "remove_property": "Unterkunft entfernen",
+          "settings": "Allgemeine Einstellungen",
+          "add_profile": "Zugangsprofil hinzufügen",
+          "edit_profile": "Profil bearbeiten / pausieren",
+          "remove_profile": "Profil entfernen",
+          "turnover": "Reinigung zwischen Aufenthalten & Geräte",
+          "attach_calendar": "Kalender / iCal-URL verknüpfen",
+          "home_features": "Funktionen des Hauptwohnsitzes (Kinder, Auto-Verriegelung, Codes, Urlaub, Fotos, Nacht, Bericht, Batterie)",
+          "door_alert": "Tür offen gelassen (Verzögerung, Erinnerungen, starker Alarm)",
+          "cleaner_code": "Reinigungscode pro Aufenthalt (Vermietungen)",
+          "welcome_message": "Willkommensnachricht (Vermietungen)"
+        }
+      },
+      "add_property": {
+        "title": "Welche Art von Unterkunft?",
+        "description": "Wähle zuerst, denn die beiden Typen funktionieren unterschiedlich (du kannst später unter Optionen → Typ einer Unterkunft ändern wechseln).\n\n🏠 Hauptwohnsitz: Familie und Besucher. Anwesenheit der Familie, wer zuletzt geöffnet hat, Gruppen (Familie, Pflegekräfte, Freunde, Dienstleister), ein wöchentlicher Zugangsplan, optionale Benachrichtigungen. Kein Kalender nötig.\n\n🧳 Vermietung: Gästeaufenthalte aus einem Kalender oder einer iCal-URL, ein Keypad-Code pro Aufenthalt, An- und Abreisen, Reinigung zwischen den Aufenthalten.",
+        "data": {
+          "residence_type": "Art der Unterkunft"
+        }
+      },
+      "edit_property": {
+        "title": "Unterkunft bearbeiten",
+        "data": {
+          "property": "Unterkunft"
+        }
+      },
+      "edit_property_form": {
+        "title": "Unterkunft bearbeiten",
+        "data": {
+          "name": "Name der Unterkunft",
+          "smartlock_ids": "Schlösser",
+          "calendar_entities": "Home-Assistant-Kalender (empfohlen)",
+          "ical_urls": "iCal-URLs (optional)",
+          "checkin_time": "Standard-Check-in-Zeit",
+          "checkout_time": "Standard-Check-out-Zeit",
+          "margin_before_min": "Puffer vor der Anreise (Min.)",
+          "margin_after_min": "Puffer nach der Abreise (Min.)",
+          "create_days_before": "Code N Tage vor der Anreise erstellen",
+          "address": "Adresse (für Willkommensnachrichten)",
+          "location": "Standort",
+          "family_members": "Familienmitglieder ohne Keypad-Code (Personen)",
+          "household_notify": "Benachrichtigungen für zu Hause (standardmäßig keine)"
+        },
+        "description": "Vermietete Unterkünfte benötigen einen Home-Assistant-Kalender (oder eine iCal-URL). Hauptwohnsitze benötigen keinen Kalender. Adresse und Standort sind optional und werden in Willkommensnachrichten verwendet.",
+        "data_description": {
+          "address": "Optional. Wird für Links zu Google Maps / Waze / Apple Karten verwendet.",
+          "location": "Standardmäßig dein Home-Assistant-Zuhause bei einem Hauptwohnsitz; bei jeder Vermietung einen eigenen Standort festlegen.",
+          "family_members": "Optional. Personen, die zusätzlich zu denen, die mit einem Familienprofil oder einem bestehenden Zugang verknüpft sind, unter „Personen zu Hause“ gezählt werden.",
+          "household_notify": "Wähle, welche Benachrichtigungen du über deinen Benachrichtigungsdienst erhalten möchtest. Ankünfte von Besuchern folgen der Einstellung „Benachrichtigen“ des jeweiligen Profils."
+        }
+      },
+      "remove_property": {
+        "title": "Unterkünfte entfernen",
+        "description": "Bestehende Codes werden beim Ablauf bereinigt; mit dem Dienst cleanup_orphans lassen sie sich sofort löschen.",
+        "data": {
+          "properties": "Unterkünfte"
+        }
+      },
+      "settings": {
+        "title": "Allgemeine Einstellungen",
+        "data": {
+          "prefix": "Präfix der verwalteten Codes",
+          "notify_service": "Benachrichtigungsdienst (z. B. notify.mobile_app_xxx)",
+          "scan_interval_minutes": "Aktualisierungsintervall des Kalenders (Min.)",
+          "activity_interval_minutes": "Abfrageintervall des Aktivitätsprotokolls (Min.)",
+          "arrival_interval_minutes": "Abfrageintervall rund um die Anreise (Min.)",
+          "occupied_mode": "Sensor „Belegt“ basiert auf",
+          "enable_lock_entity": "Schloss-Entität erstellen (Ver-/Entriegeln über die API)",
+          "show_auth_names": "Namen der Berechtigungen für Administratoren anzeigen",
+          "show_imported_profiles": "Bestehende Nuki-Berechtigungen als Profile anzeigen",
+          "allow_code_reveal": "Anzeige der Codes erlauben (Administratoren)",
+          "manage_existing_auths": "Aktivieren, Deaktivieren und Löschen bestehender Berechtigungen erlauben (App-Konten, Fobs, manuelle Codes)",
+          "invalid_code_threshold": "Alarm nach dieser Anzahl abgelehnter Keypad-Eingaben",
+          "invalid_code_window_minutes": "Zeitfenster für abgelehnte Eingaben (Minuten)",
+          "door_open_minutes": "Alarm, wenn die Tür geöffnet bleibt für (Minuten)",
+          "enable_opener_actions": "Opener-Aktionen erlauben (Ring to Open, Dauermodus, Türöffner)",
+          "webhook_enabled": "Echtzeit über Nuki-Webhooks (Nuki Advanced API erforderlich)",
+          "webhook_secret": "Webhook-Geheimnis (manueller Modus, optional)"
+        },
+        "description": "Die Intervalle beachten die Ratenbegrenzungen von Nuki (Backoff bei HTTP 429). Die Schloss-Entität ist standardmäßig deaktiviert: Dein Schloss wird möglicherweise bereits über Matter gesteuert.",
+        "data_description": {
+          "manage_existing_auths": "Standardmäßig aus. Berechtigungen, die nicht von dieser Integration erstellt wurden, werden nur aufgelistet. Wenn aktiv, erfordert jede Änderung weiterhin eine Bestätigung (Kartendialog / confirm_unmanaged) und ist auf 5 pro Stunde begrenzt.",
+          "show_auth_names": "Namen von App-Konten, Fingerabdrücken und manuellen Codes bleiben in Home Assistant (sie werden nirgendwohin gesendet). Die Codes selbst werden nie angezeigt.",
+          "show_imported_profiles": "Listet die bereits auf deinen Schlössern vorhandenen Codes (mit ihren Fingerabdrücken), App-Konten, Fobs und NFC-Badges als schreibgeschützte „importierte“ Profile auf. Bei Nuki wird nichts erstellt, umbenannt oder gelöscht, und die Rotation berührt sie nie.",
+          "allow_code_reveal": "Zeigt in den Karten eine Auge-Schaltfläche: Ein Administrator kann einen Keypad-Code auf Anfrage 30 Sekunden lang einblenden. Die Codes werden bei jeder Anfrage bei Nuki gelesen und nie in Entitätszuständen, Attributen, Ereignissen, Protokollen oder Diagnosedaten gespeichert. Deaktivieren blendet die Schaltfläche aus und lehnt die Anfragen ab.",
+          "invalid_code_threshold": "Ein Reparaturhinweis und eine Benachrichtigung werden ausgelöst, wenn innerhalb des Zeitfensters so viele ungültige Keypad-Codes, Fingerabdrücke oder NFC-Tags abgelehnt wurden. Jeder Versuch löst außerdem nuki_accesxa_invalid_code aus (enthält nie den Code selbst).",
+          "invalid_code_window_minutes": "Gleitendes Zeitfenster zum Zählen abgelehnter Versuche (1–60 Minuten).",
+          "door_open_minutes": "Löst nuki_accesxa_door_left_open einmal pro Öffnungsphase aus, nachdem so viele Minuten vergangen sind (Standard 5). Solange die Tür offen ist, wird die Abfrage auf das Ankunftsintervall beschleunigt. Der ungewöhnliche Zustand „Tür offen, während das Schloss verriegelt ist“ löst sofort nuki_accesxa_door_locked_open aus.",
+          "enable_opener_actions": "Standardmäßig aus. Erstellt Schalter und eine Schaltfläche für Opener und erlaubt die Aktion opener_action.",
+          "webhook_enabled": "Standardmäßig aus. Für die Registrierung eines dezentralen Webhooks ist eine Nuki-Advanced-API-Integration nötig (OAuth-Scope webhook.decentral): Ein einfaches API-Token wird abgelehnt und die Integration fragt weiter per Polling ab. Verwendet Nabu Casa (Cloudhook), falls aktiv, andernfalls die externe HTTPS-URL.",
+          "webhook_secret": "Nur wenn dein Webhook außerhalb dieser Integration registriert wurde: Füge das von Nuki zurückgegebene Geheimnis ein. Nachrichten werden immer geprüft (HMAC-SHA256)."
+        }
+      },
+      "add_property_form": {
+        "title": "Neue Unterkunft",
+        "data": {
+          "name": "Name der Unterkunft",
+          "smartlock_ids": "Schlösser",
+          "calendar_entities": "Home-Assistant-Kalender (empfohlen)",
+          "ical_urls": "iCal-URLs (optional)",
+          "checkin_time": "Standard-Check-in-Zeit",
+          "checkout_time": "Standard-Check-out-Zeit",
+          "margin_before_min": "Puffer vor der Anreise (Min.)",
+          "margin_after_min": "Puffer nach der Abreise (Min.)",
+          "create_days_before": "Code N Tage vor der Anreise erstellen",
+          "address": "Adresse (für Willkommensnachrichten)",
+          "location": "Standort",
+          "family_members": "Familienmitglieder ohne Keypad-Code (Personen)",
+          "household_notify": "Benachrichtigungen für zu Hause (standardmäßig keine)"
+        },
+        "description": "Vermietete Unterkünfte benötigen einen Home-Assistant-Kalender (oder eine iCal-URL). Hauptwohnsitze benötigen keinen Kalender. Adresse und Standort sind optional und werden in Willkommensnachrichten verwendet.",
+        "data_description": {
+          "address": "Optional. Wird für Links zu Google Maps / Waze / Apple Karten verwendet.",
+          "location": "Standardmäßig dein Home-Assistant-Zuhause bei einem Hauptwohnsitz; bei jeder Vermietung einen eigenen Standort festlegen.",
+          "family_members": "Optional. Personen, die zusätzlich zu denen, die mit einem Familienprofil oder einem bestehenden Zugang verknüpft sind, unter „Personen zu Hause“ gezählt werden.",
+          "household_notify": "Wähle, welche Benachrichtigungen du über deinen Benachrichtigungsdienst erhalten möchtest. Ankünfte von Besuchern folgen der Einstellung „Benachrichtigen“ des jeweiligen Profils."
+        }
+      },
+      "add_profile": {
+        "title": "Zugangsprofil",
+        "description": "Wiederkehrender Zugang für Reinigungskraft, Arzt, Pflegekraft, Hausmeister, Freunde oder Familie. Ein Keypad-Code wird automatisch mit den erlaubten Tagen und Uhrzeiten erstellt.",
+        "data": {
+          "property": "Unterkunft",
+          "kind": "Profiltyp",
+          "label": "Bezeichnung (bleibt in Home Assistant)",
+          "weekdays": "Erlaubte Tage",
+          "time_from": "Von",
+          "time_until": "Bis",
+          "date_from": "Startdatum (optional)",
+          "date_to": "Enddatum (optional)",
+          "calendar_entity": "Zeitplan aus einem Kalender (optional)",
+          "members": "Verknüpfte Personen (nur Familie)",
+          "notify": "Bei jedem Durchgang benachrichtigen",
+          "notify_member": "Die Person zusätzlich auf ihrem Handy benachrichtigen",
+          "keep_code": "Denselben Code zwischen den Ereignissen beibehalten",
+          "title_filter": "Filter für den Ereignistitel (optional)"
+        },
+        "data_description": {
+          "kind": "Kurzer Typ, der im Nuki-Codenamen verwendet wird (NA-MEN-…, NA-MED-…). Es wird nie ein persönlicher Name an Nuki gesendet.",
+          "label": "Lesbarer Name, der in Karten und Benachrichtigungen angezeigt wird, z. B. die Firma oder Person. Wird nie an Nuki gesendet.",
+          "time_from": "Beginn des täglichen Zeitfensters.",
+          "time_until": "Ende des täglichen Zeitfensters.",
+          "date_from": "Der Code wird einige Tage vor diesem Datum erstellt.",
+          "date_to": "Der Code wird nach diesem Datum gelöscht.",
+          "calendar_entity": "Das aktuelle oder nächste Ereignis dieses Home-Assistant-Kalenders als Zugangsfenster verwenden.",
+          "members": "Jede Person erhält ihren eigenen Code; Durchgänge werden ihr lokal zugeordnet.",
+          "notify_member": "Verwendet notify.mobile_app_*, das aus der Person abgeleitet wird, sofern vorhanden.",
+          "keep_code": "Benötigt einen Kalender. Ohne Ereignis wird der Keypad-Code bei Nuki deaktiviert (nie gelöscht) und in Home Assistant aufbewahrt; für das nächste Ereignis wird er mit demselben Code und den Daten dieses Ereignisses wieder aktiviert. Praktisch für Nachbarn oder regelmäßige Besucher. Er zählt weiterhin zum Limit von 200 Codes.",
+          "title_filter": "Benötigt einen Kalender. Es werden nur Ereignisse verwendet, deren Titel dieses Wort oder diesen Text enthält (Groß-/Kleinschreibung wird ignoriert), sodass ein gemeinsamer Kalender mehrere Profile bedienen kann. Leer = alle Ereignisse."
+        }
+      },
+      "edit_profile": {
+        "title": "Profil bearbeiten",
+        "data": {
+          "profile": "Profil"
+        }
+      },
+      "edit_profile_form": {
+        "title": "Profil bearbeiten",
+        "description": "Wiederkehrender Zugang für Reinigungskraft, Arzt, Pflegekraft, Hausmeister, Freunde oder Familie. Ein Keypad-Code wird automatisch mit den erlaubten Tagen und Uhrzeiten erstellt.",
+        "data": {
+          "kind": "Profiltyp",
+          "label": "Bezeichnung (bleibt in Home Assistant)",
+          "weekdays": "Erlaubte Tage",
+          "time_from": "Von",
+          "time_until": "Bis",
+          "date_from": "Startdatum (optional)",
+          "date_to": "Enddatum (optional)",
+          "calendar_entity": "Zeitplan aus einem Kalender (optional)",
+          "members": "Verknüpfte Personen (nur Familie)",
+          "notify": "Bei jedem Durchgang benachrichtigen",
+          "notify_member": "Die Person zusätzlich auf ihrem Handy benachrichtigen",
+          "enabled": "Aktiv (zum Pausieren abwählen)",
+          "keep_code": "Denselben Code zwischen den Ereignissen beibehalten",
+          "title_filter": "Filter für den Ereignistitel (optional)"
+        },
+        "data_description": {
+          "kind": "Kurzer Typ, der im Nuki-Codenamen verwendet wird (NA-MEN-…, NA-MED-…). Es wird nie ein persönlicher Name an Nuki gesendet.",
+          "label": "Lesbarer Name, der in Karten und Benachrichtigungen angezeigt wird, z. B. die Firma oder Person. Wird nie an Nuki gesendet.",
+          "time_from": "Beginn des täglichen Zeitfensters.",
+          "time_until": "Ende des täglichen Zeitfensters.",
+          "date_from": "Der Code wird einige Tage vor diesem Datum erstellt.",
+          "date_to": "Der Code wird nach diesem Datum gelöscht.",
+          "calendar_entity": "Das aktuelle oder nächste Ereignis dieses Home-Assistant-Kalenders als Zugangsfenster verwenden.",
+          "members": "Jede Person erhält ihren eigenen Code; Durchgänge werden ihr lokal zugeordnet.",
+          "notify_member": "Verwendet notify.mobile_app_*, das aus der Person abgeleitet wird, sofern vorhanden.",
+          "enabled": "Beim Pausieren wird bei Nuki enabled=false gesetzt und der Code zum Fortsetzen aufbewahrt.",
+          "keep_code": "Benötigt einen Kalender. Ohne Ereignis wird der Keypad-Code bei Nuki deaktiviert (nie gelöscht) und in Home Assistant aufbewahrt; für das nächste Ereignis wird er mit demselben Code und den Daten dieses Ereignisses wieder aktiviert. Praktisch für Nachbarn oder regelmäßige Besucher. Er zählt weiterhin zum Limit von 200 Codes.",
+          "title_filter": "Benötigt einen Kalender. Es werden nur Ereignisse verwendet, deren Titel dieses Wort oder diesen Text enthält (Groß-/Kleinschreibung wird ignoriert), sodass ein gemeinsamer Kalender mehrere Profile bedienen kann. Leer = alle Ereignisse."
+        }
+      },
+      "remove_profile": {
+        "title": "Profile entfernen",
+        "description": "Die zugehörigen Keypad-Codes werden bei Nuki gelöscht.",
+        "data": {
+          "profiles": "Profile entfernen"
+        }
+      },
+      "turnover": {
+        "title": "Reinigung zwischen Aufenthalten",
+        "description": "Wähle die Unterkunft.",
+        "data": {
+          "property": "Unterkunft"
+        }
+      },
+      "turnover_form": {
+        "title": "Reinigung zwischen Aufenthalten — {property}",
+        "description": "Wenn ein Aufenthalt endet, ist der Code des gewählten Profils (z. B. Reinigung, NA-MEN-…) ab der Abreise (+ Verzögerung) bis zur nächsten Anreise gültig, begrenzt durch die späteste Endzeit und die maximale Dauer. Der Wochenplan des Profils wird dann ignoriert.",
+        "data": {
+          "enabled": "Reinigungscode zwischen Aufenthalten automatisch planen",
+          "profile_id": "Für die Reinigung verwendetes Profil",
+          "delay_min": "Verzögerung nach der Abreise (Minuten)",
+          "latest_end": "Späteste Endzeit (optional)",
+          "skip_if_no_next": "Überspringen, wenn keine nächste Buchung vorhanden ist",
+          "default_hours": "Dauer, wenn keine nächste Buchung vorhanden ist (Stunden)",
+          "max_hours": "Maximale Dauer (Stunden)",
+          "profile_devices": "Geräte, die die Profilcodes dieser Unterkunft erhalten"
+        },
+        "data_description": {
+          "profile_devices": "Schlösser / Opener, die Profilcodes erhalten (Keypad-Codes, Typ 13). Leer = alle Geräte der Unterkunft. Profilcodes werden von ausgeschlossenen Geräten entfernt.",
+          "profile_id": "Die Reinigungskraft mit dem Blueprint „Willkommen“ benachrichtigen: Das Ereignis code_created enthält turnover: true."
+        }
+      },
+      "attach_calendar": {
+        "title": "Kalender verknüpfen",
+        "description": "Wähle die vermietete Unterkunft, die einen neuen Kalender oder eine neue iCal-URL erhält.",
+        "data": {
+          "property": "Unterkunft"
+        }
+      },
+      "attach_calendar_source": {
+        "title": "Neue Quelle für {property}",
+        "description": "Füge einen Home-Assistant-Kalender und/oder eine iCal-URL (Airbnb, Booking …) hinzu. Noch wird nichts gespeichert: Die Quelle wird einmal (schreibgeschützt) gelesen, um die nächsten Aufenthalte anzuzeigen.",
+        "data": {
+          "calendar_entities": "Home-Assistant-Kalender",
+          "ical_urls": "iCal-URLs"
+        }
+      },
+      "attach_calendar_confirm": {
+        "title": "Vorschau",
+        "description": "Neue Kalenderquelle für {property}.\n\n{total} Aufenthalt(e) gefunden, davon {upcoming} bevorstehend oder laufend.\n\n{list}\n\nHier werden nur Daten und die Anzahl der Nächte angezeigt; Gästenamen werden von diesem Assistenten nie angezeigt oder gespeichert.",
+        "menu_options": {
+          "attach_calendar_apply": "Diese Quelle verknüpfen",
+          "attach_calendar_source": "Quelle ändern"
+        }
+      },
+      "change_type": {
+        "title": "Unterkunftstyp ändern",
+        "description": "Wechsle eine Unterkunft zwischen Vermietung (Gästeaufenthalte) und Hauptwohnsitz (Familie und Besucher). Deine Zugangsprofile, bestehenden Zugänge und Nuki-Codes bleiben erhalten.",
+        "data": {
+          "property": "Unterkunft"
+        }
+      },
+      "change_type_form": {
+        "title": "Neuer Typ — {property}",
+        "description": "Aktueller Typ: {current}. Der aktuelle Typ ist vorausgewählt; wähle den anderen, um zu wechseln (andernfalls ändert sich nichts).",
+        "data": {
+          "residence_type": "Neuer Typ"
+        }
+      },
+      "change_type_confirm": {
+        "title": "Unterkunftstyp ändern",
+        "description": "{property} auf „{to}“ umstellen.\n\n{effects}\n\nWähle „Typ wechseln“, um die Änderung anzuwenden; die Integration wird neu geladen und erstellt oder entfernt die betroffenen Entitäten.",
+        "menu_options": {
+          "change_type_apply": "Typ wechseln",
+          "init": "Abbrechen"
+        }
+      },
+      "home_features": {
+        "title": "Funktionen des Hauptwohnsitzes",
+        "description": "Wähle den einzurichtenden Hauptwohnsitz: Rückkehr der Kinder, Auto-Verriegelung, temporäre Codes, Urlaubsmodus, Fotos, Nachtsicherheit, Wochenbericht, Batterie und Benachrichtigungsziele.",
+        "data": {
+          "property": "Hauptwohnsitz"
+        }
+      },
+      "home_features_menu": {
+        "title": "Funktionen des Hauptwohnsitzes",
+        "description": "Funktionen für {property}. Wähle die Funktion, die du einrichten möchtest. Die Schalter (Auto-Verriegelung, Urlaubsmodus, Nachtmodus) sind Entitäten; temporäre Codes, Urlaubsdaten und der Bericht lassen sich auch in der Karte oder über Aktionen verwalten.",
+        "menu_options": {
+          "care_children": "Rückkehr der Kinder",
+          "care_autolock": "Verriegeln, wenn alle gegangen sind",
+          "care_temp": "Temporäre Codes",
+          "care_vacation": "Urlaubsmodus",
+          "care_notify": "Benachrichtigungsziele",
+          "care_photo": "Foto bei jedem Eintritt",
+          "care_night": "Nachtsicherheit",
+          "care_report": "Wochenbericht",
+          "care_battery": "Batterieprognose"
+        }
+      },
+      "care_children": {
+        "title": "Rückkehr der Kinder — {property}",
+        "description": "Kinder gehören zur Familie (Anwesenheit). Eine Rückkehr wird über ihren Keypad-Code, Fingerabdruck, Fob oder ihre App (der Person zugeordneter Zugang) erkannt oder dadurch, dass ihre Personen-Entität nach Hause kommt. Die erwarteten Zeiten gelten für alle Kinder dieses Zuhauses; lass einen Tag leer, wenn keine Rückkehr erwartet wird.",
+        "data": {
+          "child_members": "Kinder (Personen-Entitäten)",
+          "return_mon": "Erwartete Rückkehr — Montag",
+          "return_tue": "Erwartete Rückkehr — Dienstag",
+          "return_wed": "Erwartete Rückkehr — Mittwoch",
+          "return_thu": "Erwartete Rückkehr — Donnerstag",
+          "return_fri": "Erwartete Rückkehr — Freitag",
+          "return_sat": "Erwartete Rückkehr — Samstag",
+          "return_sun": "Erwartete Rückkehr — Sonntag",
+          "return_grace_min": "Toleranzzeit vor dem Alarm (Minuten)",
+          "return_skip_entity": "Überspringen, wenn diese Entität eingeschaltet ist (Schulferien, freier Tag)",
+          "return_workday_entity": "Rückkehr nur erwarten, wenn diese Entität eingeschaltet ist (z. B. Werktag)",
+          "child_notify_home": "Benachrichtigen, wenn ein Kind nach Hause kommt",
+          "child_notify_late": "Alarm, wenn ein Kind zu spät ist"
+        },
+        "data_description": {
+          "return_skip_entity": "Kalender, Binärsensor, Eingabe-Boolean (input_boolean), Zeitplan oder Schalter.",
+          "return_workday_entity": "Zum Beispiel binary_sensor.workday: kein Alarm an Tagen, an denen er aus ist."
+        }
+      },
+      "care_autolock": {
+        "title": "Auto-Verriegelung — {property}",
+        "description": "Sinkt die Anwesenheit der Familie für diese Dauer auf null und das Schloss ist entriegelt, wird es verriegelt (nie entriegelt). Bei offener Tür wird nichts verriegelt und ein Alarm gesendet. Aktiviere die Funktion über den Schalter „Auto-Verriegelung“ des Zuhauses.",
+        "data": {
+          "autolock_delay_min": "Verzögerung nach dem letzten Verlassen (Minuten)",
+          "autolock_skip_visitors": "Nicht verriegeln, wenn sich vermutlich ein Besucher (Pflegekraft, Reinigung …) im Haus befindet",
+          "autolock_notify": "Benachrichtigen"
+        }
+      },
+      "care_temp": {
+        "title": "Temporäre Codes — {property}",
+        "description": "Temporäre Codes werden über die Karte, die Aktion „Temporären Code erstellen“ oder eine Schaltfläche in einer Benachrichtigung erstellt. Sie heißen bei Nuki NA-TMP-… (ohne Bezeichnung) und werden bei Ablauf gelöscht.",
+        "data": {
+          "temp_notify_use": "Bei der ersten Verwendung eines temporären Codes benachrichtigen"
+        }
+      },
+      "care_vacation": {
+        "title": "Urlaubsmodus — {property}",
+        "description": "Der Urlaubsmodus setzt die Profilcodes des Zuhauses und die übernommenen Keypad-Codes aus (löscht sie nie), außer denen, die du beibehältst. Bestehende Codes benötigen die Option „Bestehende Zugänge verwalten“ und unterliegen der Schutzgrenze von 5 Änderungen pro Stunde. Daten und Aktivierung werden in der Karte oder mit der Aktion „Urlaubsmodus festlegen“ eingestellt.",
+        "data": {
+          "vacation_keep": "Aktiv zu haltende Zugänge (z. B. Hausmeister, Nachbar)",
+          "vacation_include_family": "Auch Familiencodes aussetzen",
+          "vacation_notify": "Benachrichtigen"
+        }
+      },
+      "care_notify": {
+        "title": "Benachrichtigungsziele — {property}",
+        "description": "Benachrichtigungsdienste (notify), die die Alarme dieses Zuhauses erhalten (Kinder, Auto-Verriegelung, temporäre Codes, Fotos, Urlaub). Leer = der allgemeine Benachrichtigungsdienst der Integration. Um ein Foto anzuzeigen, wähle den Dienst der Companion-App, typischerweise notify.mobile_app_… (z. B. notify.mobile_app_iphone_papa). Ein SMS-Dienst (z. B. notify.papa / Free Mobile) kann kein Bild übertragen.\n\n{photo_warning}",
+        "data": {
+          "notify_targets": "notify-Dienste (z. B. notify.mobile_app_phone)"
+        }
+      },
+      "care_photo": {
+        "title": "Foto bei jedem Eintritt — {property}",
+        "description": "Nimmt bei jedem identifizierten Eintritt (Profil, Familie, temporärer Code, übernommener Zugang, Fob) und nachts bei einem nicht identifizierten Eintritt ein Foto mit der Kamera deiner Wahl auf. Standardmäßig aus. Bei einem temporären Code wird das Foto an die Benachrichtigung zur ersten Verwendung angehängt (eine einzige Benachrichtigung). Die Ziele müssen notify-Dienste der Companion-App sein, auch wenn sie umbenannt wurden (z. B. notify.iphone_papa). Datenschutz: Fotos werden privat gespeichert (nie in /config/www), nur angemeldeten Benutzern über einen kurzlebigen signierten Link bereitgestellt und am Ende der Aufbewahrungsdauer gelöscht; bei der Speicherung „media“ erscheinen sie zudem für alle Benutzer im Medienbrowser. Erkannte Frigate-Kameras: {frigate}. Bei der Quelle „Frigate“ wird der neueste aktuelle Objekt-Schnappschuss von Frigate verwendet, falls vorhanden, andernfalls ein einfacher Kamera-Schnappschuss.\n\n{photo_warning}",
+        "data": {
+          "photo_enabled": "Bei jedem Eintritt ein Foto aufnehmen",
+          "photo_camera": "Kamera",
+          "photo_delay_s": "Verzögerung nach dem Eintritt (Sekunden)",
+          "photo_retention_days": "Aufbewahrung",
+          "photo_source": "Bildquelle",
+          "photo_storage": "Speicherung",
+          "photo_family": "Auch Eintritte der Familie fotografieren",
+          "photo_notify": "Das Foto an eine Benachrichtigung anhängen"
+        },
+        "data_description": {
+          "photo_camera": "Jede Home-Assistant-Kamera (Frigate, Reolink, ONVIF, Freebox …).",
+          "photo_delay_s": "Kurz warten, damit die Person im Bild ist (0 bis 30).",
+          "photo_notify": "Wird an die Benachrichtigungsziele des Zuhauses gesendet (Optionen → Benachrichtigungsziele). Wähle die Companion-App (z. B. notify.mobile_app_iphone_papa). SMS (z. B. notify.papa) kann das Bild nicht anzeigen. Das Bild wird auch angehängt, wenn der Companion-Dienst umbenannt wurde (z. B. notify.iphone_papa)."
+        }
+      },
+      "care_night": {
+        "title": "Nachtsicherheit — {property}",
+        "description": "Zeitfenster, in dem der Schalter „Nachtmodus“ dieses Zuhauses die Tür schützt. Zu Beginn der Nacht: Ein entriegeltes Schloss wird verriegelt, wenn die Tür geschlossen ist; eine offene Tür löst einen Alarm aus. Während der Nacht löst jeder Eintritt einen Alarm aus (wer, wann, Foto falls aktiviert). Eine zu lange offene Tür löst einen kritischen Alarm aus (Türsensor erforderlich).",
+        "data": {
+          "night_start": "Die Nacht beginnt um",
+          "night_end": "Die Nacht endet um",
+          "night_door_open_min": "Kritischer Alarm, wenn die Tür offen bleibt (Minuten)",
+          "night_alert_family": "Auch bei Eintritten der Familie alarmieren",
+          "night_silent_persons": "Stille Personen (kein Alarm in der Nacht)",
+          "night_notify": "Benachrichtigungen senden"
+        }
+      },
+      "care_report": {
+        "title": "Wochenbericht — {property}",
+        "description": "Eine Zusammenfassung der letzten 7 Tage: Eintritte pro Gruppe und Profil, durchgeführte und verpasste Pflegebesuche, Eintritte außerhalb des Zeitfensters oder nachts, temporäre Codes und Batteriezustand. Nur Profilbezeichnungen und Zähler, nie Codes oder Namen von Reisenden. Du kannst ihn auch jederzeit mit der Aktion „Wochenbericht senden“ oder über die Karte senden.",
+        "data": {
+          "report_enabled": "Den Bericht automatisch senden",
+          "report_day": "Tag",
+          "report_time": "Uhrzeit",
+          "report_persistent": "Zusätzlich eine dauerhafte Benachrichtigung erstellen"
+        }
+      },
+      "care_battery": {
+        "title": "Batterieprognose — {property}",
+        "description": "Der Batteriestand des Schlosses wird über die Zeit aufgezeichnet und die verbleibenden Tage bis 15 % werden geschätzt (linearer Trend). Ein Batteriewechsel oder eine Aufladung startet den Trend neu; bei zu wenigen Daten bleibt die Schätzung unbekannt. Das Keypad meldet in der Nuki-API nur ein Flag „kritisch“ (keine Prozentangabe): Es wird bei kritischem Stand gemeldet, ohne Prognose. Ein Schloss, das von mehreren Zuhause geteilt wird, verwendet die Einstellung seines ersten Hauptwohnsitzes.",
+        "data": {
+          "battery_remind_days": "So viele Tage vorher erinnern (Tage)",
+          "battery_window_days": "Trendfenster (Tage, 30 bis 90)"
+        }
+      },
+      "door_alert": {
+        "title": "Tür offen gelassen",
+        "description": "Wähle die Unterkunft.",
+        "data": {
+          "property": "Unterkunft"
+        }
+      },
+      "door_alert_form": {
+        "title": "Tür offen gelassen — {property}",
+        "description": "Erfordert einen Türsensor am Schloss. Nach der Verzögerung schaltet sich der Binärsensor „Tür offen gelassen“ ein und ein Alarm wird über die Benachrichtigungsziele der Unterkunft (oder den allgemeinen Dienst) gesendet, danach Erinnerungen im gewählten Intervall bis zum Maximum. Der Alarm ist stärker (kürzere Verzögerung, kritische Benachrichtigung), wenn der Nachtmodus aktiv ist, wenn alle abwesend sind, im Urlaubsmodus oder wenn eine Vermietung weder einen Aufenthalt noch eine laufende Reinigung hat. „Verstanden“ stoppt die Erinnerungen, bis die Tür geschlossen wird, „Später erinnern“ pausiert sie. Die Integration verriegelt die Tür nie von selbst.",
+        "data": {
+          "door_left_open_min": "Verzögerung vor dem Alarm (Minuten)",
+          "door_remind_min": "Erinnerungsintervall (Minuten, 0 = keine)",
+          "door_remind_max": "Maximale Anzahl an Erinnerungen",
+          "door_snooze_min": "Dauer der Schlummerfunktion (Minuten)",
+          "door_strong_alert": "Stärkerer Alarm bei höherem Risiko",
+          "door_strong_delay_min": "Verzögerung beim starken Alarm (Minuten)",
+          "door_notify": "Benachrichtigungen senden"
+        },
+        "data_description": {
+          "door_left_open_min": "Standardmäßig die allgemeine Einstellung „Tür offen“.",
+          "door_strong_delay_min": "Nie länger als die normale Verzögerung. Erinnerungen erfolgen doppelt so häufig."
+        }
+      },
+      "cleaner_code": {
+        "title": "Reinigungscode pro Aufenthalt",
+        "description": "Wähle die Vermietung.",
+        "data": {
+          "property": "Vermietung"
+        }
+      },
+      "cleaner_code_form": {
+        "title": "Reinigungscode pro Aufenthalt — {property}",
+        "description": "Nachdem ein Gast abgereist ist, wird ein Keypad-Code namens NA-MSJ-… erstellt, gültig von der Abreise (+ Versatz) bis zur nächsten Anreise (− Puffer) oder, falls keine nächste Buchung vorliegt, für die Standarddauer, und danach gelöscht. Die weiche Grenze von 190 Codes und ein Limit von 5 Nuki-Schreibzugriffen pro Stunde werden eingehalten; die Erstellung blockiert nie den Start von Home Assistant. Den Code eines Aufenthalts kannst du mit den Aktionen überspringen oder neu erzeugen. Nicht kompatibel mit „Reinigung zwischen Aufenthalten“ (ein Code pro Aufenthalt gegenüber einem wiederkehrenden Profilcode).",
+        "data": {
+          "cleaner_enabled": "Nach jedem Aufenthalt einen Reinigungscode erstellen",
+          "cleaner_after_min": "Versatz nach der Abreise (Minuten)",
+          "cleaner_before_min": "Puffer vor der nächsten Anreise (Minuten)",
+          "cleaner_default_hours": "Dauer, wenn keine nächste Buchung vorhanden ist (Stunden)",
+          "cleaner_max_hours": "Maximale Dauer (Stunden)",
+          "cleaner_notify": "Benachrichtigungen senden"
+        }
+      },
+      "welcome_message": {
+        "title": "Willkommensnachricht",
+        "description": "Wähle die Vermietung.",
+        "data": {
+          "property": "Vermietung"
+        }
+      },
+      "welcome_message_form": {
+        "title": "Willkommensnachricht — {property}",
+        "description": "Eine kopierfertige Nachricht für einen Aufenthalt. Verfügbare Felder: {fields}. Der Code erscheint nur, wenn ein Administrator ihn mit der Aktion „Willkommensnachricht erzeugen“ anfordert; er wird hier nie gespeichert. Es wird nie etwas an den Gast gesendet. Der WLAN-Text wird in der Home-Assistant-Konfiguration aufbewahrt (nie in Zuständen oder Protokollen): Trage ihn nur ein, wenn du damit einverstanden bist.",
+        "data": {
+          "welcome_template": "Nachrichtenvorlage",
+          "welcome_instructions": "Zugangshinweise",
+          "welcome_wifi": "WLAN",
+          "welcome_guess_name": "Den Vornamen aus dem Titel des Kalenderereignisses übernehmen"
+        },
+        "data_description": {
+          "welcome_guess_name": "Titel von Airbnb und Booking („Reserved“) enthalten keinen Namen: Der Vorname fällt dann auf „Gast“ zurück. Du kannst beim Aufruf der Aktion auch einen Namen angeben."
+        }
+      }
+    },
+    "error": {
+      "no_lock": "Wähle mindestens ein Schloss aus.",
+      "no_source": "Wähle einen Home-Assistant-Kalender oder optional eine iCal-URL (vermietete Unterkünfte).",
+      "already_exists": "Eine Unterkunft mit diesem Namen existiert bereits.",
+      "prefix_too_long": "Präfix zu lang (Nuki begrenzt Namen auf 32 Zeichen).",
+      "invalid_profile": "Ungültiges Profil: Tage, Uhrzeiten und Datumsangaben prüfen.",
+      "members_family_only": "Verknüpfte Personen sind nur für den Typ Familie verfügbar.",
+      "turnover_profile_required": "Wähle das Reinigungsprofil.",
+      "lock_shared": "Eine andere Unterkunft verwendet bereits eines dieser Schlösser. Mehrere Unterkünfte an einem Schloss werden unterstützt (jede behält ihre eigenen Codes), aber melde denselben Aufenthalt nie zweimal an. Zum Bestätigen erneut absenden.",
+      "calendar_unreachable": "Quelle nicht erreichbar oder nicht lesbar: Prüfe den Kalender oder die URL.",
+      "already_attached": "Diese Quelle ist bereits mit der Unterkunft verknüpft.",
+      "photo_camera_required": "Wähle eine Kamera für die Fotos.",
+      "frigate_not_detected": "Diese Kamera stammt nicht aus der Frigate-Integration: Verwende die Quelle „Kamera“.",
+      "night_window_empty": "Beginn und Ende der Nacht müssen sich unterscheiden.",
+      "cleaner_turnover_conflict": "„Reinigung zwischen Aufenthalten“ ist für diese Vermietung aktiv: Schalte sie zuerst aus (ein Code pro Aufenthalt oder ein wiederkehrender Profilcode, nicht beides).",
+      "turnover_cleaner_conflict": "Der Reinigungscode pro Aufenthalt ist für diese Vermietung aktiv: Schalte ihn zuerst aus.",
+      "cleaner_hours_invalid": "Die Standarddauer darf die maximale Dauer nicht überschreiten.",
+      "welcome_unknown_placeholder": "Unbekanntes Feld in der Vorlage (nur die aufgelisteten Felder verwenden, z. B. {prenom}).",
+      "calendar_required": "„Denselben Code beibehalten“ und der Titelfilter benötigen einen Kalender: Wähle einen aus."
+    },
+    "abort": {
+      "no_property": "Füge zuerst eine Unterkunft hinzu.",
+      "no_profile": "Kein Profil eingerichtet.",
+      "no_rental": "Keine vermietete Unterkunft: Füge zuerst eine hinzu.",
+      "same_type": "{property} ist bereits auf „{current}“ eingestellt: Es wurde nichts geändert. Wähle den anderen Typ, um zu wechseln.",
+      "no_primary_home": "Füge zuerst einen Hauptwohnsitz hinzu (Optionen → Unterkunft hinzufügen → Hauptwohnsitz)."
+    }
+  },
+  "entity": {
+    "calendar": {
+      "reservations": {
+        "name": "Reservierungen"
+      },
+      "access_plan": {
+        "name": "Zugangsplan"
+      }
+    },
+    "binary_sensor": {
+      "occupied": {
+        "name": "Belegt"
+      },
+      "keypad_battery_critical": {
+        "name": "Keypad-Batterie kritisch"
+      },
+      "door": {
+        "name": "Tür"
+      },
+      "doorsensor_battery_critical": {
+        "name": "Batterie des Türsensors kritisch"
+      },
+      "door_locked_open": {
+        "name": "Tür offen bei verriegeltem Schloss"
+      },
+      "ring_to_open": {
+        "name": "Ring to Open"
+      },
+      "continuous_mode": {
+        "name": "Dauermodus"
+      },
+      "someone_home": {
+        "name": "Jemand zu Hause"
+      },
+      "member_presence": {
+        "name": "{person} zu Hause"
+      },
+      "child_home_today": {
+        "name": "{person} heute zu Hause"
+      },
+      "door_left_open": {
+        "name": "Tür offen gelassen"
+      },
+      "cleaning_code_active": {
+        "name": "Reinigungscode aktiv"
+      }
+    },
+    "sensor": {
+      "occupancy": {
+        "name": "Belegung",
+        "state": {
+          "vacant": "Frei",
+          "occupied": "Belegt",
+          "arrival_today": "Anreise heute",
+          "departure_today": "Abreise heute"
+        }
+      },
+      "next_arrival": {
+        "name": "Nächste Anreise"
+      },
+      "actual_arrival": {
+        "name": "Tatsächliche Anreise"
+      },
+      "current_stay": {
+        "name": "Aktueller Aufenthalt (Abreise)"
+      },
+      "keypad_codes": {
+        "name": "Keypad-Codes Schloss {lock}"
+      },
+      "lock_state": {
+        "name": "Schlosszustand",
+        "state": {
+          "uncalibrated": "Nicht kalibriert",
+          "locked": "Verriegelt",
+          "unlocking": "Wird entriegelt",
+          "unlocked": "Entriegelt",
+          "locking": "Wird verriegelt",
+          "unlatched": "Falle zurückgezogen",
+          "unlocked_lock_n_go": "Entriegelt (Lock ’n’ Go)",
+          "unlatching": "Falle wird zurückgezogen",
+          "error_wrong_code": "Falscher Code",
+          "error_wrong_fingerprint": "Falscher Fingerabdruck",
+          "motor_blocked": "Motor blockiert",
+          "undefined": "Undefiniert",
+          "untrained": "Nicht angelernt",
+          "online": "Online",
+          "ring_to_open_active": "Ring to Open aktiv",
+          "open": "Offen",
+          "opening": "Wird geöffnet",
+          "boot_run": "Startet"
+        }
+      },
+      "door_state": {
+        "name": "Türzustand",
+        "state": {
+          "unavailable": "Nicht verfügbar",
+          "deactivated": "Deaktiviert",
+          "closed": "Geschlossen",
+          "opened": "Offen",
+          "unknown": "Unbekannt",
+          "calibrating": "Wird kalibriert",
+          "uncalibrated": "Nicht kalibriert",
+          "removed": "Entfernt"
+        }
+      },
+      "mode": {
+        "name": "Modus",
+        "state": {
+          "uninitialized": "Nicht initialisiert",
+          "pairing": "Kopplung",
+          "door": "Türmodus",
+          "continuous": "Dauermodus",
+          "maintenance": "Wartung",
+          "off_door_charging": "Aus (lädt)",
+          "unknown": "Unbekannt"
+        }
+      },
+      "server_state": {
+        "name": "Verbindung zu Nuki Web",
+        "state": {
+          "ok": "OK",
+          "unregistered": "Nicht registriert",
+          "auth_uuid_invalid": "Ungültige UUID",
+          "auth_invalid": "Ungültige Authentifizierung",
+          "offline": "Offline",
+          "unknown": "Unbekannt"
+        }
+      },
+      "firmware": {
+        "name": "Firmware"
+      },
+      "hardware": {
+        "name": "Hardware"
+      },
+      "last_activity": {
+        "name": "Letzte Aktivität"
+      },
+      "authorizations": {
+        "name": "Berechtigungen"
+      },
+      "configuration": {
+        "name": "Konfiguration"
+      },
+      "account": {
+        "name": "Nuki-Web-Konto"
+      },
+      "profile_status": {
+        "name": "Zugang {label}",
+        "state": {
+          "active": "Aktiv",
+          "pending": "Ausstehend (Übertragung)",
+          "scheduled": "Geplant",
+          "suspended": "Pausiert",
+          "expired": "Abgelaufen",
+          "waiting": "Wartet auf das nächste Ereignis",
+          "between": "Zwischen den Ereignissen pausiert"
+        }
+      },
+      "auth_app": {
+        "name": "App-Konten"
+      },
+      "auth_keypad_codes": {
+        "name": "Keypad-Codes (alle)"
+      },
+      "auth_fingerprints": {
+        "name": "Fingerabdrücke"
+      },
+      "auth_badges": {
+        "name": "NFC-Tags"
+      },
+      "assist_summary": {
+        "name": "Zusammenfassung (Assist)"
+      },
+      "door_opened_at": {
+        "name": "Tür geöffnet um"
+      },
+      "auth_fobs": {
+        "name": "Fobs"
+      },
+      "fob": {
+        "name": "Fob {label}"
+      },
+      "webhook_status": {
+        "name": "Nuki-Webhooks",
+        "state": {
+          "disabled": "Deaktiviert",
+          "not_authorized": "Nicht autorisiert (Advanced API erforderlich)",
+          "no_url": "Keine öffentliche HTTPS-URL",
+          "registered": "Registriert, wartet",
+          "active": "Empfängt",
+          "manual": "Manueller Modus",
+          "error": "Fehler"
+        }
+      },
+      "imported_profile": {
+        "name": "Bestehender Zugang {label}",
+        "state": {
+          "active": "Aktiv",
+          "disabled": "Deaktiviert",
+          "scheduled": "Geplant",
+          "expired": "Abgelaufen"
+        }
+      },
+      "family_presence": {
+        "name": "Personen zu Hause"
+      },
+      "last_opened_by": {
+        "name": "Zuletzt geöffnet von"
+      },
+      "last_opened_at": {
+        "name": "Letztes Öffnen"
+      },
+      "child_last_return": {
+        "name": "Letzte Rückkehr von {person}"
+      },
+      "temp_codes": {
+        "name": "Temporäre Codes"
+      },
+      "weekly_report": {
+        "name": "Wochenbericht"
+      },
+      "entries_week": {
+        "name": "Eintritte (7 Tage)"
+      },
+      "battery_days_left": {
+        "name": "Verbleibende Batterietage (geschätzt)"
+      },
+      "battery_replace_date": {
+        "name": "Batteriewechsel (geschätzt)"
+      },
+      "last_door_opening": {
+        "name": "Letztes Öffnen der Tür"
+      },
+      "next_cleaning": {
+        "name": "Nächste Reinigung"
+      }
+    },
+    "switch": {
+      "profile_enabled": {
+        "name": "{label}"
+      },
+      "existing_auth": {
+        "name": "{label}"
+      },
+      "opener_ring_to_open": {
+        "name": "Ring to Open"
+      },
+      "opener_continuous_mode": {
+        "name": "Dauermodus"
+      },
+      "auto_lock": {
+        "name": "Auto-Verriegelung, wenn alle abwesend sind"
+      },
+      "vacation_mode": {
+        "name": "Urlaubsmodus"
+      },
+      "night_mode": {
+        "name": "Nachtmodus"
+      }
+    },
+    "button": {
+      "opener_electric_strike": {
+        "name": "Öffnen (Türöffner)"
+      },
+      "acknowledge_door_open": {
+        "name": "Offene Tür bestätigen"
+      },
+      "snooze_door_open": {
+        "name": "Erinnerungen an die offene Tür pausieren"
+      },
+      "prepare_welcome_message": {
+        "name": "Willkommensnachricht vorbereiten"
+      }
+    }
+  },
+  "services": {
+    "refresh": {
+      "name": "Aktualisieren",
+      "description": "Liest Kalender und Schlösser neu ein und synchronisiert die Codes."
+    },
+    "cleanup_orphans": {
+      "name": "Verwaiste Codes bereinigen",
+      "description": "Löscht verwaltete Codes ohne Reservierung."
+    },
+    "regenerate_code": {
+      "name": "Code neu erzeugen",
+      "description": "Ersetzt den Code eines Aufenthalts.",
+      "fields": {
+        "property_id": {
+          "name": "Unterkunft",
+          "description": "ID der Unterkunft."
+        },
+        "reservation_key": {
+          "name": "Aufenthaltsschlüssel",
+          "description": "Schlüssel mit 8 Zeichen."
+        }
+      }
+    },
+    "get_code": {
+      "name": "Code eines Aufenthalts lesen",
+      "description": "Gibt den Code eines Aufenthalts zurück (nur Administratoren).",
+      "fields": {
+        "property_id": {
+          "name": "Unterkunft",
+          "description": "ID der Unterkunft."
+        },
+        "reservation_key": {
+          "name": "Aufenthaltsschlüssel",
+          "description": "Schlüssel mit 8 Zeichen."
+        }
+      }
+    },
+    "reveal_code": {
+      "name": "Keypad-Code anzeigen",
+      "description": "Gibt den Code einer Keypad-Berechtigung auf Anfrage zurück (nur Administratoren; aus Automatisierungen abgelehnt).",
+      "fields": {
+        "auth_id": {
+          "name": "Berechtigung",
+          "description": "ID der Berechtigung (24 Hexadezimalzeichen)."
+        }
+      }
+    },
+    "lock_action": {
+      "name": "Schlossaktion",
+      "description": "Sendet Entriegeln, Verriegeln, Falle zurückziehen oder Lock ’n’ Go über die Nuki-Web-API.",
+      "fields": {
+        "smartlock_id": {
+          "name": "Schloss",
+          "description": "Nuki-Smartlock-ID."
+        },
+        "action": {
+          "name": "Aktion",
+          "description": "Zu sendende Aktion."
+        },
+        "full_lock": {
+          "name": "Vollverriegelung",
+          "description": "Vollverriegelung (Option 4) beim Verriegeln."
+        }
+      }
+    },
+    "get_activity_log": {
+      "name": "Aktivitätsprotokoll lesen",
+      "description": "Gibt bereinigte Protokollereignisse zurück (ohne PIN, ohne Namen).",
+      "fields": {
+        "smartlock_id": {
+          "name": "Schloss",
+          "description": "Nuki-Smartlock-ID."
+        },
+        "limit": {
+          "name": "Limit",
+          "description": "Anzahl der Einträge (max. 50)."
+        },
+        "from_date": {
+          "name": "Von",
+          "description": "Nur Einträge seit diesem Datum."
+        }
+      }
+    },
+    "list_authorizations": {
+      "name": "Berechtigungen auflisten",
+      "description": "Zusammenfassung der Berechtigungen des Schlosses (nie PINs).",
+      "fields": {
+        "smartlock_id": {
+          "name": "Schloss",
+          "description": "Nuki-Smartlock-ID."
+        }
+      }
+    },
+    "create_keypad_code": {
+      "name": "Keypad-Code erstellen",
+      "description": "Erstellt einen Keypad-Code (Typ 13). Gibt den Code an den Aufrufer zurück.",
+      "fields": {
+        "smartlock_id": {
+          "name": "Schloss",
+          "description": "Nuki-Smartlock-ID."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Name (max. 32 Zeichen)."
+        },
+        "code": {
+          "name": "Code",
+          "description": "6 Ziffern 1–9, nicht mit 12 beginnend. Zufällig, wenn leer."
+        },
+        "allowed_from": {
+          "name": "Gültig ab",
+          "description": "Beginn der Gültigkeit."
+        },
+        "allowed_until": {
+          "name": "Gültig bis",
+          "description": "Ende der Gültigkeit."
+        },
+        "weekdays": {
+          "name": "Wochentage",
+          "description": "Erlaubte Tage (alle, wenn leer)."
+        },
+        "from_time": {
+          "name": "Von (Min.)",
+          "description": "Minuten seit Mitternacht."
+        },
+        "until_time": {
+          "name": "Bis (Min.)",
+          "description": "Minuten seit Mitternacht."
+        }
+      }
+    },
+    "update_authorization": {
+      "name": "Berechtigung aktualisieren",
+      "description": "Bearbeitet Name, Gültigkeit oder Zeitplan. Nicht verwaltete Berechtigungen erfordern eine Bestätigung.",
+      "fields": {
+        "smartlock_id": {
+          "name": "Schloss",
+          "description": "Nuki-Smartlock-ID."
+        },
+        "auth_id": {
+          "name": "ID der Berechtigung",
+          "description": "Hexadezimale ID mit 24 Zeichen."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Name (max. 32 Zeichen)."
+        },
+        "enabled": {
+          "name": "Aktiviert",
+          "description": "Aktivieren oder deaktivieren."
+        },
+        "remote_allowed": {
+          "name": "Fernzugriff erlaubt",
+          "description": "Fernzugriff erlauben."
+        },
+        "allowed_from": {
+          "name": "Gültig ab",
+          "description": "Beginn der Gültigkeit."
+        },
+        "allowed_until": {
+          "name": "Gültig bis",
+          "description": "Ende der Gültigkeit."
+        },
+        "weekdays": {
+          "name": "Wochentage",
+          "description": "Erlaubte Tage (alle, wenn leer)."
+        },
+        "from_time": {
+          "name": "Von (Min.)",
+          "description": "Minuten seit Mitternacht."
+        },
+        "until_time": {
+          "name": "Bis (Min.)",
+          "description": "Minuten seit Mitternacht."
+        },
+        "confirm_unmanaged": {
+          "name": "Nicht verwaltet bestätigen",
+          "description": "Erforderlich, um eine Berechtigung zu ändern, die nicht von dieser Integration erstellt wurde."
+        }
+      }
+    },
+    "delete_authorization": {
+      "name": "Berechtigung löschen",
+      "description": "Löscht eine Berechtigung. Nicht verwaltete Berechtigungen erfordern eine Bestätigung.",
+      "fields": {
+        "smartlock_id": {
+          "name": "Schloss",
+          "description": "Nuki-Smartlock-ID."
+        },
+        "auth_id": {
+          "name": "ID der Berechtigung",
+          "description": "Hexadezimale ID mit 24 Zeichen."
+        },
+        "confirm_unmanaged": {
+          "name": "Nicht verwaltet bestätigen",
+          "description": "Erforderlich, um eine Berechtigung zu ändern, die nicht von dieser Integration erstellt wurde."
+        }
+      }
+    },
+    "set_lock_config": {
+      "name": "Schlosseinstellungen bearbeiten",
+      "description": "Bearbeitet Felder der Konfiguration und der erweiterten Konfiguration, die auf der Positivliste stehen.",
+      "fields": {
+        "smartlock_id": {
+          "name": "Schloss",
+          "description": "Nuki-Smartlock-ID."
+        },
+        "config": {
+          "name": "Konfiguration",
+          "description": "Felder der Schlosskonfiguration."
+        },
+        "advanced_config": {
+          "name": "Erweiterte Konfiguration",
+          "description": "Felder der erweiterten Konfiguration."
+        }
+      }
+    },
+    "sync_lock": {
+      "name": "Schloss synchronisieren",
+      "description": "Fordert Nuki Web auf, das Schloss zu synchronisieren.",
+      "fields": {
+        "smartlock_id": {
+          "name": "Schloss",
+          "description": "Nuki-Smartlock-ID."
+        }
+      }
+    },
+    "get_access_info": {
+      "name": "Zugangsinformationen abrufen",
+      "description": "Gibt den Code (falls vorhanden), die Adresse und Links zu Google Maps / Waze / Apple Karten zurück, um eine Willkommensnachricht zu erstellen. Nur Administratoren.",
+      "fields": {
+        "property_id": {
+          "name": "Unterkunft",
+          "description": "Kennung der Unterkunft (Slug ihres Namens)."
+        },
+        "reservation_key": {
+          "name": "Reservierungsschlüssel",
+          "description": "Schlüssel eines Gästeaufenthalts (optional)."
+        },
+        "profile_id": {
+          "name": "Profil",
+          "description": "Kennung des Profils."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Verknüpfte Person (Familienprofile)."
+        }
+      }
+    },
+    "create_profile": {
+      "name": "Zugangsprofil erstellen",
+      "description": "Erstellt ein wiederkehrendes Zugangsprofil; der Keypad-Code wird automatisch erstellt.",
+      "fields": {
+        "property_id": {
+          "name": "Unterkunft",
+          "description": "Kennung der Unterkunft (Slug ihres Namens)."
+        },
+        "kind": {
+          "name": "Profiltyp",
+          "description": "Kurzer Typ, der im Nuki-Codenamen verwendet wird (NA-MEN-…, NA-MED-…). Es wird nie ein persönlicher Name an Nuki gesendet."
+        },
+        "label": {
+          "name": "Bezeichnung (bleibt in Home Assistant)",
+          "description": "Lesbarer Name, der in Karten und Benachrichtigungen angezeigt wird, z. B. die Firma oder Person. Wird nie an Nuki gesendet."
+        },
+        "weekdays": {
+          "name": "Erlaubte Tage",
+          "description": "Wochentage, an denen der Code funktioniert (alle Tage, wenn weggelassen)."
+        },
+        "time_from": {
+          "name": "Von",
+          "description": "Beginn des täglichen Zeitfensters."
+        },
+        "time_until": {
+          "name": "Bis",
+          "description": "Ende des täglichen Zeitfensters."
+        },
+        "date_from": {
+          "name": "Startdatum (optional)",
+          "description": "Der Code wird einige Tage vor diesem Datum erstellt."
+        },
+        "date_to": {
+          "name": "Enddatum (optional)",
+          "description": "Der Code wird nach diesem Datum gelöscht."
+        },
+        "enabled": {
+          "name": "Aktiv (zum Pausieren abwählen)",
+          "description": "Beim Pausieren wird bei Nuki enabled=false gesetzt und der Code zum Fortsetzen aufbewahrt."
+        },
+        "notify": {
+          "name": "Bei jedem Durchgang benachrichtigen",
+          "description": "Bei jeder Verwendung des Codes eine Benachrichtigung senden."
+        },
+        "calendar_entity": {
+          "name": "Zeitplan aus einem Kalender (optional)",
+          "description": "Das aktuelle oder nächste Ereignis dieses Home-Assistant-Kalenders als Zugangsfenster verwenden."
+        },
+        "members": {
+          "name": "Verknüpfte Personen (nur Familie)",
+          "description": "Jede Person erhält ihren eigenen Code; Durchgänge werden ihr lokal zugeordnet."
+        },
+        "notify_member": {
+          "name": "Die Person zusätzlich auf ihrem Handy benachrichtigen",
+          "description": "Verwendet notify.mobile_app_*, das aus der Person abgeleitet wird, sofern vorhanden."
+        },
+        "keep_code": {
+          "name": "Denselben Code zwischen den Ereignissen beibehalten",
+          "description": "Behält zwischen den Ereignissen denselben Keypad-Code: ohne Ereignis deaktiviert (nicht gelöscht), für das nächste mit demselben Code wieder aktiviert. Benötigt einen Kalender."
+        },
+        "title_filter": {
+          "name": "Filter für den Ereignistitel (optional)",
+          "description": "Es werden nur Ereignisse verwendet, deren Titel diesen Text enthält (ohne Beachtung der Groß-/Kleinschreibung). Benötigt einen Kalender. Ein leerer Text entfernt den Filter."
+        }
+      }
+    },
+    "update_profile": {
+      "name": "Zugangsprofil aktualisieren",
+      "description": "Ändert Tage, Uhrzeiten, Daten, Mitglieder oder den aktiven Zustand eines Profils.",
+      "fields": {
+        "property_id": {
+          "name": "Unterkunft",
+          "description": "Kennung der Unterkunft (Slug ihres Namens)."
+        },
+        "profile_id": {
+          "name": "Profil",
+          "description": "Kennung des Profils."
+        },
+        "kind": {
+          "name": "Profiltyp",
+          "description": "Kurzer Typ, der im Nuki-Codenamen verwendet wird (NA-MEN-…, NA-MED-…). Es wird nie ein persönlicher Name an Nuki gesendet."
+        },
+        "label": {
+          "name": "Bezeichnung (bleibt in Home Assistant)",
+          "description": "Lesbarer Name, der in Karten und Benachrichtigungen angezeigt wird, z. B. die Firma oder Person. Wird nie an Nuki gesendet."
+        },
+        "weekdays": {
+          "name": "Erlaubte Tage",
+          "description": "Wochentage, an denen der Code funktioniert (alle Tage, wenn weggelassen)."
+        },
+        "time_from": {
+          "name": "Von",
+          "description": "Beginn des täglichen Zeitfensters."
+        },
+        "time_until": {
+          "name": "Bis",
+          "description": "Ende des täglichen Zeitfensters."
+        },
+        "date_from": {
+          "name": "Startdatum (optional)",
+          "description": "Der Code wird einige Tage vor diesem Datum erstellt."
+        },
+        "date_to": {
+          "name": "Enddatum (optional)",
+          "description": "Der Code wird nach diesem Datum gelöscht."
+        },
+        "enabled": {
+          "name": "Aktiv (zum Pausieren abwählen)",
+          "description": "Beim Pausieren wird bei Nuki enabled=false gesetzt und der Code zum Fortsetzen aufbewahrt."
+        },
+        "notify": {
+          "name": "Bei jedem Durchgang benachrichtigen",
+          "description": "Bei jeder Verwendung des Codes eine Benachrichtigung senden."
+        },
+        "calendar_entity": {
+          "name": "Zeitplan aus einem Kalender (optional)",
+          "description": "Das aktuelle oder nächste Ereignis dieses Home-Assistant-Kalenders als Zugangsfenster verwenden."
+        },
+        "members": {
+          "name": "Verknüpfte Personen (nur Familie)",
+          "description": "Jede Person erhält ihren eigenen Code; Durchgänge werden ihr lokal zugeordnet."
+        },
+        "notify_member": {
+          "name": "Die Person zusätzlich auf ihrem Handy benachrichtigen",
+          "description": "Verwendet notify.mobile_app_*, das aus der Person abgeleitet wird, sofern vorhanden."
+        },
+        "keep_code": {
+          "name": "Denselben Code zwischen den Ereignissen beibehalten",
+          "description": "Behält zwischen den Ereignissen denselben Keypad-Code: ohne Ereignis deaktiviert (nicht gelöscht), für das nächste mit demselben Code wieder aktiviert. Benötigt einen Kalender."
+        },
+        "title_filter": {
+          "name": "Filter für den Ereignistitel (optional)",
+          "description": "Es werden nur Ereignisse verwendet, deren Titel diesen Text enthält (ohne Beachtung der Groß-/Kleinschreibung). Benötigt einen Kalender. Ein leerer Text entfernt den Filter."
+        }
+      }
+    },
+    "delete_profile": {
+      "name": "Zugangsprofil löschen",
+      "description": "Entfernt das Profil und seine Keypad-Codes.",
+      "fields": {
+        "property_id": {
+          "name": "Unterkunft",
+          "description": "Kennung der Unterkunft (Slug ihres Namens)."
+        },
+        "profile_id": {
+          "name": "Profil",
+          "description": "Kennung des Profils."
+        }
+      }
+    },
+    "set_profile_enabled": {
+      "name": "Profil aktivieren oder pausieren",
+      "description": "Pausiert (enabled=false bei Nuki, Code bleibt erhalten) oder setzt ein Profil fort.",
+      "fields": {
+        "property_id": {
+          "name": "Unterkunft",
+          "description": "Kennung der Unterkunft (Slug ihres Namens)."
+        },
+        "profile_id": {
+          "name": "Profil",
+          "description": "Kennung des Profils."
+        },
+        "enabled": {
+          "name": "Aktiv (zum Pausieren abwählen)",
+          "description": "Beim Pausieren wird bei Nuki enabled=false gesetzt und der Code zum Fortsetzen aufbewahrt."
+        }
+      }
+    },
+    "list_profiles": {
+      "name": "Profile auflisten",
+      "description": "Gibt die Profile aller Unterkünfte mit Status und letztem Durchgang zurück."
+    },
+    "get_profile_history": {
+      "name": "Profilverlauf",
+      "description": "Gibt die zuletzt lokal aufgezeichneten Durchgänge der Profile zurück.",
+      "fields": {
+        "property_id": {
+          "name": "Unterkunft",
+          "description": "Kennung der Unterkunft (Slug ihres Namens)."
+        },
+        "limit": {
+          "name": "Limit",
+          "description": "Maximale Anzahl an Einträgen."
+        }
+      }
+    },
+    "link_fob": {
+      "name": "Fob mit einem Profil verknüpfen",
+      "description": "Ordnet einen Nuki Fob einem Zugangsprofil (Familie usw.) ausschließlich in Home Assistant zu. Das Koppeln eines Fobs erfolgt am Schloss, nicht über die API. Lass profile_id leer, um die Verknüpfung zu entfernen. Es werden keine Daten an Nuki gesendet.",
+      "fields": {
+        "auth_id": {
+          "name": "Fob",
+          "description": "Berechtigungskennung des Fobs (Typ 2)."
+        },
+        "property_id": {
+          "name": "Unterkunft",
+          "description": "Unterkunft, die das Profil enthält."
+        },
+        "profile_id": {
+          "name": "Profil",
+          "description": "Zu verknüpfendes Profil. Leer, um die Verknüpfung zu lösen."
+        },
+        "smartlock_id": {
+          "name": "Schloss",
+          "description": "Optionale Schlosskennung."
+        }
+      }
+    },
+    "opener_action": {
+      "name": "Opener-Aktion",
+      "description": "Ring to Open, Dauermodus oder Türöffner an einem Nuki Opener (Option „Opener-Aktionen“ erforderlich).",
+      "fields": {
+        "smartlock_id": {
+          "name": "Opener",
+          "description": "Nuki-Geräte-ID des Openers."
+        },
+        "action": {
+          "name": "Aktion",
+          "description": "Zu sendende Aktion."
+        }
+      }
+    },
+    "adopt_authorization": {
+      "name": "Bestehende Berechtigung übernehmen",
+      "description": "Ordnet eine bereits bei Nuki vorhandene Berechtigung (Code mit Fingerabdrücken, App-Konto, Fob, NFC-Badge) ausschließlich in Home Assistant einem Profiltyp und/oder einer Home-Assistant-Person zu. Es wird nichts umbenannt, neu erstellt oder an Nuki gesendet, und die Rotation löscht nie eine übernommene Berechtigung. Lass Typ und Person leer, um sie freizugeben.",
+      "fields": {
+        "auth_id": {
+          "name": "Berechtigung",
+          "description": "Berechtigungskennung (siehe Sensor des importierten Profils oder den Reiter Berechtigungen)."
+        },
+        "kind": {
+          "name": "Profiltyp",
+          "description": "Familie, Reinigung, Freunde, Arzt, Pflegekraft, Betreuer oder benutzerdefiniert."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Home-Assistant-Person (person.*), der die Durchgänge zugeordnet werden."
+        },
+        "property_id": {
+          "name": "Unterkunft",
+          "description": "Optionale Unterkunft, zu der die Übernahme gehört."
+        },
+        "smartlock_id": {
+          "name": "Schloss",
+          "description": "Optionale Schlosskennung."
+        }
+      }
+    },
+    "extend_profile_access": {
+      "name": "Zugang eines Profils verlängern",
+      "description": "Verschiebt das Enddatum eines Profils (z. B. den Zugang eines Freundes) um N Tage nach hinten. Beginnt heute, wenn das Enddatum überschritten oder leer ist. Nur Administratoren.",
+      "fields": {
+        "property_id": {
+          "name": "Unterkunft",
+          "description": "Kennung der Unterkunft (Slug ihres Namens)."
+        },
+        "profile_id": {
+          "name": "Profil",
+          "description": "Kennung des Profils."
+        },
+        "days": {
+          "name": "Tage",
+          "description": "Anzahl der hinzuzufügenden Tage (1 bis 90)."
+        }
+      }
+    },
+    "create_temporary_code": {
+      "name": "Temporären Code erstellen",
+      "description": "Erstellt einen kurzzeitig gültigen Keypad-Code (bei Nuki NA-TMP-…), zum Beispiel für einen Zusteller, einen Handwerker oder einen Besuch. Der Code wird in der Antwort nur an einen angemeldeten Administrator zurückgegeben (nie an eine Automatisierung) und nur, wenn die Anzeige von Codes erlaubt ist; andernfalls zeige ihn in der Karte an. Nuki kennt keinen Einmalcode: „Einmalige Verwendung“ bedeutet ein kurzes Zeitfenster (höchstens 2 h) und das Löschen beim ersten erkannten Durchgang. Nur Administratoren.",
+      "fields": {
+        "property_id": {
+          "name": "Unterkunft",
+          "description": "Kennung des Hauptwohnsitzes (Slug seines Namens)."
+        },
+        "duration": {
+          "name": "Dauer",
+          "description": "30m, 1h, 2h, 4h, day oder eine Anzahl von Minuten (5 bis 1440)."
+        },
+        "label": {
+          "name": "Bezeichnung",
+          "description": "Freitext, der nur in Home Assistant aufbewahrt wird (z. B. Lieferung, Handwerker, Besuch). Wird nie an Nuki gesendet."
+        },
+        "single_use": {
+          "name": "Einmalige Verwendung (bestmöglich)",
+          "description": "Kurzes Zeitfenster und Löschen beim ersten erkannten Durchgang (im Takt der Abfrage, nahezu in Echtzeit mit Webhooks)."
+        }
+      }
+    },
+    "delete_temporary_code": {
+      "name": "Temporären Code löschen",
+      "description": "Löscht einen temporären Code sofort (Nuki und Home Assistant). Nur Administratoren.",
+      "fields": {
+        "property_id": {
+          "name": "Unterkunft",
+          "description": "Kennung des Hauptwohnsitzes."
+        },
+        "key": {
+          "name": "Code-Schlüssel",
+          "description": "Schlüssel des temporären Codes mit 8 Zeichen (wie in der Karte angezeigt)."
+        }
+      }
+    },
+    "set_vacation_mode": {
+      "name": "Urlaubsmodus festlegen",
+      "description": "Schaltet den Urlaubsmodus für einen Hauptwohnsitz ein oder aus. Ein: setzt Profilcodes und übernommene Keypad-Codes aus (löscht sie nie), außer den beibehaltenen; ohne Daten ist er manuell, mit einem Start- und einem Rückkehrdatum beginnt und endet er von selbst (das Rückkehrdatum ist der Tag, an dem die Zugänge wiederhergestellt werden, ab Mitternacht). Aus: stellt genau das wieder her, was aktiv war. Mit „Testlauf“ wird nichts geschrieben und die Anzahlen werden zurückgegeben. Nur Administratoren.",
+      "fields": {
+        "property_id": {
+          "name": "Unterkunft",
+          "description": "Kennung des Hauptwohnsitzes."
+        },
+        "enabled": {
+          "name": "Urlaubsmodus ein",
+          "description": "Ein zum Starten (oder Planen), aus zum Beenden und Wiederherstellen."
+        },
+        "start": {
+          "name": "Erster Abwesenheitstag",
+          "description": "Optional. Leer = beginnt jetzt."
+        },
+        "end": {
+          "name": "Rückkehrdatum",
+          "description": "Optional. Die Zugänge werden ab Mitternacht an diesem Tag wiederhergestellt. Leer = manuelles Ende."
+        },
+        "include_family": {
+          "name": "Auch Familiencodes aussetzen",
+          "description": "Standard: die Option des Zuhauses."
+        },
+        "keep": {
+          "name": "Beizubehaltende Zugänge",
+          "description": "Liste der Profil- oder Berechtigungskennungen, die aktiv bleiben. Standard: die Option des Zuhauses."
+        },
+        "dry_run": {
+          "name": "Testlauf",
+          "description": "Nichts schreiben; zurückgeben, was pausiert würde."
+        }
+      }
+    },
+    "mark_child_home": {
+      "name": "Kind als zu Hause markieren",
+      "description": "Erfasst die Rückkehr eines überwachten Kindes von Hand (hebt auch den Alarm wegen Verspätung auf). Nur Administratoren.",
+      "fields": {
+        "property_id": {
+          "name": "Unterkunft",
+          "description": "Kennung des Hauptwohnsitzes."
+        },
+        "person": {
+          "name": "Kind",
+          "description": "Personen-Entität eines in diesem Zuhause überwachten Kindes."
+        }
+      }
+    },
+    "send_weekly_report": {
+      "name": "Wochenbericht senden",
+      "description": "Erstellt und sendet jetzt den Bericht der letzten 7 Tage (Benachrichtigung, dauerhafte Benachrichtigung falls aktiviert, Ereignis). Nur Bezeichnungen und Zähler. Ohne Angabe eines Zuhauses: jeder Hauptwohnsitz.",
+      "fields": {
+        "property_id": {
+          "name": "Unterkunft",
+          "description": "Kennung des Hauptwohnsitzes. Leer = jeder Hauptwohnsitz."
+        }
+      }
+    },
+    "delete_entry_photos": {
+      "name": "Eintrittsfotos löschen",
+      "description": "Löscht jetzt alle gespeicherten Eintrittsfotos (Dateien und Verweise) für ein Zuhause oder für alle. Nur Administratoren.",
+      "fields": {
+        "property_id": {
+          "name": "Unterkunft",
+          "description": "Kennung des Hauptwohnsitzes. Leer = alle Zuhause."
+        }
+      }
+    },
+    "acknowledge_door_open": {
+      "name": "Offene Tür bestätigen oder zurückstellen",
+      "description": "Stoppt die Erinnerungen, bis die Tür geschlossen wird, oder pausiert sie für eine Anzahl von Minuten. Verriegelt die Tür nie.",
+      "fields": {
+        "property_id": {
+          "name": "Unterkunft",
+          "description": "Kennung der Unterkunft."
+        },
+        "snooze_minutes": {
+          "name": "Zurückstellen (Minuten)",
+          "description": "Leer oder 0 = bestätigen, bis die Tür geschlossen wird."
+        }
+      }
+    },
+    "regenerate_cleaner_code": {
+      "name": "Reinigungscode eines Aufenthalts neu erzeugen",
+      "description": "Löscht den Reinigungscode des Aufenthalts; im nächsten Zyklus wird ein neuer erstellt (verbraucht 2 der 5 stündlichen Nuki-Schreibzugriffe).",
+      "fields": {
+        "property_id": {
+          "name": "Unterkunft",
+          "description": "Kennung der Vermietung."
+        },
+        "reservation_key": {
+          "name": "Aufenthalt",
+          "description": "Aufenthaltsschlüssel (8 Zeichen)."
+        }
+      }
+    },
+    "skip_cleaner_code": {
+      "name": "Reinigungscode eines Aufenthalts überspringen",
+      "description": "Kein Reinigungscode für diesen Aufenthalt (ein vorhandener wird gelöscht). Erneut aufrufen und „Überspringen“ ausschalten, um ihn wiederherzustellen.",
+      "fields": {
+        "property_id": {
+          "name": "Unterkunft",
+          "description": "Kennung der Vermietung."
+        },
+        "reservation_key": {
+          "name": "Aufenthalt",
+          "description": "Aufenthaltsschlüssel (8 Zeichen)."
+        },
+        "skip": {
+          "name": "Überspringen",
+          "description": "Aus = Reinigungscode wiederherstellen."
+        }
+      }
+    },
+    "render_welcome_message": {
+      "name": "Willkommensnachricht erzeugen",
+      "description": "Gibt die Willkommensnachricht eines Aufenthalts (standardmäßig der aktuelle oder nächste) als Dienstantwort und, für einen Administrator, als dauerhafte Benachrichtigung ohne den Code zurück. Der Code ist nur enthalten, wenn ein Administrator ihn anfordert. Es wird nichts an den Gast gesendet.",
+      "fields": {
+        "property_id": {
+          "name": "Vermietung",
+          "description": "Kennung der Vermietung."
+        },
+        "reservation_key": {
+          "name": "Aufenthalt",
+          "description": "Aufenthaltsschlüssel. Leer = aktueller oder nächster Aufenthalt."
+        },
+        "include_code": {
+          "name": "Code einschließen",
+          "description": "Nur Administratorbenutzer, wie bei „Code anzeigen“. Der Code wird nie gespeichert."
+        },
+        "guest_name": {
+          "name": "Vorname",
+          "description": "Überschreibt den aus dem Kalender übernommenen Vornamen."
+        },
+        "language": {
+          "name": "Sprache",
+          "description": "Standard: die Sprache von Home Assistant."
+        },
+        "notify": {
+          "name": "Dauerhafte Benachrichtigung",
+          "description": "Wird nur bei einem Aufruf durch einen Administrator erstellt, nie mit dem Code."
+        }
+      }
+    },
+    "retry_temporary_code": {
+      "name": "Temporären Code erneut versuchen",
+      "description": "Erstellt einen temporären Code neu, der bei Nuki fehlt (gleiche Bezeichnung, verbleibende Dauer, neuer Code). Nur Administratoren.",
+      "fields": {
+        "property_id": {
+          "name": "Unterkunft",
+          "description": "Kennung des Hauptwohnsitzes."
+        },
+        "key": {
+          "name": "Code-Schlüssel",
+          "description": "Schlüssel des temporären Codes mit 8 Zeichen (wie in der Karte angezeigt)."
+        }
+      }
+    }
+  },
+  "issues": {
+    "calendar_unreachable": {
+      "title": "Kalender für {property} nicht erreichbar",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Kalender für {property} nicht erreichbar",
+            "description": "Die Kalenderquelle von {property} kann nicht gelesen werden, daher bleiben die Codes unverändert. Wähle einen anderen Home-Assistant-Kalender oder eine andere iCal-URL für diese Unterkunft oder behalte die aktuellen bei, wenn die Quelle nur vorübergehend ausgefallen ist.",
+            "data": {
+              "calendar_entities": "Home-Assistant-Kalender (empfohlen)",
+              "ical_urls": "iCal-URLs (Airbnb, Booking …)"
+            },
+            "data_description": {
+              "calendar_entities": "Kalender-Entitäten, die die Reservierungen liefern.",
+              "ical_urls": "Oder Adressen von iCal-Feeds."
+            }
+          }
+        },
+        "error": {
+          "no_source": "Wähle einen Home-Assistant-Kalender oder eine iCal-URL."
+        },
+        "abort": {
+          "entry_not_found": "Der Integrationseintrag existiert nicht mehr.",
+          "property_not_found": "Diese Unterkunft existiert nicht mehr."
+        }
+      }
+    },
+    "no_keypad": {
+      "title": "Kein Keypad für {property} gekoppelt",
+      "description": "Das Schloss …{lock} meldet kein gekoppeltes Keypad: Codes können an einem Keypad nicht verwendet werden. Koppele das Keypad in der Nuki-App."
+    },
+    "mass_delete_blocked": {
+      "title": "Massenlöschung von Codes für {property} blockiert",
+      "description": "Eine Synchronisierung hätte die meisten verwalteten Codes gelöscht (verdächtiger Kalender-Feed). Es wurde nichts gelöscht. Prüfe den Kalender und führe bei Bedarf die Aktion cleanup_orphans aus."
+    },
+    "code_limit": {
+      "title": "Limit der Keypad-Codes fast erreicht ({property})",
+      "description": "Das Schloss …{lock} enthält {count}/{limit} Keypad-Codes: Neue Codes werden zurückgestellt. Lösche nicht benötigte Codes."
+    },
+    "code_limit_near": {
+      "title": "Limit der Keypad-Codes rückt näher ({property})",
+      "description": "Das Schloss …{lock} enthält {count}/{limit} Keypad-Codes. Nuki lehnt neue Codes ab 200 ab: Lösche nicht mehr benötigte Codes, bevor neue Aufenthalte blockiert werden."
+    },
+    "invalid_code": {
+      "title": "Abgelehnte Keypad-Eingaben am Schloss …{lock}",
+      "description": "{count} Keypad-Codes, Fingerabdrücke oder NFC-Tags wurden innerhalb von {window} Minuten abgelehnt. Das könnte ein Einbruchsversuch sein. Es wird kein Code gespeichert. Sieh dir das Aktivitätsprotokoll an und installiere dann den Blueprint „Abgelehnte Eingaben“, wenn du eine Benachrichtigung möchtest."
+    },
+    "unmanaged_auth_created": {
+      "title": "Neue Berechtigung am Schloss …{lock} wurde nicht von dieser Integration erstellt",
+      "description": "Am Schloss ist eine neue Berechtigung der Kategorie {category} ({type}) aufgetaucht. Sie wurde in der Nuki-App oder anderswo erstellt, nicht von Nuki Accès XA. Öffne den Reiter Berechtigungen, um sie zu prüfen. Diese Integration hat sie nicht verändert."
+    },
+    "door_left_open": {
+      "title": "Tür am Schloss …{lock} offen gelassen",
+      "description": "Die Tür ist seit {minutes} Minuten offen. Schließe sie oder prüfe den Türsensor. Installiere den Blueprint „Tür offen gelassen“, wenn du eine Benachrichtigung möchtest."
+    },
+    "door_locked_open": {
+      "title": "Tür offen, während das Schloss …{lock} verriegelt ist",
+      "description": "Der Türsensor meldet „offen“, obwohl das Schloss verriegelt ist. Das ist ungewöhnlich: Die Tür wurde möglicherweise aufgebrochen oder der Sensor muss kalibriert werden. Installiere den passenden Blueprint, wenn du eine Benachrichtigung möchtest."
+    },
+    "webhook_not_authorized": {
+      "title": "Nuki-Webhooks nicht autorisiert",
+      "description": "Nuki hat die Webhook-Registrierung abgelehnt: Dezentrale Webhooks erfordern eine Nuki-Advanced-API-Integration (OAuth-Scope webhook.decentral), die ein einfaches API-Token nicht hat. Das Polling funktioniert weiter. Schalte die Option aus oder füge im manuellen Modus ein Geheimnis ein, falls du den Webhook anderswo registriert hast."
+    },
+    "battery_lock_critical": {
+      "title": "Schlossbatterie kritisch (…{lock})",
+      "description": "Das Schloss …{lock} meldet eine kritische Batterie. Wechsle bald die Batterien (oder lade den Akku auf)."
+    },
+    "battery_keypad_critical": {
+      "title": "Keypad-Batterie kritisch (Schloss …{lock})",
+      "description": "Das Keypad des Schlosses …{lock} meldet eine kritische Batterie. Wechsle bald die Batterien; Nuki liefert für das Keypad keine Prozentangabe."
+    },
+    "temp_code_not_synced": {
+      "title": "Temporärer Code bei Nuki fehlt — {property}",
+      "description": "Ein in Home Assistant angezeigter temporärer Code existiert am Nuki-Schloss nicht (Erstellung fehlgeschlagen oder der Code wurde in der Nuki-App entfernt). Er öffnet die Tür nicht. Öffne die Karte, um es erneut zu versuchen oder ihn zu löschen."
+    }
+  },
+  "exceptions": {
+    "no_entry": {
+      "message": "Es ist kein Nuki-Accès-XA-Eintrag geladen."
+    },
+    "unknown_property": {
+      "message": "Unbekannte Unterkunft."
+    },
+    "unknown_lock": {
+      "message": "Dieses Schloss ist in Nuki Accès XA nicht eingerichtet."
+    },
+    "auth_failed": {
+      "message": "Das Nuki-Web-Token ist ungültig oder abgelaufen; die erneute Authentifizierung wurde gestartet."
+    },
+    "forbidden": {
+      "message": "Nuki hat die Anfrage abgelehnt (403): Dem Token fehlt ein erforderlicher Scope (smartlock.auth, smartlock.action …)."
+    },
+    "rate_limited_service": {
+      "message": "Ratenbegrenzung von Nuki erreicht (429). Versuche es in einer Minute erneut."
+    },
+    "rate_limited": {
+      "message": "Ratenbegrenzung von Nuki erreicht (429); nächster Versuch in {interval}."
+    },
+    "upgrade_required": {
+      "message": "Nuki verlangt die Annahme neuer API-Bedingungen oder ein Upgrade (426). Öffne web.nuki.io."
+    },
+    "lock_busy": {
+      "message": "Das Schloss ist beschäftigt oder hat einen ausstehenden Vorgang (423). Versuche es gleich noch einmal."
+    },
+    "api_error": {
+      "message": "Nuki-API-Fehler (HTTP {status})."
+    },
+    "unreachable": {
+      "message": "Nuki Web ist nicht erreichbar."
+    },
+    "ical_unreachable": {
+      "message": "iCal-Feed nicht erreichbar ({error})."
+    },
+    "invalid_input": {
+      "message": "Ungültige Anfrage: {reason}."
+    },
+    "unmanaged_auth": {
+      "message": "Diese Berechtigung wird nicht von der Integration verwaltet. Setze confirm_unmanaged auf true, um zu bestätigen."
+    },
+    "auth_not_found": {
+      "message": "Berechtigung an diesem Schloss nicht gefunden."
+    },
+    "no_code": {
+      "message": "Für diesen Aufenthalt ist kein Code gespeichert."
+    },
+    "reserved_prefix": {
+      "message": "Der Name darf nicht mit dem Präfix für verwaltete Codes beginnen ({prefix})."
+    },
+    "code_limit_reached": {
+      "message": "Das Schloss enthält bereits {limit} Keypad-Codes."
+    },
+    "code_in_use": {
+      "message": "Dieser Code wird am Schloss bereits verwendet."
+    },
+    "action_failed": {
+      "message": "Die Aktion {action} ist fehlgeschlagen (HTTP {status})."
+    },
+    "profile_not_found": {
+      "message": "Zugangsprofil nicht gefunden."
+    },
+    "existing_auth_disabled": {
+      "message": "Die Verwaltung von Berechtigungen, die außerhalb dieser Integration erstellt wurden, ist deaktiviert. Aktiviere sie zuerst in den Optionen der Integration."
+    },
+    "too_many_changes": {
+      "message": "Zu viele Änderungen an bestehenden Berechtigungen (maximal {max} pro Stunde). Versuche es später erneut."
+    },
+    "unknown_profile": {
+      "message": "Unbekanntes Zugangsprofil."
+    },
+    "opener_disabled": {
+      "message": "Opener-Aktionen sind deaktiviert (Optionen der Integration)."
+    },
+    "not_an_opener": {
+      "message": "Dieses Gerät ist kein Nuki Opener."
+    },
+    "not_a_lock": {
+      "message": "Dieses Gerät ist ein Opener: Verwende die Aktion opener_action."
+    },
+    "unknown_auth": {
+      "message": "Unbekannte Berechtigung an deinen Schlössern."
+    },
+    "admin_required": {
+      "message": "Nur ein Administratorbenutzer kann einen Code anzeigen."
+    },
+    "reveal_disabled": {
+      "message": "Die Anzeige von Codes ist in den Optionen der Integration deaktiviert."
+    },
+    "unknown_child": {
+      "message": "Diese Person ist kein überwachtes Kind dieses Zuhauses."
+    },
+    "temp_not_primary": {
+      "message": "Temporäre Codes sind nur für einen Hauptwohnsitz verfügbar."
+    },
+    "temp_invalid_duration": {
+      "message": "Ungültige Dauer: Wähle 30m, 1h, 2h, 4h, day oder eine Anzahl von Minuten (5 bis 1440)."
+    },
+    "temp_limit": {
+      "message": "Das Schloss enthält bereits {count} Keypad-Codes (Sicherheitsgrenze {limit}). Lösche zuerst nicht benötigte Codes."
+    },
+    "temp_unknown": {
+      "message": "Unbekannter temporärer Code."
+    },
+    "vacation_not_primary": {
+      "message": "Der Urlaubsmodus ist nur für einen Hauptwohnsitz verfügbar."
+    },
+    "vacation_invalid_dates": {
+      "message": "Ungültige Daten: Das Rückkehrdatum muss nach heute und nach dem Startdatum liegen."
+    },
+    "vacation_ending": {
+      "message": "Der Urlaubsmodus wird gerade beendet (die Zugänge werden wiederhergestellt). Versuche es in einer Minute erneut."
+    },
+    "report_not_primary": {
+      "message": "Der Wochenbericht ist nur für einen Hauptwohnsitz verfügbar."
+    },
+    "no_primary_home": {
+      "message": "Füge zuerst einen Hauptwohnsitz hinzu."
+    },
+    "door_not_open": {
+      "message": "Die Tür ist nicht offen."
+    },
+    "cleaner_not_rental": {
+      "message": "Den Reinigungscode gibt es nur für Vermietungen."
+    },
+    "cleaner_disabled": {
+      "message": "Der Reinigungscode ist für diese Vermietung nicht aktiviert (Optionen → Reinigungscode pro Aufenthalt)."
+    },
+    "cleaner_unknown_stay": {
+      "message": "Unbekannter Aufenthalt."
+    },
+    "cleaner_no_window": {
+      "message": "Kein Reinigungsfenster für diesen Aufenthalt (zu kurz oder überlappend)."
+    },
+    "cleaner_no_code": {
+      "message": "Dieser Aufenthalt hat noch keinen Reinigungscode am Schloss."
+    },
+    "welcome_not_rental": {
+      "message": "Die Willkommensnachricht gibt es nur für Vermietungen."
+    },
+    "welcome_unknown_stay": {
+      "message": "Unbekannter Aufenthalt."
+    },
+    "welcome_no_stay": {
+      "message": "Kein aktueller oder bevorstehender Aufenthalt."
+    },
+    "temp_no_lock": {
+      "message": "Für dieses Zuhause ist kein Schloss eingerichtet: Es kann kein temporärer Code erstellt werden. Füge in den Optionen der Integration ein Schloss hinzu."
+    },
+    "temp_not_synced": {
+      "message": "Der Code wurde am Nuki-Schloss …{lock} nicht erstellt (er erschien nicht innerhalb der Frist) und wurde abgebrochen. Prüfe, ob das Schloss online ist, und versuche es dann erneut."
+    },
+    "temp_retry_expired": {
+      "message": "Dieser temporäre Code läuft in weniger als 5 Minuten ab: Erstelle stattdessen einen neuen."
+    }
+  },
+  "selector": {
+    "occupied_mode": {
+      "options": {
+        "real": "Tatsächliche Anreise (erstes Entriegeln mit dem Code des Aufenthalts, Rückfall auf den Kalender)",
+        "calendar": "Kalender (laufender Aufenthalt)"
+      }
+    },
+    "weekday": {
+      "options": {
+        "mon": "Montag",
+        "tue": "Dienstag",
+        "wed": "Mittwoch",
+        "thu": "Donnerstag",
+        "fri": "Freitag",
+        "sat": "Samstag",
+        "sun": "Sonntag"
+      }
+    },
+    "lock_action": {
+      "options": {
+        "unlock": "Entriegeln",
+        "lock": "Verriegeln",
+        "unlatch": "Falle zurückziehen (Tür öffnen)",
+        "lock_n_go": "Lock ’n’ Go",
+        "lock_n_go_unlatch": "Lock ’n’ Go mit Falle zurückziehen"
+      }
+    },
+    "profile_kind": {
+      "options": {
+        "cleaning": "Reinigungsfirma",
+        "doctor": "Arzt",
+        "nurse": "Pflegekraft",
+        "guardian": "Hausmeister",
+        "friends": "Freunde",
+        "family": "Familie",
+        "custom": "Benutzerdefiniert"
+      }
+    },
+    "residence_type": {
+      "options": {
+        "primary": "🏠 Hauptwohnsitz — Familie und Besucher",
+        "rental": "🧳 Vermietung — Gästeaufenthalte"
+      }
+    },
+    "opener_action": {
+      "options": {
+        "activate_rto": "Ring to Open aktivieren",
+        "deactivate_rto": "Ring to Open deaktivieren",
+        "electric_strike": "Öffnen (Türöffner)",
+        "activate_cm": "Dauermodus ein",
+        "deactivate_cm": "Dauermodus aus"
+      }
+    },
+    "household_notify": {
+      "options": {
+        "family_presence": "Ankünfte und Abfahrten der Familie",
+        "out_of_hours": "Durchgang eines Besuchers außerhalb des geplanten Zeitfensters",
+        "missed_visit": "Erwarteter Besuch nicht festgestellt (Arzt, Pflegekraft, Reinigung, Hausmeister)"
+      }
+    },
+    "temp_duration": {
+      "options": {
+        "30m": "30 Minuten",
+        "1h": "1 Stunde",
+        "2h": "2 Stunden",
+        "4h": "4 Stunden",
+        "day": "Ganztägig (24 h)"
+      }
+    },
+    "photo_retention": {
+      "options": {
+        "1": "1 Tag",
+        "3": "3 Tage",
+        "7": "7 Tage",
+        "14": "14 Tage",
+        "30": "30 Tage",
+        "60": "60 Tage",
+        "90": "90 Tage"
+      }
+    },
+    "photo_source": {
+      "options": {
+        "camera": "Kamera-Schnappschuss",
+        "frigate": "Frigate-Schnappschuss, wenn verfügbar (Rückfall: Kamera)"
+      }
+    },
+    "photo_storage": {
+      "options": {
+        "config": "Privater Ordner (empfohlen)",
+        "media": "Medienordner (im Medienbrowser sichtbar)"
+      }
+    }
+  }
+}

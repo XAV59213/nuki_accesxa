@@ -25,6 +25,7 @@ from .devices import account_model
 from .entity import LockEntityBase, PropertyEntity
 from .household_ha import household as household_view
 from .lock_coordinator import LockState, NukiLockCoordinator
+from .messages import norm_lang
 from .nuki_map import DOOR_STATES, LOCK_STATES, MODES, OPENER_STATES, SERVER_STATES
 from .summary import lock_sentence
 from .webhook import STATUSES as WEBHOOK_STATUSES
@@ -711,8 +712,7 @@ class AssistSummarySensor(_AuthSummaryEntity):
                 occupancy = "occupied" if info["current"] is not None else "vacant"
                 break
         s = self._summary()
-        lang = (self.hass.config.language or "en")[:2]
-        return lock_sentence("fr" if lang == "fr" else "en", st.snapshot, occupancy, s["by_category"] if s else None)
+        return lock_sentence(norm_lang(self.hass.config.language), st.snapshot, occupancy, s["by_category"] if s else None)
 
 
 class AccountSensor(CoordinatorEntity[NukiLockCoordinator], SensorEntity):

@@ -26,18 +26,29 @@ _NAME_RE = re.compile(r"^[^\W\d_]+(?:[-'’][^\W\d_]+)*$", re.UNICODE)
 
 
 def lang_of(lang: Any) -> str:
-    return "fr" if str(lang or "").lower().startswith("fr") else "en"
+    """``fr``, ``de``, ``it`` ou ``en`` (repli)."""
+    code = str(lang or "").lower()[:2]
+    return code if code in ("fr", "de", "it") else "en"
 
 
 def fmt_date(lang: str, value: datetime) -> str:
     lang = lang_of(lang)
     day, month = _DAYS[lang][value.weekday()], _MONTHS[lang][value.month - 1]
-    return f"{day} {value.day} {month}" if lang == "fr" else f"{day}, {month} {value.day}"
+    if lang == "de":
+        return f"{day}, {value.day}. {month}"
+    if lang in ("fr", "it"):
+        return f"{day} {value.day} {month}"
+    return f"{day}, {month} {value.day}"
 
 
 def fmt_time(lang: str, value: datetime) -> str:
-    if lang_of(lang) == "fr":
+    code = lang_of(lang)
+    if code == "fr":
         return f"{value:%H}h{value:%M}" if value.minute else f"{value:%H}h"
+    if code == "de":
+        return f"{value:%H:%M} Uhr"
+    if code == "it":
+        return f"{value:%H:%M}"
     hour = value.hour % 12 or 12
     return f"{hour}:{value:%M} {'AM' if value.hour < 12 else 'PM'}"
 

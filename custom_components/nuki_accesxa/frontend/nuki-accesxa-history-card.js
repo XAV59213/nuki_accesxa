@@ -27,14 +27,63 @@ const NAH_I18N = {
     no_member: "Visitor", passages: "passage(s)", filter: "Filters",
     ed: { title: "Title", property: "Property", profile: "Profile", language: "Language", auto: "Automatic", limit: "Number of passages", all: "All" },
   },
+  de: {
+    title: "Zugangsverlauf",
+    loading: "Wird geladen …",
+    error: "Fehler",
+    empty: "Kein Durchgang erfasst.",
+    all_profiles: "Alle Profile",
+    all_methods: "Alle Methoden",
+    all_period: "Alle Daten",
+    today: "Heute",
+    week: "Letzte 7 Tage",
+    month: "Letzte 30 Tage",
+    method: { keypad_code: "Keypad-Code", fingerprint: "Fingerabdruck", app: "App", tap_to_unlock: "Tap to Unlock", fob: "Fob", badge: "NFC-Tag", door: "Tür", button: "Taste", unknown: "Unbekannt" },
+    kind: { cleaning: "Reinigung", doctor: "Arzt", nurse: "Pflegekraft", guardian: "Hausmeister", friends: "Freunde", family: "Familie", custom: "Benutzerdefiniert" },
+    actor: { profile_code: "Code eines Zugangsprofils", fingerprint: "Fingerabdruck", keypad_code: "Keypad-Code", app: "App", fob: "Fob", button: "Taste" },
+    door_action: { door_opened: "Tür geöffnet", door_closed: "Tür geschlossen", door_ajar: "Tür offen gelassen", door_status_mismatch: "Abweichender Türzustand", fob_used: "Fob", ring: "Türklingel (Opener)" },
+    ring_suppressed: "Klingel stummgeschaltet",
+    turnover: "Reinigung zwischen Aufenthalten",
+    photo: "Eintrittsfoto",
+    close: "Schließen",
+    no_member: "Besucher",
+    passages: "Durchgang/Durchgänge",
+    filter: "Filter",
+    ed: { title: "Titel", property: "Unterkunft", profile: "Profil", language: "Sprache", auto: "Automatisch", limit: "Anzahl der Durchgänge", all: "Alle" }
+  },
+  it: {
+    title: "Cronologia degli accessi",
+    loading: "Caricamento…",
+    error: "Errore",
+    empty: "Nessun passaggio registrato.",
+    all_profiles: "Tutti i profili",
+    all_methods: "Tutti i metodi",
+    all_period: "Tutte le date",
+    today: "Oggi",
+    week: "Ultimi 7 giorni",
+    month: "Ultimi 30 giorni",
+    method: { keypad_code: "codice Keypad", fingerprint: "Impronta digitale", app: "App", tap_to_unlock: "Tap to Unlock", fob: "Fob", badge: "Tag NFC", door: "Porta", button: "Pulsante", unknown: "Sconosciuto" },
+    kind: { cleaning: "Pulizia", doctor: "Medico", nurse: "Infermiere", guardian: "Custode", friends: "Amici", family: "Famiglia", custom: "Personalizzato" },
+    actor: { profile_code: "codice di un profilo di accesso", fingerprint: "impronta digitale", keypad_code: "codice Keypad", app: "app", fob: "fob", button: "pulsante" },
+    door_action: { door_opened: "Porta aperta", door_closed: "Porta chiusa", door_ajar: "Porta lasciata aperta", door_status_mismatch: "Stato della porta non coerente", fob_used: "Fob", ring: "Campanello (Opener)" },
+    ring_suppressed: "campanello silenziato",
+    turnover: "Pulizia tra i soggiorni",
+    photo: "Foto dell'ingresso",
+    close: "Chiudi",
+    no_member: "Visitatore",
+    passages: "passaggio/i",
+    filter: "Filtri",
+    ed: { title: "Titolo", property: "Alloggio", profile: "Profilo", language: "Lingua", auto: "Automatico", limit: "Numero di passaggi", all: "Tutti" }
+  },
 };
 const nahEsc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 function nahLang(hass, cfg) {
   const l = (cfg && cfg.language) || (hass && (hass.locale?.language || hass.language)) || "en";
-  return String(l).toLowerCase().startsWith("fr") ? "fr" : "en";
+  const s = String(l).toLowerCase().slice(0, 2);
+  return s === "fr" || s === "de" || s === "it" ? s : "en";
 }
 /* Format des dates : langue de l'interface Home Assistant (hass.locale.language, ex. « fr », « en-GB ») ou « language » de la carte,
- * et préférence 12 h / 24 h de l'utilisateur (hass.locale.time_format). Le dictionnaire de textes reste fr / en (repli : en). */
+ * et préférence 12 h / 24 h de l'utilisateur (hass.locale.time_format). Le dictionnaire de textes couvre fr / en / de / it (repli : en). */
 const nahLocale = (hass, cfg) => (cfg && cfg.language) || (hass && (hass.locale?.language || hass.language)) || "en";
 const nahDt = (hass, o) => { const tf = hass && hass.locale && hass.locale.time_format; return tf === "12" ? { ...o, hourCycle: "h12" } : tf === "24" ? { ...o, hourCycle: "h23" } : o; };
 
@@ -210,7 +259,7 @@ class NukiAccesXaHistoryCardEditor extends HTMLElement {
       { name: "property", selector: { select: { options: [{ value: "", label: t.auto }, ...props], mode: "dropdown" } } },
       { name: "profile", selector: { select: { options: [{ value: "all", label: t.all }, ...profs], mode: "dropdown" } } },
       { name: "limit", selector: { number: { min: 5, max: 200, mode: "box" } } },
-      { name: "language", selector: { select: { options: [{ value: "", label: t.auto }, { value: "fr", label: "Français" }, { value: "en", label: "English" }], mode: "dropdown" } } },
+      { name: "language", selector: { select: { options: [{ value: "", label: t.auto }, { value: "fr", label: "Français" }, { value: "en", label: "English" }, { value: "de", label: "Deutsch" }, { value: "it", label: "Italiano" }], mode: "dropdown" } } },
     ];
     if (!this._form) {
       this._form = document.createElement("ha-form");

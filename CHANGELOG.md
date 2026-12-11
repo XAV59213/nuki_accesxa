@@ -4,6 +4,20 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Les notes sont rédigées en français ; chaque version porte un **résumé en anglais** (`> 🇬🇧`).
 *Notes are written in French; every version carries an English summary (`> 🇬🇧`).*
 
+## [Non publié]
+
+> 🇬🇧 **Unreleased.** German (Deutsch) and Italian (Italiano) join French and English: setup wizard, options, entities, repairs, actions, Lovelace cards (language selector included), notifications, welcome message and Assist sentences. Blueprints stay bilingual French / English.
+
+### Ajouté
+
+- **Allemand et italien** : `translations/de.json` et `translations/it.json` (966 textes chacun, mêmes clés et mêmes champs `{...}` que l'anglais), dictionnaires des cinq cartes Lovelace (carte principale, calendrier, historique, vue d'ensemble, carte) avec le sélecteur de langue « Deutsch » / « Italiano », notifications (`messages_extra.py`), message d'accueil (jours, mois, modèle par défaut), phrase Assist du résumé de la serrure. La langue suit celle de Home Assistant ; les autres langues retombent toujours sur l'anglais.
+- L'action `render_welcome_message` accepte `language: de` et `language: it`.
+- Tests : parité des clés et des champs entre l'anglais, le français, l'allemand et l'italien (traductions, notifications, cartes).
+
+### Modifié
+
+- Les blueprints restent bilingues français / anglais (non traduits en allemand ni en italien).
+
 ## [0.14.0] — 2026-12-11
 
 > 🇬🇧 **Released 2026-12-11.** Answers feature request #4 (pet sitter, neighbours with the same code every time, strangers with a new code each time). Calendar-driven access profiles get two options: **Keep the same code between events** (with no event the Keypad code is *disabled* at Nuki, never deleted, and kept in Home Assistant; at the next event it is re-enabled with the same code and that event's dates; an authorization deleted outside the integration is recreated with the same code, or with a new one — logged without the code — if the code is taken or refused; vacation mode never re-enables a kept code outside its events; an unreachable calendar never cuts it) and **Event title filter** (case-insensitive text, so one shared calendar can serve several profiles). New profile statuses *waiting for the next event* / *suspended between events*, translations FR/EN, card, README and FAQ. Fixes a bug found while testing: editing a profile through a service or the card while vacation mode was on wrote the vacation suspension into the stored configuration of every held profile.

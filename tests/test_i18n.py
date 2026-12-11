@@ -1,4 +1,4 @@
-"""Bilinguisme français / anglais : traductions, cartes, blueprints, notifications, documentation."""
+"""Langues français / anglais / allemand / italien : traductions, cartes, blueprints, notifications, documentation."""
 
 from __future__ import annotations
 
@@ -20,6 +20,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 PKG = ROOT / "custom_components" / "nuki_accesxa"
 FRONT = PKG / "frontend"
 PLACEHOLDER = re.compile(r"\{[a-z_0-9]+\}")
+EXTRA_LANGS = ("de", "it")  # langues ajoutées en 0.14.1 : mêmes clés et mêmes champs que l'anglais
 
 
 def _flat(d: dict, prefix: str = ""):
@@ -34,6 +35,11 @@ def _flat(d: dict, prefix: str = ""):
 def tr_files():
     load = lambda p: json.loads((PKG / p).read_text(encoding="utf-8"))  # noqa: E731
     return load("strings.json"), load("translations/en.json"), load("translations/fr.json")
+
+
+@pytest.fixture(scope="module")
+def tr_extra():
+    return {lang: json.loads((PKG / "translations" / f"{lang}.json").read_text(encoding="utf-8")) for lang in EXTRA_LANGS}
 
 
 # ------------------------------------------------------------------ strings.json / en / fr
@@ -55,6 +61,40 @@ def test_no_empty_translation(tr_files):
     for name, data in (("en", en), ("fr", fr)):
         empty = [k for k, v in _flat(data) if not str(v).strip()]
         assert not empty, (name, empty)
+
+
+@pytest.mark.parametrize("lang", EXTRA_LANGS)
+def test_german_and_italian_have_the_same_keys_and_placeholders(tr_files, tr_extra, lang):
+    _, en, _ = tr_files
+    E, X = dict(_flat(en)), dict(_flat(tr_extra[lang]))
+    assert set(E) == set(X), sorted(set(E) ^ set(X))[:10]
+    for key in E:
+        assert sorted(PLACEHOLDER.findall(E[key])) == sorted(PLACEHOLDER.findall(X[key])), (lang, key)
+        assert bool(X[key].strip()), (lang, key)
+        assert E[key].count("\n") == X[key].count("\n"), (lang, key)
+
+
+@pytest.mark.parametrize("lang", EXTRA_LANGS)
+def test_german_and_italian_are_translated(tr_files, tr_extra, lang):
+    _, en, fr = tr_files
+    E, X, F = dict(_flat(en)), dict(_flat(tr_extra[lang])), dict(_flat(fr))
+    for key, value in E.items():
+        if X[key] == value:
+            assert len(value.split()) <= 3 or value.startswith("{"), f"{key} n'est pas traduit en {lang} : {value!r}"
+        # Aucun reste de français : pas de lettre accentuée propre au français (l'allemand a ä, ö, ü ; l'italien a à, è, é, ì, ò, ù)
+        text = X[key].replace("Nuki Accès XA", "").replace("Accès", "")
+        if lang == "de":
+            assert not re.search(r"[àâçéèêëîïôûùÿœ]", text), (lang, key, text)
+        assert X[key] != F[key] or len(F[key].split()) <= 5, (lang, key)
+
+
+def test_selector_and_service_names_exist_in_all_languages(tr_files, tr_extra):
+    strings, _, _ = tr_files
+    for lang, data in tr_extra.items():
+        for service in strings["services"]:
+            assert data["services"][service]["name"], (lang, service)
+        for exc in strings["exceptions"]:
+            assert data["exceptions"][exc]["message"], (lang, exc)
 
 
 def test_french_is_translated_and_english_is_not_french(tr_files):
@@ -89,8 +129,22 @@ def test_messages_fr_en_parity():
         assert fr[key] != en[key] or len(fr[key].split()) <= 2, key
 
 
+@pytest.mark.parametrize("lang", EXTRA_LANGS)
+def test_messages_german_italian_parity(lang):
+    en, other = messages.MESSAGES["en"], messages.MESSAGES[lang]
+    assert set(en) == set(other), sorted(set(en) ^ set(other))[:10]
+    for key in en:
+        assert sorted(PLACEHOLDER.findall(en[key])) == sorted(PLACEHOLDER.findall(other[key])), (lang, key)
+        assert other[key] != en[key] or len(en[key].split()) <= 3, (lang, key)
+        assert other[key].strip(), (lang, key)
+        assert messages.tr(lang, "departure", name="X") != messages.tr("en", "departure", name="X")
+
+
 def test_messages_language_selection():
-    assert messages.norm_lang("fr-FR") == "fr" and messages.norm_lang("de") == "en" and messages.norm_lang(None) == "en"
+    assert messages.norm_lang("fr-FR") == "fr" and messages.norm_lang("es") == "en" and messages.norm_lang(None) == "en"
+    assert messages.norm_lang("de") == "de" and messages.norm_lang("de-AT") == "de" and messages.norm_lang("it_IT") == "it"
+    assert messages.short_date("de", __import__("datetime").date(2026, 12, 20)) == "20.12."
+    assert messages.short_date("it", __import__("datetime").date(2026, 12, 20)) == "20/12"
     assert messages.tr("fr", "departure", name="X") != messages.tr("en", "departure", name="X")
     assert messages.tr("xx", "departure", name="X") == messages.tr("en", "departure", name="X")
 
@@ -119,7 +173,15 @@ def _leaves(d, prefix=""):
 ])
 def test_card_dictionaries_fr_en(js_dump, key):
     dico = js_dump[key]
-    assert set(dico) >= {"fr", "en"}
+    assert set(dico) >= {"fr", "en", "de", "it"}
+    for lang in EXTRA_LANGS:  # allemand et italien : mêmes clés, mêmes champs, valeur vide seulement si vide en anglais
+        x, e = dict(_leaves(dico[lang])), dict(_leaves(dico["en"]))
+        assert set(x) == set(e), (lang, sorted(set(x) ^ set(e))[:10])
+        for k in e:
+            assert bool(str(x[k]).strip()) == bool(str(e[k]).strip()), (lang, k)
+            assert sorted(PLACEHOLDER.findall(str(x[k]))) == sorted(PLACEHOLDER.findall(str(e[k]))), (lang, k)
+        untranslated = [k for k, v in e.items() if isinstance(v, str) and x[k] == v and len(v.split()) > 3]
+        assert not untranslated, (lang, untranslated)
     fr, en = dict(_leaves(dico["fr"])), dict(_leaves(dico["en"]))
     assert set(fr) == set(en), sorted(set(fr) ^ set(en))[:10]
     for k in fr:
@@ -165,7 +227,7 @@ def test_scanner_detects_hardcoded_text():
 
 
 # ------------------------------------------------------------------ Python
-SKIP_PY = {"messages.py", "summary.py", "const.py", "welcome_texts.py"}  # dictionnaires de textes et mots-clés du calendrier
+SKIP_PY = {"messages.py", "messages_extra.py", "summary.py", "const.py", "welcome_texts.py"}  # dictionnaires de textes et mots-clés du calendrier
 
 
 @pytest.mark.parametrize("path", sorted(p for p in PKG.glob("*.py") if p.name not in SKIP_PY), ids=lambda p: p.name)

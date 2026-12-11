@@ -11,7 +11,9 @@ def test_home_label_only_says_primary_or_rental():
     assert home_model("fr", False) == ("Location", "rental_home")
     assert home_model("en", True) == ("Primary home", "primary_home")
     assert home_model("en-GB", False) == ("Rental", "rental_home")
-    assert home_model("de", True)[0] == "Primary home"  # langue inconnue : anglais
+    assert home_model("es", True)[0] == "Primary home"  # langue inconnue : anglais
+    assert home_model("de", True)[0] == "Hauptwohnsitz" and home_model("de", False)[0] == "Vermietung"
+    assert home_model("it", True)[0] == "Residenza principale" and home_model("it", False)[0] == "Affitto"
 
 
 def test_account_has_its_own_translated_model():

@@ -55,7 +55,7 @@ from .household_ha import (
 )
 from .ical import Reservation
 from .location import location_info
-from .messages import category_label, short_date, tr
+from .messages import category_label, norm_lang, short_date, tr
 from .profiles import (
     PROFILE_KINDS, Profile, Slot, desired, display_status, expand, load_profiles, new_profile_id, parse_profile, plan_profiles,
     profile_to_dict, title_matches,
@@ -154,8 +154,8 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
 
     @property
     def lang(self) -> str:
-        """Langue de Home Assistant (notifications, libellés du calendrier) : fr ou en."""
-        return "fr" if str(self.hass.config.language or "").lower().startswith("fr") else "en"
+        """Langue de Home Assistant (notifications, libellés du calendrier) : fr, de, it ou en (repli)."""
+        return norm_lang(self.hass.config.language)
 
     @property
     def reveal_allowed(self) -> bool:

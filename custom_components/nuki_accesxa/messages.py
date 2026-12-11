@@ -1,13 +1,15 @@
-"""Textes des notifications envoyées par l'intégration (français / anglais), module pur.
+"""Textes des notifications envoyées par l'intégration (français / anglais / allemand / italien), module pur.
 
-La langue suit celle de Home Assistant (``hass.config.language``) ; tout ce qui n'est pas français retombe sur
-l'anglais. Les noms de logement, de profil et de personne sont insérés tels quels (données locales).
+La langue suit celle de Home Assistant (``hass.config.language``) ; tout ce qui n'est ni français, ni allemand, ni italien
+retombe sur l'anglais (l'allemand et l'italien sont dans ``messages_extra.py``). Les noms de logement, de profil et de personne sont insérés tels quels (données locales).
 """
 
 from __future__ import annotations
 
 from datetime import date, datetime
 from typing import Any
+
+from .messages_extra import DE as _DE, IT as _IT
 
 PRODUCT = "Nuki Accès XA"
 
@@ -264,10 +266,16 @@ MESSAGES["fr"].update(_CLEAN_FR)
 MESSAGES["en"].update(_DOOR_EN)
 MESSAGES["en"].update(_CLEAN_EN)
 MESSAGES["en"].update(_WATCH_EN)
+MESSAGES["de"] = dict(_DE)
+MESSAGES["it"] = dict(_IT)
+
+SUPPORTED_LANGUAGES = ("fr", "en", "de", "it")
 
 
 def norm_lang(lang: Any) -> str:
-    return "fr" if str(lang or "").lower().startswith("fr") else "en"
+    """``fr``, ``de``, ``it`` ou ``en`` (repli) d'après un code de langue Home Assistant (``de``, ``it-IT``, ``fr_FR``…)."""
+    code = str(lang or "").lower()[:2]
+    return code if code in SUPPORTED_LANGUAGES else "en"
 
 
 def tr(lang: Any, msg_id: str, /, **kwargs: Any) -> str:
@@ -290,7 +298,10 @@ def category_label(lang: Any, category: str) -> str:
 
 def short_date(lang: Any, value: date | datetime) -> str:
     """``20/12`` en français, ``12/20`` → ``20 Dec`` en anglais (mois en lettres : pas d'ambiguïté jour/mois)."""
-    if norm_lang(lang) == "fr":
+    code = norm_lang(lang)
+    if code == "de":
+        return f"{value:%d.%m.}"
+    if code in ("fr", "it"):
         return f"{value:%d/%m}"
     return f"{value.day} {value:%b}"
 

@@ -613,6 +613,8 @@ render_welcome_message:
           options:
             - fr
             - en
+            - de
+            - it
     notify:
       default: true
       selector:

@@ -187,7 +187,7 @@ SCHEMA_WELCOME = vol.Schema({
     vol.Optional("reservation_key"): cv.string,
     vol.Optional("include_code", default=False): cv.boolean,
     vol.Optional("guest_name"): vol.All(cv.string, vol.Length(max=40)),
-    vol.Optional("language"): vol.In(["fr", "en"]),
+    vol.Optional("language"): vol.In(["fr", "en", "de", "it"]),
     vol.Optional("notify", default=True): cv.boolean,
 })
 

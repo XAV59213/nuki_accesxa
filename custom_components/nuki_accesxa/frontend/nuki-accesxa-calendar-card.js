@@ -21,15 +21,75 @@ const NCC_I18N = {
     plan: { title: "Access plan", month: "Month", week: "Week", prev_w: "Previous week", next_w: "Next week", planned: "Planned slot", visit: "Visit", missed: "Missed visit", outside: "Outside slot", none: "No slot planned in this period.", more: "more", family: "Family", carers: "Carers", friends: "Friends", services: "Services", other: "Other", badge: "Primary home" },
     ed: { property: "Home (optional)", mode: "Display", mode_auto: "Automatic", mode_stays: "Stays (rental)", mode_plan: "Access plan (primary home)", title: "Title", entities: "Calendars", show_occupancy: "Occupancy summary", show_legend: "Legend", show_profiles: "Access profile slots", language: "Language", auto: "Automatic", name: "Name", color: "Color", property_id: "Property id (optional)" },
   },
+  de: {
+    title: "Aufenthalte",
+    today: "Heute",
+    prev: "Vorheriger Monat",
+    next: "Nächster Monat",
+    occupancy: "Belegung",
+    nights: "Nächte",
+    planned_arrival: "Geplante Anreise",
+    real_arrival: "Tatsächliche Anreise",
+    departure: "Abreise",
+    code_status: "Codestatus",
+    code: "Code",
+    err: { no_code: "Kein Code für diesen Aufenthalt", not_found: "Unterkunft nicht gefunden" },
+    show_code: "Code anzeigen",
+    hide_code: "Ausblenden",
+    not_yet: "noch nicht",
+    stay: "Aufenthalt",
+    close: "Schließen",
+    unmanaged: "Aufenthalt nicht von der Integration verwaltet (kein Code zugeordnet)",
+    loading: "Wird geladen …",
+    no_entities: "Kein Kalender eingerichtet",
+    profiles: "Besucher & Dienste",
+    turnover: "Reinigung zwischen Aufenthalten",
+    cleaner: "Reinigungscode",
+    cst: { waiting: "Wartet auf die Abreise", pending: "Zu erstellen", scheduled: "Geplant", active: "Aktiv", ended: "Beendet", blocked: "Blockiert (Limit)", skipped: "Übersprungen", too_short: "Zeitfenster zu kurz", overlap: "Überlappender Aufenthalt" },
+    kind: { stay_cleaning: "Reinigungscode", cleaning: "Reinigung", doctor: "Arzt", nurse: "Pflegekraft", guardian: "Hausmeister", friends: "Freunde", family: "Familie", custom: "Benutzerdefiniert" },
+    st: { planned: "Geplant", active: "Aktiv", deleted: "Gelöscht", pending: "Ausstehend", none: "Keiner" },
+    plan: { title: "Zugangsplan", month: "Monat", week: "Woche", prev_w: "Vorherige Woche", next_w: "Nächste Woche", planned: "Geplantes Zeitfenster", visit: "Besuch", missed: "Verpasster Besuch", outside: "Außerhalb des Zeitfensters", none: "In diesem Zeitraum ist kein Zeitfenster geplant.", more: "weitere", family: "Familie", carers: "Pflegekräfte", friends: "Freunde", services: "Dienste", other: "Sonstige", badge: "Hauptwohnsitz" },
+    ed: { property: "Zuhause (optional)", mode: "Anzeige", mode_auto: "Automatisch", mode_stays: "Aufenthalte (Vermietung)", mode_plan: "Zugangsplan (Hauptwohnsitz)", title: "Titel", entities: "Kalender", show_occupancy: "Belegungsübersicht", show_legend: "Legende", show_profiles: "Zeitfenster der Zugangsprofile", language: "Sprache", auto: "Automatisch", name: "Name", color: "Farbe", property_id: "ID der Unterkunft (optional)" }
+  },
+  it: {
+    title: "Soggiorni",
+    today: "Oggi",
+    prev: "Mese precedente",
+    next: "Mese successivo",
+    occupancy: "Occupazione",
+    nights: "notti",
+    planned_arrival: "Arrivo previsto",
+    real_arrival: "Arrivo effettivo",
+    departure: "Partenza",
+    code_status: "Stato del codice",
+    code: "Codice",
+    err: { no_code: "Nessun codice per questo soggiorno", not_found: "Alloggio non trovato" },
+    show_code: "Mostra il codice",
+    hide_code: "Nascondi",
+    not_yet: "non ancora",
+    stay: "Soggiorno",
+    close: "Chiudi",
+    unmanaged: "Soggiorno non gestito dall'integrazione (nessun codice associato)",
+    loading: "Caricamento…",
+    no_entities: "Nessun calendario configurato",
+    profiles: "Visitatori e servizi",
+    turnover: "Pulizia tra i soggiorni",
+    cleaner: "Codice di pulizia",
+    cst: { waiting: "In attesa della partenza", pending: "Da creare", scheduled: "Pianificato", active: "Attivo", ended: "Terminato", blocked: "Bloccato (limite)", skipped: "Saltato", too_short: "Fascia troppo breve", overlap: "Soggiorno sovrapposto" },
+    kind: { stay_cleaning: "Codice di pulizia", cleaning: "Pulizia", doctor: "Medico", nurse: "Infermiere", guardian: "Custode", friends: "Amici", family: "Famiglia", custom: "Personalizzato" },
+    st: { planned: "Pianificato", active: "Attivo", deleted: "Eliminato", pending: "In attesa", none: "Nessuno" },
+    plan: { title: "Piano di accesso", month: "Mese", week: "Settimana", prev_w: "Settimana precedente", next_w: "Settimana successiva", planned: "Fascia pianificata", visit: "Visita", missed: "Visita mancata", outside: "Fuori fascia", none: "Nessuna fascia pianificata in questo periodo.", more: "altri", family: "Famiglia", carers: "Assistenti", friends: "Amici", services: "Servizi", other: "Altri", badge: "Residenza principale" },
+    ed: { property: "Casa (facoltativo)", mode: "Visualizzazione", mode_auto: "Automatico", mode_stays: "Soggiorni (affitto)", mode_plan: "Piano di accesso (residenza principale)", title: "Titolo", entities: "Calendari", show_occupancy: "Riepilogo dell'occupazione", show_legend: "Legenda", show_profiles: "Fasce dei profili di accesso", language: "Lingua", auto: "Automatico", name: "Nome", color: "Colore", property_id: "ID dell'alloggio (facoltativo)" }
+  },
 };
 const NCC_GROUP_COLORS = { family: "#43a047", carers: "#e53935", friends: "#fb8c00", services: "#1e88e5", other: "#8e24aa" };
 const NCC_COLORS = ["#2196f3", "#ff7043", "#43a047", "#8e24aa", "#fbc02d", "#00acc1", "#e91e63", "#6d4c41"];
 const nccEsc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 /* Format des dates : langue de l'interface Home Assistant (hass.locale.language, ex. « fr », « en-GB ») ou « language » de la carte,
- * et préférence 12 h / 24 h de l'utilisateur (hass.locale.time_format). Le dictionnaire de textes reste fr / en (repli : en). */
+ * et préférence 12 h / 24 h de l'utilisateur (hass.locale.time_format). Le dictionnaire de textes couvre fr / en / de / it (repli : en). */
 const nccLocale = (hass, cfg) => (cfg && cfg.language) || (hass && (hass.locale?.language || hass.language)) || "en";
 const nccDt = (hass, o) => { const tf = hass && hass.locale && hass.locale.time_format; return tf === "12" ? { ...o, hourCycle: "h12" } : tf === "24" ? { ...o, hourCycle: "h23" } : o; };
-const nccLang = (hass, cfg) => String((cfg && cfg.language) || (hass && (hass.locale?.language || hass.language)) || "en").toLowerCase().startsWith("fr") ? "fr" : "en";
+const nccLang = (hass, cfg) => (() => { const s = String((cfg && cfg.language) || (hass && (hass.locale?.language || hass.language)) || "en").toLowerCase().slice(0, 2); return s === "fr" || s === "de" || s === "it" ? s : "en"; })();
 /* Dates « jour » : toujours à midi local pour éviter les décalages d'heure d'été. */
 const nccDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12);
 const nccAdd = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
@@ -341,7 +401,7 @@ class NukiAccesXaCalendarCardEditor extends HTMLElement {
       { name: "property", selector: { select: { options: [{ value: "", label: t.mode_auto }, ...props], mode: "dropdown" } } },
       { name: "entities", selector: { entity: { domain: "calendar", multiple: true } } },
       { type: "grid", name: "", schema: [{ name: "show_occupancy", selector: { boolean: {} } }, { name: "show_legend", selector: { boolean: {} } }, { name: "show_profiles", selector: { boolean: {} } }] },
-      { name: "language", selector: { select: { options: [{ value: "", label: t.auto }, { value: "fr", label: "Français" }, { value: "en", label: "English" }], mode: "dropdown" } } },
+      { name: "language", selector: { select: { options: [{ value: "", label: t.auto }, { value: "fr", label: "Français" }, { value: "en", label: "English" }, { value: "de", label: "Deutsch" }, { value: "it", label: "Italiano" }], mode: "dropdown" } } },
     ];
     this._form.data = { show_occupancy: true, show_legend: true, show_profiles: true, language: "", mode: "auto", property: "", ...this._config, entities: this._ents().map((e) => e.entity) };
     this._rows.innerHTML = this._ents().map((e, i) => `<div style="display:flex;gap:8px;align-items:center;margin:6px 0">
