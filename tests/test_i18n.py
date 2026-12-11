@@ -446,3 +446,45 @@ def test_placeholders_are_provided_and_menu_titles_have_none(tr_files):
             assert f'"{var}"' in py or f"'{var}'" in py, f"issue.{issue_id} placeholder {{{var}}} never provided"
 
     assert not missing, missing
+
+
+READMES = {"fr": "README.md", "en": "README.en.md", "de": "README.de.md", "it": "README.it.md", "nl": "README.nl.md"}
+PRESS_URLS = (
+    "https://www.smarthomeassistent.de/nuki-acces-xa-home-assistant-keypad-codes/",
+    "https://www.simon42.com/nuki-keypad-codes-home-assistant-automatisch/",
+    "https://www.smartdomotica.it/news/nuki-acces-xa-codici-keypad-automatici-ospiti",
+    "https://slimme-woning.nl/nuki-keypad-gastcodes/",
+    "https://www.tink.nl/blog/nuki-keypad-gastcodes-home-assistant/",
+)
+
+
+def _slug(heading: str) -> str:
+    heading = heading.strip().lower()
+    heading = re.sub(r"[^\w\- ]", "", heading)
+    return heading.replace(" ", "-")
+
+
+def test_readme_switcher_parity_and_press_in_all_languages():
+    texts = {lang: _read(rel) for lang, rel in READMES.items()}
+    ref = texts["en"]
+    h2 = lambda t: len(re.findall(r"(?m)^## ", t))  # noqa: E731
+    h3 = lambda t: len(re.findall(r"(?m)^### ", t))  # noqa: E731
+    for lang, text in texts.items():
+        first = text.splitlines()[0]
+        for rel in READMES.values():
+            if rel != READMES[lang]:
+                assert f"]({rel})" in first, (lang, rel)
+        for flag in ("🇫🇷", "🇬🇧", "🇩🇪", "🇮🇹", "🇳🇱"):
+            assert flag in first, (lang, flag)
+        assert _images(text) == _images(ref), f"mêmes images : {READMES[lang]}"
+        assert (h2(text), h3(text)) == (h2(ref), h3(ref)), f"même structure de titres : {READMES[lang]}"
+        assert text.count("```") == ref.count("```"), f"mêmes blocs de code : {READMES[lang]}"
+        heads = {_slug(h) for h in re.findall(r"(?m)^#{1,6} (.+)$", text)}
+        for anchor in re.findall(r"\]\(#([^)]+)\)", text):
+            assert anchor in heads, (READMES[lang], anchor)
+        for url in PRESS_URLS:
+            assert url in text, (READMES[lang], url)
+        assert "utm_" not in text
+    info = _read("info.md")
+    for rel in ("README.en.md", "README.de.md", "README.it.md", "README.nl.md"):
+        assert f"https://github.com/XAV59213/nuki_accesxa/blob/main/{rel}" in info.splitlines()[0], rel

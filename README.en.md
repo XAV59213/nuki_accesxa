@@ -1,4 +1,4 @@
-[🇫🇷 Français](README.md) · **🇬🇧 English**
+[🇫🇷 Français](README.md) · **🇬🇧 English** · [🇩🇪 Deutsch](README.de.md) · [🇮🇹 Italiano](README.it.md) · [🇳🇱 Nederlands](README.nl.md)
 
 ![Nuki Accès XA — banner](docs/images/banner.jpg)
 
@@ -119,8 +119,8 @@ at Nuki during the assistant.
 cards and notifications are available in these five languages; blueprints stay bilingual French / English. The language
 follows Home Assistant's (other languages fall back to English); card dates
 follow your region and the 12 h / 24 h format of your profile. Notifications sent by the integration use Home Assistant's
-language; each blueprint offers a *Message language* input (French by default). The French guide is
-[README.md](README.md).
+language; each blueprint offers a *Message language* input (French by default). This guide also exists in [French](README.md),
+[German](README.de.md), [Italian](README.it.md) and [Dutch](README.nl.md).
 
 ### Choosing the booking source
 
@@ -950,6 +950,16 @@ python -m pytest tests_ha -q
 
 Documentation: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (French) · [docs/API_COVERAGE.en.md](docs/API_COVERAGE.en.md) ([FR](docs/API_COVERAGE.md)) ·
 [docs/RESEARCH.md](docs/RESEARCH.md) (French) · [CONTRIBUTING.md](CONTRIBUTING.md) · [CHANGELOG.md](CHANGELOG.md).
+
+## In the press
+
+A big thank you to the sites that featured Nuki Accès XA on 9 December 2026! 🙏
+
+- 🇩🇪 **SmarthomeAssistent** — [Nuki Accès XA | Keypad-Codes in Home Assistant automatisch](https://www.smarthomeassistent.de/nuki-acces-xa-home-assistant-keypad-codes/) (9 December 2026)
+- 🇩🇪 **simon42** — [Nuki Keypad: Gästecodes in Home Assistant automatisch](https://www.simon42.com/nuki-keypad-codes-home-assistant-automatisch/) (9 December 2026)
+- 🇮🇹 **SmartDomotica** — [Home Assistant, arriva Nuki Accès XA: codici Keypad automatici per gli ospiti](https://www.smartdomotica.it/news/nuki-acces-xa-codici-keypad-automatici-ospiti) (9 December 2026)
+- 🇳🇱 **Slimme Woning** — [Nuki-keypad maakt voortaan zelf gastcodes voor gasten van je vakantiewoning](https://slimme-woning.nl/nuki-keypad-gastcodes/) (9 December 2026)
+- 🇳🇱 **Tink** — [Nuki keypad gastcodes automatisch aanmaken](https://www.tink.nl/blog/nuki-keypad-gastcodes-home-assistant/) (9 December 2026)
 
 ## Licence
 

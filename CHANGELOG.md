@@ -6,13 +6,17 @@ Les notes sont rédigées en français ; chaque version porte un **résumé en a
 
 ## [Non publié]
 
-> 🇬🇧 **Unreleased.** Dutch (Nederlands) joins French, English, German and Italian: setup wizard, options, entities, repairs, actions, Lovelace cards (language selector included), notifications, welcome message and Assist sentences. Blueprints stay bilingual French / English.
+> 🇬🇧 **Unreleased.** Full READMEs in German, Italian and Dutch, a language switcher on every README and on `info.md`, and an “In the press” section listing five articles from 9 December 2026. Dutch (Nederlands) joins French, English, German and Italian: setup wizard, options, entities, repairs, actions, Lovelace cards (language selector included), notifications, welcome message and Assist sentences. Blueprints stay bilingual French / English.
 
 ### Ajouté
 
 - **Néerlandais** : `translations/nl.json` (966 textes, mêmes clés et mêmes champs `{...}` que l'anglais), dictionnaires des cinq cartes Lovelace (carte principale, calendrier, historique, vue d'ensemble, carte) avec « Nederlands » dans le sélecteur de langue, notifications (`messages_extra.py`), message d'accueil (jours, mois, modèle par défaut au vouvoiement « u »), phrase Assist du résumé de la serrure. La langue suit celle de Home Assistant ; les autres langues retombent toujours sur l'anglais.
 - L'action `render_welcome_message` accepte `language: nl`.
 - Tests : parité des clés et des champs étendue au néerlandais (traductions, notifications, cartes).
+- **README dans chaque langue** : `README.de.md`, `README.it.md` et `README.nl.md`, traductions complètes de `README.md` / `README.en.md` (même structure, mêmes images, badges et liens ; blocs de code inchangés, seuls les commentaires sont traduits).
+- Sélecteur de langue en tête de tous les README et de `info.md` (liens absolus GitHub dans `info.md`, affiché par HACS) : 🇫🇷 Français · 🇬🇧 English · 🇩🇪 Deutsch · 🇮🇹 Italiano · 🇳🇱 Nederlands.
+- Section **« Ils en parlent »** (In the press / In der Presse / Ne parlano / In de media) dans chaque README, avec un mot de remerciement et les cinq articles du 9 décembre 2026 : SmarthomeAssistent et simon42 (DE), SmartDomotica (IT), Slimme Woning et Tink (NL).
+- Tests : sélecteur de langue, structure, images et liens internes vérifiés pour les cinq README.
 
 ### Modifié
 
