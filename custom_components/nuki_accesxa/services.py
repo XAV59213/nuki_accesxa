@@ -124,6 +124,8 @@ _PROFILE_OPTIONAL = {
     vol.Optional("enabled"): cv.boolean,
     vol.Optional("notify"): cv.boolean,
     vol.Optional("calendar_entity"): vol.Any(None, cv.entity_id),
+    vol.Optional("keep_code"): cv.boolean,
+    vol.Optional("title_filter"): cv.string,
     vol.Optional("members"): vol.All(cv.ensure_list, [cv.entity_id]),
     vol.Optional("notify_member"): cv.boolean,
 }

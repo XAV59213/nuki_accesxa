@@ -769,7 +769,7 @@ class WebhookStatusSensor(CoordinatorEntity[NukiLockCoordinator], SensorEntity):
         return data
 
 
-PROFILE_STATUSES = ["active", "pending", "scheduled", "suspended", "expired"]
+PROFILE_STATUSES = ["active", "pending", "scheduled", "waiting", "between", "suspended", "expired"]
 
 
 class ProfileStatusSensor(PropertyEntity, SensorEntity):
@@ -806,6 +806,8 @@ class ProfileStatusSensor(PropertyEntity, SensorEntity):
             "kind": v["kind"], "label": v["label"], "enabled": v["enabled"], "weekdays": v["weekdays"],
             "time_from": v["time_from"], "time_until": v["time_until"], "date_from": v["date_from"],
             "date_to": v["date_to"], "last_pass": v["last_pass"], "profile_id": v["id"],
+            "keep_code": v.get("keep_code", False), "title_filter": v.get("title_filter", ""),
+            "next_window": v.get("window"),
             "members": [{"entity": m["entity"], "name": m["name"], "status": m["status"], "last_pass": m["last_pass"]} for m in v["members"]],
         }
 

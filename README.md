@@ -2,7 +2,7 @@
 
 ![Nuki Accès XA — bannière](docs/images/banner.jpg)
 
-[![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz) [![Quality Scale auto-évaluation](https://img.shields.io/badge/Quality%20Scale%20(auto%C3%A9valuation)-44%20done%20%2F%204%20todo%20%2F%206%20exempt-blue)](custom_components/nuki_accesxa/quality_scale.yaml) [![Release](https://img.shields.io/github/v/release/XAV59213/nuki_accesxa?label=release)](https://github.com/XAV59213/nuki_accesxa/releases/latest) [![Downloads](https://img.shields.io/github/downloads/XAV59213/nuki_accesxa/total)](https://github.com/XAV59213/nuki_accesxa/releases) [![Hassfest](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/hassfest.yaml?branch=main&label=Hassfest&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/hassfest.yaml) [![HACS validation](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/validate.yaml?branch=main&label=HACS%20validation&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/validate.yaml) [![Tests](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/tests.yaml?branch=main&label=Tests&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/tests.yaml) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![Version](https://img.shields.io/badge/VERSION-0.13.1-blue)](CHANGELOG.md) [![Home Assistant](https://img.shields.io/badge/HOME%20ASSISTANT-%3E%3D2026.8.0-41BDF5.svg)](https://www.home-assistant.io) [![Découvre ma vitrine](docs/badges/vitrine-badge-40.svg)](https://xav59213.github.io/forumdomotique/) [![GitHub Stars](https://img.shields.io/github/stars/XAV59213/nuki_accesxa?style=social)](https://github.com/XAV59213/nuki_accesxa/stargazers)
+[![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz) [![Quality Scale auto-évaluation](https://img.shields.io/badge/Quality%20Scale%20(auto%C3%A9valuation)-44%20done%20%2F%204%20todo%20%2F%206%20exempt-blue)](custom_components/nuki_accesxa/quality_scale.yaml) [![Release](https://img.shields.io/github/v/release/XAV59213/nuki_accesxa?label=release)](https://github.com/XAV59213/nuki_accesxa/releases/latest) [![Downloads](https://img.shields.io/github/downloads/XAV59213/nuki_accesxa/total)](https://github.com/XAV59213/nuki_accesxa/releases) [![Hassfest](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/hassfest.yaml?branch=main&label=Hassfest&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/hassfest.yaml) [![HACS validation](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/validate.yaml?branch=main&label=HACS%20validation&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/validate.yaml) [![Tests](https://img.shields.io/github/actions/workflow/status/XAV59213/nuki_accesxa/tests.yaml?branch=main&label=Tests&logo=github)](https://github.com/XAV59213/nuki_accesxa/actions/workflows/tests.yaml) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![Version](https://img.shields.io/badge/VERSION-0.14.0-blue)](CHANGELOG.md) [![Home Assistant](https://img.shields.io/badge/HOME%20ASSISTANT-%3E%3D2026.8.0-41BDF5.svg)](https://www.home-assistant.io) [![Découvre ma vitrine](docs/badges/vitrine-badge-40.svg)](https://xav59213.github.io/forumdomotique/) [![GitHub Stars](https://img.shields.io/github/stars/XAV59213/nuki_accesxa?style=social)](https://github.com/XAV59213/nuki_accesxa/stargazers)
 
 📖 Guide complet en français sur [la page Nuki Accès XA de ma vitrine](https://xav59213.github.io/forumdomotique/mes-integrations/nuki-accesxa/) · [toutes mes intégrations](https://xav59213.github.io/forumdomotique/mes-integrations/)
 
@@ -32,7 +32,7 @@
 Intégration **Home Assistant** pour gérer les **codes Keypad Nuki** d'une **résidence principale** et de **logements en
 location**, avec une **Nuki Smart Lock Pro (5ᵉ génération)** et un **Keypad 2 NFC**, via l'API Nuki Web.
 
-**Version actuelle :** 0.13.1 · Home Assistant **2026.8.0+** · licence MIT
+**Version actuelle :** 0.14.0 · Home Assistant **2026.8.0+** · licence MIT
 
 > Projet indépendant, non affilié à Nuki Home Solutions. « Nuki » est une marque de son propriétaire.
 > Utilisée sur une Smart Lock Pro réelle. Les tests automatiques du dépôt restent en simulation : voir [État de la vérification](#état-de-la-vérification).
@@ -54,7 +54,7 @@ Les autres appareils du compte sont pris en charge : serrures Smart Lock 1/2/3/4
 |---|---|
 | Deux types de logement | **Maison principale** (famille, soignants, amis, services : présence, dernière ouverture, planning des accès) ou **Location** (séjours + profils), choisi par logement, changeable plus tard sans entité orpheline |
 | Codes voyageurs | Un code Keypad à 6 chiffres par séjour, créé quelques jours avant, valide de l'arrivée au départ (avec marges), supprimé après |
-| Profils d'accès | Ménage, médecin, infirmière, gardien, amis, famille, personnalisé : jours, plages horaires, dates, calendrier HA |
+| Profils d'accès | Ménage, médecin, infirmière, gardien, amis, famille, personnalisé : jours, plages horaires, dates, calendrier HA (avec **code fixe** entre les événements et **filtre sur le titre**) |
 | Famille | Un code **par membre** (entités `person`), attribution **locale uniquement**, notification mobile facultative |
 | Suspension | Activer/suspendre/supprimer un profil depuis les options, un service, un interrupteur ou la carte |
 | Passages | Qui est passé, quand (profils) ; **arrivée réelle** d'un voyageur à la première ouverture ; historique local |
@@ -347,7 +347,8 @@ Home Assistant quand la batterie est critique. Les réglages viennent de la prem
 
 Le nom envoyé chez Nuki est `NA-<TYPE>-<8 caractères hexadécimaux>` : **aucun libellé, nom ou adresse ne quitte Home Assistant**.
 
-- **Planification** : jours de la semaine, plage horaire, dates de début/fin facultatives, ou événements d'un calendrier HA.
+- **Planification** : jours de la semaine, plage horaire, dates de début/fin facultatives, ou événements d'un calendrier HA
+  (voir [Profil piloté par un calendrier](#profil-piloté-par-un-calendrier--code-fixe-pour-des-voisins-un-gardien-danimaux-des-visiteurs)).
 - **Suspension** : le code est désactivé chez Nuki mais conservé ; un profil suspendu sans code n'est pas créé.
 - **Suppression** : le code est supprimé chez Nuki. Une date retirée provoque une reconstruction (suppression puis recréation,
   même code) car l'API ne sait pas effacer une date.
@@ -356,6 +357,31 @@ Le nom envoyé chez Nuki est `NA-<TYPE>-<8 caractères hexadécimaux>` : **aucun
   est signalée.
 - **Appareils** : par logement, choisissez les serrures / Opener qui reçoivent les codes de profils (*Options → Ménage entre
   séjours & appareils*). Par défaut, tous les appareils du logement ; les codes de profils sont retirés des appareils décochés.
+
+### Profil piloté par un calendrier : code fixe pour des voisins, un gardien d'animaux, des visiteurs
+
+*Options → Ajouter un profil d'accès* (ou *Modifier / suspendre un profil*), champ **Planifier depuis un calendrier** : le profil suit un calendrier
+Home Assistant (calendrier local, Google Agenda, CalDAV, iCal distant…). Le code est créé quelques jours avant l'événement en cours ou le prochain
+(réglage « Créer le code N jours avant », 2 par défaut), vaut du début à la fin de l'événement (un événement « journée entière » couvre les journées
+complètes), puis, **par défaut, il est supprimé** : chaque événement reçoit un **nouveau code**. Deux options (elles demandent un calendrier) :
+
+| Option | Effet |
+|---|---|
+| **Garder le même code entre les événements** (`keep_code`) | Sans événement, le code est **désactivé chez Nuki, jamais supprimé**, et conservé dans Home Assistant. À l'événement suivant (dans la fenêtre de création), il est **réactivé avec le même code** et les dates de cet événement. Idéal pour des voisins ou des visiteurs réguliers. |
+| **Filtre sur le titre de l'événement** (`title_filter`) | Seuls les événements dont le **titre contient** ce mot ou ce texte (majuscules / minuscules ignorées) comptent pour ce profil. Un seul calendrier partagé peut ainsi servir plusieurs profils. Vide = tous les événements. Le titre reste dans Home Assistant : il n'est jamais envoyé à Nuki. |
+
+- **État affiché** (carte, capteur *Accès …*) pour un code fixe : **En attente du prochain événement** (aucun code chez Nuki, ou événement proche pas encore commencé),
+  **Actif** pendant l'événement, **Suspendu entre les événements** (le code existe mais il est désactivé). Le capteur expose aussi `keep_code`, `title_filter` et la fenêtre.
+- **Autorisation supprimée hors de l'intégration** (depuis l'appli Nuki) : elle est recréée **avec le même code** au prochain événement (jamais entre deux événements).
+  Si ce code est entre-temps pris par une autre autorisation, ou refusé par Nuki, un **nouveau code** est généré et un avertissement est écrit dans le journal (sans le code).
+- **Mode vacances** : le profil est suspendu comme les autres (sauf s'il est dans la liste « à garder actif »). À la fin des vacances, **le calendrier décide** :
+  un code fixe n'est jamais réactivé en dehors de ses événements.
+- **Calendrier injoignable** : un code fixe n'est ni désactivé ni supprimé « au cas où » ; la dernière fenêtre connue est conservée jusqu'à son terme.
+- **Limites** : un code gardé compte dans les 200 codes du Keypad (seuil logiciel 190). Le calendrier est lu sur 60 jours ; un seul événement (en cours ou prochain) à la fois par profil.
+  Pour **changer** un code fixe (fuite, départ d'un voisin), supprimez le profil puis recréez-le : il reçoit un nouveau code.
+
+![Profils pilotés par un calendrier — données fictives](docs/images/code-fixe-calendrier-light.png)
+*Carte principale (données fictives) : un profil à code fixe « suspendu entre les événements », un gardien d'animaux actif, des visiteurs planifiés, un code fixe en attente de son premier événement.*
 
 ## Accès existants importés comme profils
 
@@ -676,7 +702,7 @@ attribue à l'autorisation concernée (`actor_name`, vide pour un non-administra
 | `get_code` / `regenerate_code` | lire / régénérer le code d'un séjour (administrateur) |
 | `reveal_code` | lire à la demande le code d'une autorisation Keypad (utilisateur administrateur, option activée) |
 | `get_access_info` | code, adresse et liens pour un message d'accueil (administrateur) |
-| `create_profile` / `update_profile` / `delete_profile` | gérer les profils |
+| `create_profile` / `update_profile` / `delete_profile` | gérer les profils (`calendar_entity`, `keep_code`, `title_filter` pour un code piloté par un calendrier) |
 | `set_profile_enabled` | activer ou suspendre un profil |
 | `list_profiles` / `get_profile_history` | lecture locale |
 | `create_temporary_code` / `delete_temporary_code` | code temporaire `NA-TMP-…` (durée, libellé, usage unique) ; le code n'est renvoyé qu'à un administrateur (maison principale) |
@@ -830,6 +856,17 @@ Dans le journal d'activité, une ouverture par empreinte est reconnue grâce au 
 
 **Pourquoi un compte de l'appli n'a-t-il pas de code ?** Seuls les codes Keypad (type 13) portent un `code` ; il n'est de toute façon jamais affiché ici.
 
+**Gardien d'animaux, voisins, inconnus : comment faire ?** Créez un calendrier Home Assistant (par exemple *Calendrier local* nommé « Accès maison »)
+et ajoutez un événement par visite, avec un titre simple. Puis, dans *Options → Ajouter un profil d'accès*, un profil par cas, tous sur ce calendrier :
+- **Gardien d'animaux** (type *Gardien*) : filtre « animaux », option *Garder le même code* décochée. Chaque séjour de vacances (« Garde animaux ») reçoit un **nouveau code**,
+  créé 2 jours avant puis supprimé.
+- **Voisins** (type *Amis*) : filtre « voisins », option **Garder le même code entre les événements** cochée. Ils gardent **toujours le même code**, qui ne fonctionne que pendant
+  les événements « Voisins » (désactivé chez Nuki le reste du temps).
+- **Inconnus** (type *Personnalisé*) : filtre « visite », option décochée : un **nouveau code à chaque événement**. Pour une visite le jour même, l'action
+  `create_temporary_code` suffit (de 5 minutes à 24 heures).
+Pendant les vacances, le mode vacances peut suspendre les autres accès tout en gardant (liste « à garder actif ») ceux-ci. Le **Keypad sans NFC** fonctionne aussi :
+l'intégration ne crée que des codes Keypad (type 13), disponibles sur le Keypad, le Keypad 2 et le Keypad 2 NFC ; seules les empreintes sont réservées au Keypad 2.
+
 **Combien de codes ?** Le Keypad accepte 200 codes ; l'intégration s'arrête à **190** pour garder une marge.
 
 **Pourquoi le code n'apparaît-il pas tout de suite ?** L'API Nuki est asynchrone : un code créé devient visible environ 15 à 20 s
@@ -885,7 +922,7 @@ supprimez-les dans l'application Nuki.
 - Un code Keypad ne se met pas à jour instantanément (API asynchrone, ≈ 16 s).
 - La carte utilise des services tiers (Leaflet via unpkg, tuiles OpenStreetMap) côté navigateur.
 - Pas d'ajout de code pour les serrures sans Keypad ; les jours/horaires sont ceux de l'API Nuki.
-- Les profils pilotés par un calendrier suivent l'événement en cours ou le prochain.
+- Les profils pilotés par un calendrier suivent l'événement en cours ou le prochain (60 jours d'avance). Sans l'option *Garder le même code*, le code est supprimé entre deux événements.
 - Veille : le **Keypad n'a pas de pourcentage** dans l'API Nuki (indicateur critique seulement, pas d'estimation) ; le **clip Frigate** n'est pas repris (instantané, sinon caméra) ; le verrouillage de nuit n'a lieu que **porte fermée** et ne déverrouille jamais ; l'alerte « porte ouverte trop longtemps » exige un détecteur de porte ; les photos sont **facultatives** et privées ; les séjours de voyageurs ne sont pas enregistrés.
 
 ## État de la vérification

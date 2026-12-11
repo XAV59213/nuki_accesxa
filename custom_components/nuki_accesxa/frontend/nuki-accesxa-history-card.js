@@ -1,7 +1,7 @@
 /* Nuki Accès XA — carte historique des passages (profils d'accès).
  * JS pur, thèmes clair/sombre via les variables CSS de Home Assistant.
  * Aucun code Keypad : date, heure, profil, membre (local), type d'acteur et méthode (code / empreinte / appli). */
-const NAH_VERSION = "0.13.1";
+const NAH_VERSION = "0.14.0";
 const NAH_I18N = {
   fr: {
     title: "Historique des accès", loading: "Chargement…", error: "Erreur", empty: "Aucun passage enregistré.",

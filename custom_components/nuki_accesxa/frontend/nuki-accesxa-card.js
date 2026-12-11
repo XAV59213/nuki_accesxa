@@ -1,7 +1,7 @@
 /* Nuki Accès XA — carte principale (serrure, séjour, accès, activité).
  * JS pur (aucune dépendance), thèmes clair/sombre via les variables CSS de Home Assistant.
  * Aucune donnée personnelle : pas de nom de voyageur ; le code n'est lu qu'à la demande, par un administrateur. */
-const NAC_VERSION = "0.13.1";
+const NAC_VERSION = "0.14.0";
 const NAC_I18N = {
   fr: {
     title: "Nuki Accès XA", online: "En ligne", offline: "Hors ligne", battery: "Batterie", keypad: "Keypad",
@@ -16,7 +16,8 @@ const NAC_I18N = {
     door: "Porte", lock_state: "Serrure", optimistic: "confirmation en cours…", admin_only: "Réservé aux administrateurs",
     open_for: "ouverte depuis {n} min", locked_open: "ouverte et verrouillée", doorsensor_critical: "batterie détecteur",
     profiles: "Intervenants", last_pass: "Dernier passage", no_pass: "aucun passage", suspend: "Suspendre", resume: "Activer", map: "Carte", no_profiles: "Aucun intervenant", every_day: "tous les jours",
-    pst: { active: "Actif", pending: "En attente", scheduled: "Planifié", suspended: "Suspendu", expired: "Expiré" },
+    pst: { active: "Actif", pending: "En attente", scheduled: "Planifié", waiting: "En attente du prochain événement", between: "Suspendu entre les événements", suspended: "Suspendu", expired: "Expiré" },
+    cal: { next: "Événement", none: "aucun événement à venir", keep: "Même code entre les événements", filter: "Titre contient" },
     hh: {
       title: "Maison", family: "Famille", carers: "Soignants", friends: "Amis", services: "Services", other: "Autres",
       home_n: "{n} à la maison", nobody: "Personne à la maison", unknown: "Présence inconnue",
@@ -124,7 +125,8 @@ const NAC_I18N = {
     door: "Door", lock_state: "Lock", optimistic: "confirming…", admin_only: "Administrators only",
     open_for: "open for {n} min", locked_open: "open while locked", doorsensor_critical: "door sensor battery",
     profiles: "Visitors & services", last_pass: "Last passage", no_pass: "no passage yet", suspend: "Suspend", resume: "Resume", map: "Map", no_profiles: "No access profile", every_day: "every day",
-    pst: { active: "Active", pending: "Pending", scheduled: "Scheduled", suspended: "Suspended", expired: "Expired" },
+    pst: { active: "Active", pending: "Pending", scheduled: "Scheduled", waiting: "Waiting for the next event", between: "Suspended between events", suspended: "Suspended", expired: "Expired" },
+    cal: { next: "Event", none: "no upcoming event", keep: "Same code between events", filter: "Title contains" },
     hh: {
       title: "Household", family: "Family", carers: "Carers", friends: "Friends", services: "Services", other: "Other",
       home_n: "{n} at home", nobody: "Nobody at home", unknown: "Presence unknown",
@@ -330,6 +332,10 @@ class NukiAccesXaCard extends HTMLElement {
     } catch (e) { this._error = e?.message || String(e); }
     this._busy = false; this._load();
   }
+  _calendarLine(t, p) {
+    const w = p.window;
+    return `${t.cal.next} : ${w ? `${this._fmt(w[0])} → ${this._fmt(w[1])}` : t.cal.none}`;
+  }
   _schedule(t, p) {
     const days = p.weekdays.length === 7 ? t.every_day : p.weekdays.map((d) => t.wd[d] || d).join(" ");
     const dates = p.date_from || p.date_to ? ` · ${p.date_from ? this._fmt(p.date_from, false) : "…"} → ${p.date_to ? this._fmt(p.date_to, false) : "…"}` : "";
@@ -383,13 +389,14 @@ class NukiAccesXaCard extends HTMLElement {
     if (!list.length && !imported.length) return h + `<div class="muted">${t.no_profiles}</div>`;
     const icon = { cleaning: "mdi:broom", doctor: "mdi:stethoscope", nurse: "mdi:medical-bag", guardian: "mdi:shield-home", friends: "mdi:account-group", family: "mdi:human-family", custom: "mdi:account-key" };
     if (list.length) h += `<div class="plist">` + list.map((p) => {
-      const cls = p.status === "active" ? "ok" : p.status === "pending" ? "warn" : p.status === "suspended" || p.status === "expired" ? "bad" : "";
+      const cls = p.status === "active" ? "ok" : p.status === "pending" || p.status === "between" ? "warn" : p.status === "suspended" || p.status === "expired" ? "bad" : "";
       const who = (p.members || []).map((m) => `<span class="chip" title="${nacEsc(t.last_pass)}: ${m.last_pass ? nacEsc(this._fmt(m.last_pass)) : t.no_pass}">${nacEsc(m.name || m.entity)}</span>`).join("");
       return `<div class="prof"><div class="ph"><span class="pt"><ha-icon icon="${icon[p.kind] || icon.custom}"></ha-icon><b>${nacEsc(p.label)}</b> <span class="muted">${nacEsc(t.kind[p.kind] || p.kind)}</span></span>
         <span class="chip ${cls}">${nacEsc(t.pst[p.status] || p.status)}</span></div>
-        <div class="muted">${nacEsc(this._schedule(t, p))}</div>
+        <div class="muted">${nacEsc(p.calendar ? this._calendarLine(t, p) : this._schedule(t, p))}</div>
         <div class="muted">${t.last_pass} : ${p.last_pass ? nacEsc(this._fmt(p.last_pass)) : t.no_pass}</div>
         ${who ? `<div class="chips">${who}</div>` : ""}
+        ${p.keep_code || p.title_filter ? `<div class="chips">${p.keep_code ? `<span class="chip"><ha-icon icon="mdi:key-chain-variant"></ha-icon>${nacEsc(t.cal.keep)}</span>` : ""}${p.title_filter ? `<span class="chip"><ha-icon icon="mdi:filter-outline"></ha-icon>${nacEsc(t.cal.filter)} « ${nacEsc(p.title_filter)} »</span>` : ""}</div>` : ""}
         ${admin ? `<button class="sec" data-act="profile" data-prop="${nacEsc(prop.id)}" data-pid="${nacEsc(p.id)}" data-enable="${p.enabled ? "0" : "1"}" ${this._busy ? "disabled" : ""}><ha-icon icon="${p.enabled ? "mdi:pause-circle-outline" : "mdi:play-circle-outline"}"></ha-icon> ${p.enabled ? t.suspend : t.resume}</button>` : ""}</div>`;
     }).join("") + `</div>`;
     if (imported.length) h += this._importedHtml(t, prop, imported, admin);

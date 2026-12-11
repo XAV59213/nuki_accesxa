@@ -4,6 +4,28 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Les notes sont rédigées en français ; chaque version porte un **résumé en anglais** (`> 🇬🇧`).
 *Notes are written in French; every version carries an English summary (`> 🇬🇧`).*
 
+## [0.14.0] — 2026-12-11 *(préparée, non publiée)*
+
+> 🇬🇧 **Prepared 2026-12-11 — not released yet.** Answers feature request #4 (pet sitter, neighbours with the same code every time, strangers with a new code each time). Calendar-driven access profiles get two options: **Keep the same code between events** (with no event the Keypad code is *disabled* at Nuki, never deleted, and kept in Home Assistant; at the next event it is re-enabled with the same code and that event's dates; an authorization deleted outside the integration is recreated with the same code, or with a new one — logged without the code — if the code is taken or refused; vacation mode never re-enables a kept code outside its events; an unreachable calendar never cuts it) and **Event title filter** (case-insensitive text, so one shared calendar can serve several profiles). New profile statuses *waiting for the next event* / *suspended between events*, translations FR/EN, card, README and FAQ. Fixes a bug found while testing: editing a profile through a service or the card while vacation mode was on wrote the vacation suspension into the stored configuration of every held profile.
+
+### Ajouté
+
+- **Garder le même code entre les événements** (*Options → Ajouter un profil d'accès* / *Modifier / suspendre un profil*, champ `keep_code` des actions `create_profile` / `update_profile`) pour un profil lié à un calendrier. Sans événement, le code est **désactivé chez Nuki, jamais supprimé**, et conservé dans Home Assistant ; à l'événement suivant (dans la fenêtre « créer le code N jours avant ») il est réactivé avec **le même code** et les dates de cet événement, par une seule mise à jour (l'API répond 204 et applique ~16 s plus tard : l'ordre est idempotent, jamais de doublon ni de suppression). Un code gardé compte dans la limite de 200 codes (seuil logiciel 190).
+- **Autorisation supprimée hors de l'intégration** (appli Nuki) : recréée avec le **même code** au prochain événement ; si ce code est pris par une autre autorisation ou refusé par Nuki (400 / 409 / 422), un **nouveau code** est généré et un avertissement est journalisé (sans le code). Rien n'est recréé entre deux événements.
+- **Filtre sur le titre de l'événement** (`title_filter`) : seuls les événements dont le titre contient ce texte (sans tenir compte de la casse) comptent pour le profil, ce qui permet à **un même calendrier** de servir plusieurs profils (gardien d'animaux, voisins, visiteurs). Le titre reste dans Home Assistant (jamais envoyé à Nuki).
+- **Statuts** *En attente du prochain événement* (`waiting`) et *Suspendu entre les événements* (`between`) pour le capteur *Accès …*, la carte principale (puces « Même code entre les événements » et « Titre contient … », prochain événement) et la vue d'ensemble ; attributs `keep_code`, `title_filter` et `next_window` (dates seulement, jamais de code).
+- Tests : 12 nouveaux tests purs et 18 tests avec un vrai Home Assistant (cycle complet, 204 asynchrone, filtre de titre, autorisation supprimée dehors, code pris ou refusé, calendrier injoignable, mode vacances, options, services, carte).
+
+### Corrigé
+
+- **Modifier un profil pendant le mode vacances** (action `update_profile` / `set_profile_enabled`, carte) écrivait la suspension des vacances dans la configuration de **tous** les profils suspendus : ils restaient suspendus après la fin des vacances. La configuration est maintenant lue sans la superposition des vacances.
+- **Calendrier injoignable** : pour un profil à code fixe, la dernière fenêtre connue est conservée au lieu de supprimer le code (un profil sans code fixe garde son comportement d'avant).
+
+### Modifié
+
+- **Mode vacances** : un profil à code fixe est suspendu comme les autres ; à la fin des vacances, le calendrier décide (jamais de réactivation hors événement).
+- Les mises à jour de profils utilisent `profiles_of(effective=False)` ; version portée à 0.14.0 (manifeste, cartes).
+
 ## [0.13.1] — 2026-12-06
 
 > 🇬🇧 **Released 2026-12-06.** On a real 0.13.0 install (6 Dec 2026, Europe/Paris), a temporary Keypad code labelled « Livreur » unlocked the door, but no camera snapshot arrived in the notification. Several gaps, confirmed against Home Assistant Production and a read-only Nuki Web log: (1) after a reload, the first log cycle silently recorded events and advanced the cursor, so an entry only a few minutes old (still within the 10-minute photo window) was never photographed, and later polls never saw it again; the poll also only fetched the latest log page; (2) after single use or expiry the local temp-code record was deleted immediately, so a slightly late log could no longer be attributed (« Livreur est entré » was lost); (3) « last opened by » ignored temporary codes; (4) a failed snapshot sent no fallback text; (5) images were only attached if the notify service still started with `mobile_app_` (a renamed companion service got text only; an SMS target such as `notify.papa` cannot carry an image). The first cycle now still processes entries younger than ~10 minutes, every poll walks all log pages since the cursor, a tombstone keeps the temp-code label for 3 hours after purge, « last opened by » includes temp codes, a text notification is sent if the snapshot fails or no camera is set, and the options / status page warn when the photo is on without a camera or when the notify target cannot show an image.

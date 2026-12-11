@@ -274,7 +274,7 @@ TEMP_SYNC_GRACE_S: Final = 180  # un ancien code sans contrôle n'est jugé « m
 
 CARD_URL_BASE: Final = "/nuki_accesxa_static"
 CARD_FILES: Final = ("nuki-accesxa-map-lib.js", "nuki-accesxa-card.js", "nuki-accesxa-calendar-card.js", "nuki-accesxa-map-card.js", "nuki-accesxa-history-card.js", "nuki-accesxa-overview-card.js")
-INTEGRATION_VERSION: Final = "0.13.1"
+INTEGRATION_VERSION: Final = "0.14.0"
 PROFILE_HISTORY_MAX: Final = 200
 IMPORTED_HISTORY_MAX: Final = 300
 

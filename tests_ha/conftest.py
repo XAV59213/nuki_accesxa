@@ -43,6 +43,41 @@ class FakeNuki:
         self.puts: list[dict[str, Any]] = []  # corps des PUT /smartlock/auth
         self.drop_puts = False  # le serveur répond 204 mais ne crée rien (panne observée en réel)
         self.put_error: int | None = None  # statut HTTP renvoyé par le PUT /smartlock/auth
+        self.hold: bool = False  # 204 asynchrone : PUT / POST acceptés (204) mais appliqués seulement par ``deliver()`` (≈ 16 s en réel)
+        self.held: list[tuple[str, dict[str, Any]]] = []  # écritures en attente de ``deliver()``
+        self.update_log: list[dict[str, Any]] = []  # corps des POST /smartlock/{id}/auth/{authId}
+        self.put_errors: list[tuple[int, int]] = []  # (code PIN refusé, statut) : le PUT échoue tant que ce code est envoyé
+
+    def _apply_put(self, payload: dict[str, Any]) -> None:
+        self.auths.append({
+            "id": f"{len(self.auths) + 1:024x}", "authId": 100 + len(self.auths), "type": 13, "enabled": True,
+            "name": payload.get("name"), "code": payload.get("code"), "lockCount": 0,
+            "allowedFromDate": payload.get("allowedFromDate"), "allowedUntilDate": payload.get("allowedUntilDate"),
+        })
+
+    def _apply_update(self, auth_id: str, payload: dict[str, Any]) -> None:
+        for a in self.auths:
+            if a["id"] == auth_id:
+                a.update({k: v for k, v in payload.items() if k in ("enabled", "name", "allowedFromDate", "allowedUntilDate")})
+
+    def deliver(self) -> int:
+        """Applique les écritures asynchrones en attente (le 204 de Nuki est suivi de l'application réelle)."""
+        done = 0
+        for kind, payload in self.held:
+            if kind == "put":
+                self._apply_put(payload)
+            else:
+                self._apply_update(payload["_auth_id"], {k: v for k, v in payload.items() if k != "_auth_id"})
+            done += 1
+        self.held.clear()
+        return done
+
+    def delete_outside(self, name: str) -> None:
+        """Supprime une autorisation « depuis l'appli Nuki » (sans passer par l'intégration)."""
+        self.auths = [a for a in self.auths if a.get("name") != name]
+
+    def auth_named(self, name: str) -> dict[str, Any] | None:
+        return next((a for a in self.auths if a.get("name") == name), None)
 
     async def request(self, method: str, path: str, *args: Any, **kwargs: Any) -> Any:
         self.calls.append((method, path))
@@ -54,22 +89,28 @@ class FakeNuki:
                 if self.put_error:
                     from custom_components.nuki_accesxa.api import NukiApiError
                     raise NukiApiError(self.put_error, "boom")
+                for refused, status in self.put_errors:
+                    if payload.get("code") == refused:
+                        from custom_components.nuki_accesxa.api import NukiApiError
+                        raise NukiApiError(status, "code refused")
                 if self.drop_puts:
                     return None
-                self.auths.append({
-                    "id": f"{len(self.auths) + 1:024x}", "authId": 100 + len(self.auths), "type": 13, "enabled": True,
-                    "name": payload.get("name"), "code": payload.get("code"), "lockCount": 0,
-                    "allowedFromDate": payload.get("allowedFromDate"), "allowedUntilDate": payload.get("allowedUntilDate"),
-                })
+                if self.hold:
+                    self.held.append(("put", dict(payload)))
+                    return None
+                self._apply_put(payload)
             elif method == "DELETE":
                 self.auths = [a for a in self.auths if not path.endswith(f"/{a['id']}")]
             elif method == "POST" and path.endswith("/action"):
                 self.actions.append((kwargs.get("payload") or {}).get("action"))
             elif method == "POST" and "/auth/" in path:  # mise à jour d'une autorisation (ex. enabled)
                 auth_id = path.rsplit("/", 1)[-1]
-                for a in self.auths:
-                    if a["id"] == auth_id:
-                        a.update({k: v for k, v in (kwargs.get("payload") or {}).items() if k in ("enabled", "name")})
+                body = dict(kwargs.get("payload") or {})
+                self.update_log.append({"auth_id": auth_id, **body})
+                if self.hold:
+                    self.held.append(("post", {"_auth_id": auth_id, **body}))
+                else:
+                    self._apply_update(auth_id, body)
             return None
         if path == "/smartlock":
             return [smartlock(self.lock_state, self.door_state)]

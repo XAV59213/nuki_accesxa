@@ -284,6 +284,12 @@ create_profile:
       selector:
         entity:
           domain: calendar
+    keep_code:
+      selector:
+        boolean:
+    title_filter:
+      selector:
+        text:
     members:
       selector:
         entity:
@@ -339,6 +345,12 @@ update_profile:
       selector:
         entity:
           domain: calendar
+    keep_code:
+      selector:
+        boolean:
+    title_filter:
+      selector:
+        text:
     members:
       selector:
         entity:

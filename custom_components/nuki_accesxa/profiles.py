@@ -28,6 +28,7 @@ NON_PROFILE_KINDS = ("guest", "temp", "stay_cleaning")  # codes gérés qui ne s
 PROFILE_KINDS: tuple[str, ...] = tuple(k for k in KIND_CODES if k not in NON_PROFILE_KINDS)
 DAYS: tuple[str, ...] = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 LABEL_MAX = 40
+TITLE_FILTER_MAX = 40
 _PERSON_RE = re.compile(r"person\.[a-z0-9_]+")
 DAY_END = 1439  # minutes depuis minuit
 _TOLERANCE = timedelta(minutes=2)
@@ -53,6 +54,13 @@ class Profile:
     members: tuple[str, ...] = ()  # profil Famille : entités person liées (un code par membre)
     notify_member: bool = False  # prévenir le membre sur son téléphone HA (jamais le code)
     turnover: bool = False  # profil « ménage entre deux séjours » (calculé, jamais enregistré)
+    keep_code: bool = False  # profil lié à un calendrier : même code d'un événement à l'autre (désactivé entre deux)
+    title_filter: str = ""  # profil lié à un calendrier : seuls les événements dont le titre contient ce texte comptent
+
+    @property
+    def keeps_code(self) -> bool:
+        """Code fixe : désactivé (jamais supprimé) entre deux événements du calendrier."""
+        return self.keep_code and bool(self.calendar_entity) and not self.turnover
 
     @property
     def mask(self) -> int:
@@ -117,6 +125,17 @@ def _date(value: Any, name: str) -> date | None:
         raise ProfileError(f"{name} must be a date YYYY-MM-DD") from err
 
 
+def clean_title_filter(value: Any) -> str:
+    """Texte du filtre de titre : espaces normalisés, longueur bornée (jamais envoyé à Nuki)."""
+    return " ".join(str(value or "").split())[:TITLE_FILTER_MAX]
+
+
+def title_matches(title_filter: str, summary: Any) -> bool:
+    """Vrai si le titre de l'événement contient le texte du filtre (sans tenir compte de la casse). Filtre vide : tout passe."""
+    needle = clean_title_filter(title_filter).casefold()
+    return not needle or needle in str(summary or "").casefold()
+
+
 def parse_profile(data: dict[str, Any], *, profile_id: str | None = None) -> Profile:
     """Valide un profil (forme stockée ou saisie de formulaire) ; lève ``ProfileError``."""
     kind = data.get("kind")
@@ -148,11 +167,17 @@ def parse_profile(data: dict[str, Any], *, profile_id: str | None = None) -> Pro
         raise ProfileError("members: person.* entities expected")
     if members and kind != "family":
         raise ProfileError("only the Family profile accepts members")
+    calendar = data.get("calendar_entity") or None
+    keep_code = bool(data.get("keep_code", False))
+    title_filter = clean_title_filter(data.get("title_filter"))
+    if (keep_code or title_filter) and not calendar:
+        raise ProfileError("a calendar is required for « keep the same code » and the title filter")
     return Profile(
         id=pid, kind=kind, label=label, weekdays=ordered, time_from=t_from, time_until=t_until,
         date_from=d_from, date_to=d_to, enabled=bool(data.get("enabled", True)),
-        notify=bool(data.get("notify", True)), calendar_entity=data.get("calendar_entity") or None,
+        notify=bool(data.get("notify", True)), calendar_entity=calendar,
         members=tuple(dict.fromkeys(members)), notify_member=bool(data.get("notify_member", False)),
+        keep_code=keep_code, title_filter=title_filter,
     )
 
 
@@ -169,6 +194,7 @@ def profile_to_dict(p: Profile) -> dict[str, Any]:
         "date_to": p.date_to.isoformat() if p.date_to else None,
         "enabled": p.enabled, "notify": p.notify, "calendar_entity": p.calendar_entity,
         "members": list(p.members), "notify_member": p.notify_member,
+        "keep_code": p.keep_code, "title_filter": p.title_filter,
     }
 
 
@@ -232,6 +258,23 @@ def status(
     if frm is not None and now < frm:
         return "scheduled"
     return "active" if present else "pending"
+
+
+def display_status(
+    now: datetime, p: Profile, tz: tzinfo, *, present: bool, disabled: bool = False,
+    window: tuple[datetime, datetime] | None = None, create_days: int = 2,
+) -> str:
+    """Statut affiché. Profil à code fixe : ``waiting`` (en attente du prochain événement, pas de code chez Nuki),
+    ``between`` (code gardé mais désactivé entre deux événements), ``active`` pendant l'événement, ``pending`` tant
+    que Nuki n'a pas réactivé le code. Sinon : le statut de ``status``."""
+    st = status(now, p, tz, present=present, window=window, create_days=create_days)
+    if not p.keeps_code:
+        return st
+    if st in ("scheduled", "expired"):
+        return "between" if present and disabled else "waiting"
+    if st == "active" and disabled:
+        return "pending"
+    return st
 
 
 @dataclass(slots=True)
@@ -333,6 +376,8 @@ def plan_profiles(
         p = slot.profile
         auth = by_key.get(slot.key)
         window = windows.get(p.id) if p.calendar_driven else None
+        if p.keeps_code and p.enabled and p.id not in windows:
+            continue  # calendrier injoignable (fenêtre inconnue) : le code fixe reste tel quel, jamais désactivé « au cas où »
         st = status(now, p, tz, present=auth is not None, window=window, create_days=create_days)
         want = desired(p, prefix, tz, window, slot.key)
         if p.calendar_driven:
@@ -353,7 +398,8 @@ def plan_profiles(
                 except AuthzError:
                     continue
         elif auth is not None:
-            if st == "suspended":
+            if st == "suspended" or p.keeps_code:
+                # profil suspendu, ou code fixe entre deux événements : désactivé chez Nuki, jamais supprimé (le code est gardé)
                 if bool(auth.get("enabled", True)):
                     plan.updates.append(PUpdate(str(auth.get("id")), slot.key, {"enabled": False}))
             else:

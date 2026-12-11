@@ -73,8 +73,8 @@ def _profile(view: dict[str, Any]) -> dict[str, Any]:
     """Vue d'un profil pour les cartes : ni code, ni nom Nuki."""
     return {k: view[k] for k in (
         "id", "kind", "label", "enabled", "status", "weekdays", "time_from", "time_until",
-        "date_from", "date_to", "last_pass", "window", "members",
-    )}
+        "date_from", "date_to", "last_pass", "window", "members", "keep_code", "title_filter",
+    )} | {"calendar": bool(view.get("calendar_entity"))}
 
 
 def _recent(event: dict[str, Any], is_admin: bool) -> dict[str, Any]:

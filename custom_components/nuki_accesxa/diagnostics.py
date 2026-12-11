@@ -17,7 +17,7 @@ TO_REDACT = {
     CONF_TOKEN, CONF_ICAL_URLS, CONF_CALENDAR_ENTITIES, CONF_LOCKS, "smartlock_id", "smartlock_ids",
     "id", "name", "property_id", "property_name", "reservation_key", "code", "notify_service",
     "log_id", "key", "latitude", "longitude", "email", "authId", "auth_id",
-    "address", "location", "label", "members", "member", "member_name", "calendar_entity", "profile_id", "person", "links",
+    "address", "location", "label", "members", "member", "member_name", "calendar_entity", "title_filter", "profile_id", "person", "links",
     "secret", "webhook_secret", "webhookUrl", "url", "ha_id", "nuki_id",
     "actor_name", "fingerprint_names", "email_masked", "account_user_id", "accountUserId", "fingerprints", "profile_key",
     # maison principale : enfants, services de notification, accès à garder, entités de jour off (noms et appareils personnels)

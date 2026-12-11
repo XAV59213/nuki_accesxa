@@ -190,3 +190,126 @@ def test_occurrences_follow_weekdays_and_dates():
     occ = occurrences(p, date(2026, 12, 7), date(2026, 12, 21))
     assert [o["date"] for o in occ] == ["2026-12-10", "2026-12-14", "2026-12-17"]
     assert occ[0]["from"] == "09:00" and occ[0]["until"] == "12:00"
+
+
+# ---------------------------------------------------------------- 0.14.0 : même code entre les événements, filtre de titre
+from custom_components.nuki_accesxa.profiles import clean_title_filter, display_status, title_matches  # noqa: E402
+
+NAME = "NA-AMI-1a2b3c4d"
+
+
+def keep(**kw):
+    return prof(kind="friends", calendar_entity="calendar.voisins", keep_code=True, **kw)
+
+
+def test_keep_code_and_title_filter_need_a_calendar():
+    with pytest.raises(ProfileError, match="calendar is required"):
+        prof(keep_code=True)
+    with pytest.raises(ProfileError, match="calendar is required"):
+        prof(title_filter="Voisins")
+    p = keep(title_filter="  Voisins   Dupont ")
+    assert p.keeps_code and p.title_filter == "Voisins Dupont"
+    assert not prof(calendar_entity="calendar.x", keep_code=False).keeps_code
+
+
+def test_keep_code_roundtrip_and_defaults():
+    p = keep(title_filter="Chat")
+    again = parse_profile(profile_to_dict(p), profile_id=p.id)
+    assert again == p and again.keep_code and again.title_filter == "Chat"
+    old = parse_profile({"kind": "cleaning", "label": "X"}, profile_id="1a2b3c4d")  # profil d'avant la 0.14.0
+    assert old.keep_code is False and old.title_filter == "" and not old.keeps_code
+
+
+def test_title_filter_is_case_insensitive_substring_and_bounded():
+    assert title_matches("", "Anything") and title_matches("   ", None)
+    assert title_matches("voisins", "Garde du chat — VOISINS") and title_matches("VOISINS", "voisins")
+    assert title_matches("Éric", "visite d'éric") and not title_matches("voisins", "Baby-sitter")
+    assert not title_matches("voisins", None)
+    assert len(clean_title_filter("x" * 200)) == 40
+
+
+def test_keep_code_between_events_disables_instead_of_deleting():
+    p = keep()
+    a = auth(NAME)  # code actif d'un événement passé
+    for window in (None, (NOW + timedelta(days=10), NOW + timedelta(days=12))):  # aucun événement / événement trop lointain
+        pl = plan(expand(p), [a], windows={p.id: window})
+        assert pl.deletes == [] and pl.creates == []
+        assert [(u.auth_id, u.payload) for u in pl.updates] == [(a["id"], {"enabled": False})]
+    # déjà désactivé : plus rien à faire (aucune écriture à chaque cycle)
+    pl = plan(expand(p), [auth(NAME, enabled=False)], windows={p.id: None})
+    assert pl.deletes == [] and pl.creates == [] and pl.updates == []
+    # sans code chez Nuki : rien n'est créé tant que l'événement n'est pas proche
+    assert plan(expand(p), [], windows={p.id: None}).creates == []
+
+
+def test_keep_code_reenables_with_the_dates_of_the_next_event():
+    p = keep()
+    start, end = NOW + timedelta(hours=30), NOW + timedelta(hours=40)  # dans la fenêtre de 2 jours avant l'événement
+    old = auth(NAME, enabled=False, allowedFromDate=to_nuki_date(NOW - timedelta(days=30)),
+               allowedUntilDate=to_nuki_date(NOW - timedelta(days=28)))
+    pl = plan(expand(p), [old], windows={p.id: (start, end)})
+    assert pl.deletes == [] and pl.creates == []
+    (u,) = pl.updates
+    assert u.payload["enabled"] is True and u.payload["allowedFromDate"] == to_nuki_date(start)
+    assert u.payload["allowedUntilDate"] == to_nuki_date(end)
+
+
+def test_keep_code_recreates_a_missing_authorization_when_due():
+    p = keep()
+    pl = plan(expand(p), [], windows={p.id: (NOW - timedelta(hours=1), NOW + timedelta(hours=5))})
+    assert [c.want.name for c in pl.creates] == [NAME] and pl.updates == [] and pl.deletes == []
+
+
+def test_keep_code_unknown_window_changes_nothing():
+    p = keep()
+    assert plan(expand(p), [auth(NAME)], windows={}).updates == []  # calendrier injoignable : on ne coupe pas le code
+    assert plan(expand(p), [auth(NAME)], windows={}).deletes == []
+    off = parse_profile({**profile_to_dict(p), "enabled": False}, profile_id=p.id)
+    assert [u.payload for u in plan(expand(off), [auth(NAME)], windows={}).updates] == [{"enabled": False}]
+
+
+def test_keep_code_never_reenables_a_finished_event():
+    p = keep()
+    gone = (NOW - timedelta(days=2), NOW - timedelta(hours=1))  # fenêtre périmée (calendrier injoignable depuis)
+    pl = plan(expand(p), [auth(NAME)], windows={p.id: gone})
+    assert [u.payload for u in pl.updates] == [{"enabled": False}] and pl.deletes == []
+    assert plan(expand(p), [auth(NAME, enabled=False)], windows={p.id: gone}).updates == []
+
+
+def test_keep_code_suspended_profile_stays_disabled_even_during_an_event():
+    p = parse_profile({**profile_to_dict(keep()), "enabled": False}, profile_id="1a2b3c4d")  # ex. mode vacances (superposé)
+    live = (NOW - timedelta(hours=1), NOW + timedelta(hours=5))
+    pl = plan(expand(p), [auth(NAME)], windows={p.id: live})
+    assert [u.payload for u in pl.updates] == [{"enabled": False}] and pl.deletes == [] and pl.creates == []
+    assert plan(expand(p), [auth(NAME, enabled=False)], windows={p.id: live}).updates == []
+
+
+def test_without_keep_code_the_code_is_still_deleted_between_events():
+    p = prof(calendar_entity="calendar.menage")
+    assert [d.reason for d in plan(expand(p), [auth("NA-MEN-1a2b3c4d")], windows={p.id: None}).deletes] == ["no_window"]
+
+
+def test_turnover_profile_ignores_keep_code():
+    p = parse_profile({**profile_to_dict(keep())}, profile_id="1a2b3c4d")
+    from dataclasses import replace
+    t = replace(p, turnover=True)
+    assert not t.keeps_code
+
+
+def test_display_status_of_a_kept_code():
+    p = keep()
+    live = (NOW - timedelta(hours=1), NOW + timedelta(hours=5))
+    far = (NOW + timedelta(days=9), NOW + timedelta(days=10))
+    ds = lambda **kw: display_status(NOW, p, TZ, create_days=2, **kw)  # noqa: E731
+    assert ds(present=False, window=None) == "waiting"  # jamais créé : en attente du prochain événement
+    assert ds(present=False, window=far) == "waiting"
+    assert ds(present=True, disabled=True, window=far) == "between"  # code gardé, désactivé entre deux événements
+    assert ds(present=True, disabled=True, window=None) == "between"
+    assert ds(present=True, disabled=False, window=live) == "active"
+    assert ds(present=True, disabled=True, window=live) == "pending"  # réactivation en cours chez Nuki
+    assert ds(present=False, window=live) == "pending"
+    off = parse_profile({**profile_to_dict(p), "enabled": False}, profile_id=p.id)
+    assert display_status(NOW, off, TZ, present=True, disabled=True, window=live) == "suspended"
+    # un profil sans code fixe garde ses statuts d'avant
+    plain = prof(calendar_entity="calendar.menage")
+    assert display_status(NOW, plain, TZ, present=False, window=None) == "scheduled"

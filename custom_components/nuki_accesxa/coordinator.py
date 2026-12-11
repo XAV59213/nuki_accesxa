@@ -22,7 +22,7 @@ from .activity import code_status
 from .alerts import ATTEMPT_KEEP, count_in_window, crossed_threshold, invalid_method, last_method, merge_attempts, new_unmanaged_auths, unmanaged_event_payload
 from .authz import AuthzError, UnmanagedAuthError, build_update_payload, is_managed, require_confirmation, summarize_auths, summarize_users
 from .cleaning import current_window as turnover_current, parse_settings as parse_turnover, turnover_windows
-from .codes import KIND_CODES, generate_code, managed_name, parse_managed_name, reservation_key
+from .codes import KIND_CODES, generate_code, is_valid_code, managed_name, parse_managed_name, reservation_key
 from .imported import (
     auth_id_of, build_imported, drop_protected, imported_id, imported_uses, is_duplicate, normalize_adoption,
     protected_ids,
@@ -57,8 +57,8 @@ from .ical import Reservation
 from .location import location_info
 from .messages import category_label, short_date, tr
 from .profiles import (
-    PROFILE_KINDS, Profile, Slot, desired, expand, load_profiles, new_profile_id, parse_profile, plan_profiles,
-    profile_to_dict, status as profile_status,
+    PROFILE_KINDS, Profile, Slot, desired, display_status, expand, load_profiles, new_profile_id, parse_profile, plan_profiles,
+    profile_to_dict, title_matches,
 )
 from .repairs import async_clear_issue, async_raise_issue
 from .reservations import async_fetch_reservations, parse_time
@@ -612,7 +612,6 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
                 continue
             if not p.calendar_entity:
                 continue
-            out[p.id] = None
             try:
                 resp = await self.hass.services.async_call(
                     "calendar", "get_events",
@@ -621,9 +620,14 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
                     blocking=True, return_response=True,
                 )
             except HomeAssistantError:
+                # Calendrier injoignable : on garde la dernière fenêtre connue (un code fixe n'est jamais désactivé « au cas où »).
+                if not p.keeps_code:
+                    out[p.id] = None
                 continue
             best: tuple[datetime, datetime] | None = None
             for ev in (resp or {}).get(p.calendar_entity, {}).get("events", []):
+                if not title_matches(p.title_filter, ev.get("summary")):
+                    continue  # un autre profil (ou personne) : l'événement ne concerne pas ce profil
                 s_raw, e_raw = str(ev["start"]), str(ev["end"])
                 s_dt = dt_util.parse_datetime(s_raw)
                 e_dt = dt_util.parse_datetime(e_raw)
@@ -668,13 +672,33 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
                 )
             if not (plan.creates or plan.updates or plan.deletes):
                 continue
-            await self._execute_profiles(lock, prop, state, plan, used)
+            await self._execute_profiles(lock, prop, state, plan, used, auths_by_lock)
             await asyncio.sleep(API_PAUSE)
             auths_by_lock[lock] = await self.api.async_get_auths(lock)
             state.keypad_counts[lock] = len(keypad_auths(auths_by_lock[lock]))
         state.profiles = self._profile_view(now, prop, {k: v for k, v in auths_by_lock.items() if k in devices})
 
-    async def _execute_profiles(self, lock: str, prop: dict[str, Any], state: PropertyState, plan: Any, used: set[Any]) -> None:
+    @staticmethod
+    def _codes_of_others(auths_by_lock: dict[str, list[dict[str, Any]]], name: str) -> set[Any]:
+        """Codes Keypad portés par d'autres autorisations que ``name`` (sur toutes les serrures connues)."""
+        taken: set[Any] = set()
+        for auths in auths_by_lock.values():
+            taken |= used_keypad_codes([a for a in keypad_auths(auths) if a.get("name") != name])
+        return taken
+
+    async def _put_profile_code(self, lock: str, c: Any, code: int) -> None:
+        w = c.want
+        await self.api.async_create_keypad_code(
+            lock, name=w.name, code=code,
+            allowed_from=to_nuki_date(w.frm) if w.frm else None,
+            allowed_until=to_nuki_date(w.until) if w.until else None,
+            allowed_weekdays=w.weekdays, allowed_from_time=w.time_from, allowed_until_time=w.time_until,
+        )
+
+    async def _execute_profiles(
+        self, lock: str, prop: dict[str, Any], state: PropertyState, plan: Any, used: set[Any],
+        auths_by_lock: dict[str, list[dict[str, Any]]] | None = None,
+    ) -> None:
         pid = state.property_id
         for d in plan.deletes:
             await self.api.async_delete_auth(lock, d.auth_id)
@@ -689,18 +713,36 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
         for c in plan.creates:
             skey = f"{pid}:{c.key}"
             code = self._stored["codes"].get(skey)
+            w = c.want
+            reused = code is not None
+            if reused:
+                # Code gardé (profil à code fixe, ou reconstruction) : on le réutilise s'il est encore valable et libre chez Nuki.
+                taken = self._codes_of_others(auths_by_lock, w.name) if auths_by_lock is not None else set()
+                if not is_valid_code(code) or str(code) in {str(x) for x in taken}:
+                    _LOGGER.warning(
+                        "Profile %s: the kept Keypad code cannot be reused (invalid or already used by another authorization); "
+                        "a new code is generated", c.profile_id or c.key)
+                    code, reused = None, False
             if code is None:
                 code = generate_code(used)
                 self._stored["codes"][skey] = code  # persistant AVANT l'appel API
                 await self._save()
             used.add(code)
-            w = c.want
-            await self.api.async_create_keypad_code(
-                lock, name=w.name, code=code,
-                allowed_from=to_nuki_date(w.frm) if w.frm else None,
-                allowed_until=to_nuki_date(w.until) if w.until else None,
-                allowed_weekdays=w.weekdays, allowed_from_time=w.time_from, allowed_until_time=w.time_until,
-            )
+            try:
+                await self._put_profile_code(lock, c, code)
+            except NukiApiError as err:
+                if not reused or err.status not in (400, 409, 422):
+                    raise
+                _LOGGER.warning(
+                    "Profile %s: Nuki refused the kept Keypad code (HTTP %s); a new code is generated", c.profile_id or c.key, err.status)
+                code = generate_code(used)
+                self._stored["codes"][skey] = code
+                await self._save()
+                used.add(code)
+                await self._put_profile_code(lock, c, code)
+            else:
+                if reused:
+                    _LOGGER.info("Profile %s: Keypad code created with its kept code (same code as before)", c.profile_id or c.key)
             appeared = await self.api.async_wait_for_auth(
                 lock, name=w.name, present=True, timeout=AUTH_PROPAGATION_TIMEOUT, interval=AUTH_PROPAGATION_INTERVAL)
             pending = self._stored.setdefault("pending", {})
@@ -736,8 +778,11 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
                 name = desired(p, settings.prefix, tz, window, slot.key).name
                 per_lock = []
                 for lock, auths in auths_by_lock.items():
-                    present = any(a.get("name") == name for a in keypad_auths(auths)) or f"{lock}:{name}" in pending
-                    per_lock.append(profile_status(now, p, tz, present=present, window=window, create_days=settings.create_days_before))
+                    found = next((a for a in keypad_auths(auths) if a.get("name") == name), None)
+                    present = found is not None or f"{lock}:{name}" in pending
+                    disabled = found is not None and not bool(found.get("enabled", True))
+                    per_lock.append(display_status(
+                        now, p, tz, present=present, disabled=disabled, window=window, create_days=settings.create_days_before))
                 st = "pending" if "pending" in per_lock else (per_lock[0] if per_lock else "scheduled")
                 statuses.append(st)
                 members.append({
@@ -752,7 +797,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
                 "weekdays": list(p.weekdays), "time_from": profile_to_dict(p)["time_from"], "time_until": profile_to_dict(p)["time_until"],
                 "date_from": p.date_from.isoformat() if p.date_from else None, "date_to": p.date_to.isoformat() if p.date_to else None,
                 "calendar_entity": p.calendar_entity, "notify": p.notify, "notify_member": p.notify_member,
-                "turnover": p.turnover,
+                "turnover": p.turnover, "keep_code": p.keeps_code, "title_filter": p.title_filter,
                 "window": [window[0].isoformat(), window[1].isoformat()] if window else None,
                 "members": members if p.members else [], "last_pass": max(passes) if passes else None,
             })
@@ -1178,7 +1223,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
         prop = self.prop_by_id(property_id)
         if prop is None:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="unknown_property")
-        profiles = self.profiles_of(prop)
+        profiles = self.profiles_of(prop, effective=False)  # la configuration, sans la suspension du mode vacances
         existing = next((p for p in profiles if p.id == profile_id), None) if profile_id else None
         if profile_id and existing is None:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="profile_not_found")
@@ -1191,7 +1236,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
 
     async def async_delete_profile(self, property_id: str, profile_id: str) -> None:
         prop = self.prop_by_id(property_id)
-        profiles = self.profiles_of(prop) if prop else []
+        profiles = self.profiles_of(prop, effective=False) if prop else []
         if not any(p.id == profile_id for p in profiles):
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="profile_not_found")
         await self._write_profiles(property_id, [p for p in profiles if p.id != profile_id])

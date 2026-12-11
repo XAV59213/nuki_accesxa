@@ -246,7 +246,9 @@
           "calendar_entity": "Schedule from a calendar (optional)",
           "members": "Linked people (family only)",
           "notify": "Notify on each passage",
-          "notify_member": "Also notify the person on their phone"
+          "notify_member": "Also notify the person on their phone",
+          "keep_code": "Keep the same code between events",
+          "title_filter": "Event title filter (optional)"
         },
         "data_description": {
           "kind": "Short type used in the Nuki code name (NA-MEN-…, NA-MED-…). No personal name is ever sent to Nuki.",
@@ -257,7 +259,9 @@
           "date_to": "The code is deleted after this date.",
           "calendar_entity": "Use the current or next event of this Home Assistant calendar as the access window.",
           "members": "Each person gets their own code; passages are attributed to them locally.",
-          "notify_member": "Uses notify.mobile_app_* deduced from the person when it exists."
+          "notify_member": "Uses notify.mobile_app_* deduced from the person when it exists.",
+          "keep_code": "Needs a calendar. With no event, the Keypad code is disabled at Nuki (never deleted) and kept in Home Assistant; for the next event it is re-enabled with the same code and that event's dates. Useful for neighbours or regular visitors. It still counts toward the 200-code limit.",
+          "title_filter": "Needs a calendar. Only events whose title contains this word or text (upper/lower case ignored) are used, so one shared calendar can serve several profiles. Empty = every event."
         }
       },
       "edit_profile": {
@@ -281,7 +285,9 @@
           "members": "Linked people (family only)",
           "notify": "Notify on each passage",
           "notify_member": "Also notify the person on their phone",
-          "enabled": "Active (uncheck to suspend)"
+          "enabled": "Active (uncheck to suspend)",
+          "keep_code": "Keep the same code between events",
+          "title_filter": "Event title filter (optional)"
         },
         "data_description": {
           "kind": "Short type used in the Nuki code name (NA-MEN-…, NA-MED-…). No personal name is ever sent to Nuki.",
@@ -293,7 +299,9 @@
           "calendar_entity": "Use the current or next event of this Home Assistant calendar as the access window.",
           "members": "Each person gets their own code; passages are attributed to them locally.",
           "notify_member": "Uses notify.mobile_app_* deduced from the person when it exists.",
-          "enabled": "Suspending sets enabled=false at Nuki and keeps the code for resuming."
+          "enabled": "Suspending sets enabled=false at Nuki and keeps the code for resuming.",
+          "keep_code": "Needs a calendar. With no event, the Keypad code is disabled at Nuki (never deleted) and kept in Home Assistant; for the next event it is re-enabled with the same code and that event's dates. Useful for neighbours or regular visitors. It still counts toward the 200-code limit.",
+          "title_filter": "Needs a calendar. Only events whose title contains this word or text (upper/lower case ignored) are used, so one shared calendar can serve several profiles. Empty = every event."
         }
       },
       "remove_profile": {
@@ -580,7 +588,8 @@
       "cleaner_turnover_conflict": "'Cleaning between stays' is on for this rental: turn it off first (one code per stay or one recurring profile code, not both).",
       "turnover_cleaner_conflict": "The cleaning code per stay is on for this rental: turn it off first.",
       "cleaner_hours_invalid": "The default length cannot exceed the maximum length.",
-      "welcome_unknown_placeholder": "Unknown field in the template (use only the listed fields, e.g. {prenom})."
+      "welcome_unknown_placeholder": "Unknown field in the template (use only the listed fields, e.g. {prenom}).",
+      "calendar_required": "« Keep the same code » and the title filter need a calendar: choose one."
     },
     "abort": {
       "no_property": "Add a property first.",
@@ -743,7 +752,9 @@
           "pending": "Pending (propagation)",
           "scheduled": "Scheduled",
           "suspended": "Suspended",
-          "expired": "Expired"
+          "expired": "Expired",
+          "waiting": "Waiting for the next event",
+          "between": "Suspended between events"
         }
       },
       "auth_app": {
@@ -1167,6 +1178,14 @@
         "notify_member": {
           "name": "Also notify the person on their phone",
           "description": "Uses notify.mobile_app_* deduced from the person when it exists."
+        },
+        "keep_code": {
+          "name": "Keep the same code between events",
+          "description": "Keeps the same Keypad code between events: disabled (not deleted) when there is no event, re-enabled with the same code for the next one. Needs a calendar."
+        },
+        "title_filter": {
+          "name": "Event title filter (optional)",
+          "description": "Only events whose title contains this text (case-insensitive) are used. Needs a calendar. Empty text removes the filter."
         }
       }
     },
@@ -1229,6 +1248,14 @@
         "notify_member": {
           "name": "Also notify the person on their phone",
           "description": "Uses notify.mobile_app_* deduced from the person when it exists."
+        },
+        "keep_code": {
+          "name": "Keep the same code between events",
+          "description": "Keeps the same Keypad code between events: disabled (not deleted) when there is no event, re-enabled with the same code for the next one. Needs a calendar."
+        },
+        "title_filter": {
+          "name": "Event title filter (optional)",
+          "description": "Only events whose title contains this text (case-insensitive) are used. Needs a calendar. Empty text removes the filter."
         }
       }
     },

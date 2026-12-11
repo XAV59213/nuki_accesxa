@@ -188,6 +188,8 @@ def _profile_schema(
         vol.Optional("date_to", description={"suggested_value": d.get("date_to")}): selector.DateSelector(),
         vol.Optional("calendar_entity", description={"suggested_value": d.get("calendar_entity")}): selector.EntitySelector(
             selector.EntitySelectorConfig(domain="calendar")),
+        vol.Required("keep_code", default=d.get("keep_code", False)): bool,
+        vol.Optional("title_filter", description={"suggested_value": d.get("title_filter") or ""}): selector.TextSelector(),
         vol.Optional("members", description={"suggested_value": d.get("members") or []}): selector.EntitySelector(
             selector.EntitySelectorConfig(domain="person", multiple=True)),
         vol.Required("notify", default=d.get("notify", True)): bool,
@@ -203,7 +205,10 @@ def _t(value: str) -> str:
 
 
 def _profile_error(err: ProfileError) -> str:
-    return "members_family_only" if "only the Family profile" in str(err) else "invalid_profile"
+    text = str(err)
+    if "only the Family profile" in text:
+        return "members_family_only"
+    return "calendar_required" if "a calendar is required" in text else "invalid_profile"
 
 
 async def _fetch_locks(hass: HomeAssistant, token: str) -> dict[str, str]:

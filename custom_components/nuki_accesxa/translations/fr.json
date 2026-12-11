@@ -246,7 +246,9 @@
           "calendar_entity": "Planifier depuis un calendrier (optionnel)",
           "members": "Personnes liées (famille uniquement)",
           "notify": "Notifier à chaque passage",
-          "notify_member": "Notifier aussi la personne sur son téléphone"
+          "notify_member": "Notifier aussi la personne sur son téléphone",
+          "keep_code": "Garder le même code entre les événements",
+          "title_filter": "Filtre sur le titre de l'événement (optionnel)"
         },
         "data_description": {
           "kind": "Type court utilisé dans le nom du code Nuki (NA-MEN-…, NA-MED-…). Aucun nom de personne n'est envoyé à Nuki.",
@@ -257,7 +259,9 @@
           "date_to": "Le code est supprimé après cette date.",
           "calendar_entity": "Utilise l'événement en cours ou le prochain de ce calendrier Home Assistant comme fenêtre d'accès.",
           "members": "Chaque personne a son propre code ; les passages lui sont attribués localement.",
-          "notify_member": "Utilise notify.mobile_app_* déduit de la personne s'il existe."
+          "notify_member": "Utilise notify.mobile_app_* déduit de la personne s'il existe.",
+          "keep_code": "Demande un calendrier. Sans événement, le code Keypad est désactivé chez Nuki (jamais supprimé) et gardé dans Home Assistant ; pour l'événement suivant il est réactivé avec le même code et les dates de cet événement. Pratique pour des voisins ou des visiteurs réguliers. Il compte toujours dans la limite de 200 codes.",
+          "title_filter": "Demande un calendrier. Seuls les événements dont le titre contient ce mot ou ce texte (majuscules et minuscules ignorées) sont pris en compte : un même calendrier partagé peut ainsi servir plusieurs profils. Vide = tous les événements."
         }
       },
       "edit_profile": {
@@ -281,7 +285,9 @@
           "members": "Personnes liées (famille uniquement)",
           "notify": "Notifier à chaque passage",
           "notify_member": "Notifier aussi la personne sur son téléphone",
-          "enabled": "Actif (décocher pour suspendre)"
+          "enabled": "Actif (décocher pour suspendre)",
+          "keep_code": "Garder le même code entre les événements",
+          "title_filter": "Filtre sur le titre de l'événement (optionnel)"
         },
         "data_description": {
           "kind": "Type court utilisé dans le nom du code Nuki (NA-MEN-…, NA-MED-…). Aucun nom de personne n'est envoyé à Nuki.",
@@ -293,7 +299,9 @@
           "calendar_entity": "Utilise l'événement en cours ou le prochain de ce calendrier Home Assistant comme fenêtre d'accès.",
           "members": "Chaque personne a son propre code ; les passages lui sont attribués localement.",
           "notify_member": "Utilise notify.mobile_app_* déduit de la personne s'il existe.",
-          "enabled": "La suspension met enabled=false chez Nuki et conserve le code pour la reprise."
+          "enabled": "La suspension met enabled=false chez Nuki et conserve le code pour la reprise.",
+          "keep_code": "Demande un calendrier. Sans événement, le code Keypad est désactivé chez Nuki (jamais supprimé) et gardé dans Home Assistant ; pour l'événement suivant il est réactivé avec le même code et les dates de cet événement. Pratique pour des voisins ou des visiteurs réguliers. Il compte toujours dans la limite de 200 codes.",
+          "title_filter": "Demande un calendrier. Seuls les événements dont le titre contient ce mot ou ce texte (majuscules et minuscules ignorées) sont pris en compte : un même calendrier partagé peut ainsi servir plusieurs profils. Vide = tous les événements."
         }
       },
       "remove_profile": {
@@ -580,7 +588,8 @@
       "cleaner_turnover_conflict": "« Ménage entre séjours » est actif pour cette location : désactivez-le d'abord (un code par séjour ou un code de profil récurrent, pas les deux).",
       "turnover_cleaner_conflict": "Le code ménage par séjour est actif pour cette location : désactivez-le d'abord.",
       "cleaner_hours_invalid": "La durée par défaut ne peut pas dépasser la durée maximale.",
-      "welcome_unknown_placeholder": "Marqueur inconnu dans le modèle (utilisez seulement ceux de la liste, par exemple {prenom})."
+      "welcome_unknown_placeholder": "Marqueur inconnu dans le modèle (utilisez seulement ceux de la liste, par exemple {prenom}).",
+      "calendar_required": "« Garder le même code » et le filtre de titre demandent un calendrier : choisissez-en un."
     },
     "abort": {
       "no_property": "Ajoutez d'abord un logement.",
@@ -743,7 +752,9 @@
           "pending": "En attente (propagation)",
           "scheduled": "Planifié",
           "suspended": "Suspendu",
-          "expired": "Expiré"
+          "expired": "Expiré",
+          "waiting": "En attente du prochain événement",
+          "between": "Suspendu entre les événements"
         }
       },
       "auth_app": {
@@ -1167,6 +1178,14 @@
         "notify_member": {
           "name": "Notifier aussi la personne sur son téléphone",
           "description": "Utilise notify.mobile_app_* déduit de la personne s'il existe."
+        },
+        "keep_code": {
+          "name": "Garder le même code entre les événements",
+          "description": "Garde le même code Keypad d'un événement à l'autre : désactivé (jamais supprimé) sans événement, réactivé avec le même code pour le suivant. Demande un calendrier."
+        },
+        "title_filter": {
+          "name": "Filtre sur le titre de l'événement (optionnel)",
+          "description": "Seuls les événements dont le titre contient ce texte (sans tenir compte de la casse) sont pris en compte. Demande un calendrier. Un texte vide retire le filtre."
         }
       }
     },
@@ -1229,6 +1248,14 @@
         "notify_member": {
           "name": "Notifier aussi la personne sur son téléphone",
           "description": "Utilise notify.mobile_app_* déduit de la personne s'il existe."
+        },
+        "keep_code": {
+          "name": "Garder le même code entre les événements",
+          "description": "Garde le même code Keypad d'un événement à l'autre : désactivé (jamais supprimé) sans événement, réactivé avec le même code pour le suivant. Demande un calendrier."
+        },
+        "title_filter": {
+          "name": "Filtre sur le titre de l'événement (optionnel)",
+          "description": "Seuls les événements dont le titre contient ce texte (sans tenir compte de la casse) sont pris en compte. Demande un calendrier. Un texte vide retire le filtre."
         }
       }
     },
