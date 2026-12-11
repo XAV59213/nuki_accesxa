@@ -1,14 +1,14 @@
 """Phrases courtes pour Assist / la voix (module pur, sans dépendance Home Assistant).
 
 Aucun code, aucun nom : état de la serrure, occupation, nombre d'accès par catégorie.
-Langues : français, anglais, allemand, italien (repli : anglais).
+Langues : français, anglais, allemand, italien, néerlandais (repli : anglais).
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-LANGS = ("fr", "en", "de", "it")
+LANGS = ("fr", "en", "de", "it", "nl")
 
 _LS = {
     "fr": {"locked": "verrouillée", "unlocked": "déverrouillée", "unlatched": "ouverte", "unlocking": "en cours de déverrouillage",
@@ -19,12 +19,15 @@ _LS = {
            "locking": "wird verriegelt", "motor_blocked": "blockiert", "uncalibrated": "nicht kalibriert"},
     "it": {"locked": "bloccata", "unlocked": "sbloccata", "unlatched": "aperta", "unlocking": "sblocco in corso",
            "locking": "blocco in corso", "motor_blocked": "bloccata dal motore", "uncalibrated": "non calibrata"},
+    "nl": {"locked": "vergrendeld", "unlocked": "ontgrendeld", "unlatched": "open", "unlocking": "wordt ontgrendeld",
+           "locking": "wordt vergrendeld", "motor_blocked": "motor geblokkeerd", "uncalibrated": "niet gekalibreerd"},
 }
 _DOOR = {
     "fr": {"closed": "porte fermée", "opened": "porte ouverte"},
     "en": {"closed": "door closed", "opened": "door open"},
     "de": {"closed": "Tür geschlossen", "opened": "Tür offen"},
     "it": {"closed": "porta chiusa", "opened": "porta aperta"},
+    "nl": {"closed": "deur dicht", "opened": "deur open"},
 }
 # Gabarits : {ls} état de la serrure, {door} état de la porte, {battery} libellé « batterie ».
 _HEAD = {
@@ -33,6 +36,7 @@ _HEAD = {
     "de": ("Schloss {ls}", "Schlosszustand unbekannt", "Batterie", "Batterie kritisch", "Schloss offline.", "Keypad-Batterie kritisch."),
     "it": ("Serratura {ls}", "Stato della serratura sconosciuto", "batteria", "batteria critica", "Serratura offline.",
            "Batteria del Keypad critica."),
+    "nl": ("Slot {ls}", "Slotstatus onbekend", "batterij", "batterij kritiek", "Slot offline.", "Keypad-batterij kritiek."),
 }
 _OCC = {
     "fr": {"occupied": "Logement occupé.", "vacant": "Logement vide.", "arrival_today": "Arrivée aujourd'hui.",
@@ -43,6 +47,8 @@ _OCC = {
            "departure_today": "Abreise heute."},
     "it": {"occupied": "Alloggio occupato.", "vacant": "Alloggio libero.", "arrival_today": "Arrivo oggi.",
            "departure_today": "Partenza oggi."},
+    "nl": {"occupied": "Accommodatie bezet.", "vacant": "Accommodatie vrij.", "arrival_today": "Aankomst vandaag.",
+           "departure_today": "Vertrek vandaag."},
 }
 _COUNTS = {
     "fr": {"app": ("compte de l'appli", "comptes de l'appli"), "keypad_code": ("code Keypad", "codes Keypad"),
@@ -53,12 +59,14 @@ _COUNTS = {
            "fingerprint": ("Fingerabdruck", "Fingerabdrücke")},
     "it": {"app": ("account dell'app", "account dell'app"), "keypad_code": ("codice Keypad", "codici Keypad"),
            "fingerprint": ("impronta digitale", "impronte digitali")},
+    "nl": {"app": ("app-account", "app-accounts"), "keypad_code": ("Keypad-code", "Keypad-codes"),
+           "fingerprint": ("vingerafdruk", "vingerafdrukken")},
 }
 
 
 def _plural(lang: str, n: int, forms: tuple[str, str]) -> str:
     one, many = forms
-    # français et anglais (comportement historique) : 0 et 1 au singulier ; allemand et italien : seul 1 au singulier
+    # français et anglais (comportement historique) : 0 et 1 au singulier ; allemand, italien et néerlandais : seul 1 au singulier
     singular = n <= 1 if lang in ("fr", "en") else n == 1
     return f"{n} {one if singular else many}"
 

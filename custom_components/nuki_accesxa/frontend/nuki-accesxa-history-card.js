@@ -75,15 +75,39 @@ const NAH_I18N = {
     filter: "Filtri",
     ed: { title: "Titolo", property: "Alloggio", profile: "Profilo", language: "Lingua", auto: "Automatico", limit: "Numero di passaggi", all: "Tutti" }
   },
+  nl: {
+    title: "Toegangsgeschiedenis",
+    loading: "Laden…",
+    error: "Fout",
+    empty: "Geen doorgang vastgelegd.",
+    all_profiles: "Alle profielen",
+    all_methods: "Alle methoden",
+    all_period: "Alle datums",
+    today: "Vandaag",
+    week: "Laatste 7 dagen",
+    month: "Laatste 30 dagen",
+    method: { keypad_code: "Keypad-code", fingerprint: "Vingerafdruk", app: "App", tap_to_unlock: "Tap to Unlock", fob: "Fob", badge: "NFC-tag", door: "Deur", button: "Knop", unknown: "Onbekend" },
+    kind: { cleaning: "Schoonmaak", doctor: "Arts", nurse: "Verpleegkundige", guardian: "Conciërge", friends: "Vrienden", family: "Familie", custom: "Aangepast" },
+    actor: { profile_code: "code van een toegangsprofiel", fingerprint: "vingerafdruk", keypad_code: "Keypad-code", app: "app", fob: "fob", button: "knop" },
+    door_action: { door_opened: "Deur geopend", door_closed: "Deur gesloten", door_ajar: "Deur open gelaten", door_status_mismatch: "Afwijkende deurstatus", fob_used: "Fob", ring: "Deurbel (Opener)" },
+    ring_suppressed: "deurbel gedempt",
+    turnover: "Schoonmaak tussen verblijven",
+    photo: "Foto van binnenkomst",
+    close: "Sluiten",
+    no_member: "Bezoeker",
+    passages: "doorgang(en)",
+    filter: "Filters",
+    ed: { title: "Titel", property: "Accommodatie", profile: "Profiel", language: "Taal", auto: "Automatisch", limit: "Aantal doorgangen", all: "Alle" }
+  },
 };
 const nahEsc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 function nahLang(hass, cfg) {
   const l = (cfg && cfg.language) || (hass && (hass.locale?.language || hass.language)) || "en";
   const s = String(l).toLowerCase().slice(0, 2);
-  return s === "fr" || s === "de" || s === "it" ? s : "en";
+  return s === "fr" || s === "de" || s === "it" || s === "nl" ? s : "en";
 }
 /* Format des dates : langue de l'interface Home Assistant (hass.locale.language, ex. « fr », « en-GB ») ou « language » de la carte,
- * et préférence 12 h / 24 h de l'utilisateur (hass.locale.time_format). Le dictionnaire de textes couvre fr / en / de / it (repli : en). */
+ * et préférence 12 h / 24 h de l'utilisateur (hass.locale.time_format). Le dictionnaire de textes couvre fr / en / de / it / nl (repli : en). */
 const nahLocale = (hass, cfg) => (cfg && cfg.language) || (hass && (hass.locale?.language || hass.language)) || "en";
 const nahDt = (hass, o) => { const tf = hass && hass.locale && hass.locale.time_format; return tf === "12" ? { ...o, hourCycle: "h12" } : tf === "24" ? { ...o, hourCycle: "h23" } : o; };
 
@@ -259,7 +283,7 @@ class NukiAccesXaHistoryCardEditor extends HTMLElement {
       { name: "property", selector: { select: { options: [{ value: "", label: t.auto }, ...props], mode: "dropdown" } } },
       { name: "profile", selector: { select: { options: [{ value: "all", label: t.all }, ...profs], mode: "dropdown" } } },
       { name: "limit", selector: { number: { min: 5, max: 200, mode: "box" } } },
-      { name: "language", selector: { select: { options: [{ value: "", label: t.auto }, { value: "fr", label: "Français" }, { value: "en", label: "English" }, { value: "de", label: "Deutsch" }, { value: "it", label: "Italiano" }], mode: "dropdown" } } },
+      { name: "language", selector: { select: { options: [{ value: "", label: t.auto }, { value: "fr", label: "Français" }, { value: "en", label: "English" }, { value: "de", label: "Deutsch" }, { value: "it", label: "Italiano" }, { value: "nl", label: "Nederlands" }], mode: "dropdown" } } },
     ];
     if (!this._form) {
       this._form = document.createElement("ha-form");

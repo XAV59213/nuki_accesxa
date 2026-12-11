@@ -6,6 +6,7 @@ const NAM_ED = {
   en: { title: "Title", properties: "Properties (empty = all)", show_persons: "Family positions", show_links: "Google Maps / Waze / Apple Maps links", zoom: "Maximum zoom", height: "Height (px)", language: "Language", auto: "Automatic" },
   de: { title: "Titel", properties: "Unterkünfte (leer = alle)", show_persons: "Positionen der Familie", show_links: "Links zu Google Maps / Waze / Apple Karten", zoom: "Maximaler Zoom", height: "Höhe (px)", language: "Sprache", auto: "Automatisch" },
   it: { title: "Titolo", properties: "Alloggi (vuoto = tutti)", show_persons: "Posizioni della famiglia", show_links: "Link a Google Maps / Waze / Apple Maps", zoom: "Zoom massimo", height: "Altezza (px)", language: "Lingua", auto: "Automatico" },
+  nl: { title: "Titel", properties: "Accommodaties (leeg = alle)", show_persons: "Posities van de familie", show_links: "Links naar Google Maps / Waze / Apple Kaarten", zoom: "Maximale zoom", height: "Hoogte (px)", language: "Taal", auto: "Automatisch" },
 };
 
 class NukiAccesXaMapCard extends HTMLElement {
@@ -75,7 +76,7 @@ class NukiAccesXaMapCardEditor extends HTMLElement {
   }
   _render() {
     if (!this._config) return;
-    const l = (() => { const s = String(this._config.language || this._hass?.locale?.language || "en").toLowerCase().slice(0, 2); return s === "fr" || s === "de" || s === "it" ? s : "en"; })();
+    const l = (() => { const s = String(this._config.language || this._hass?.locale?.language || "en").toLowerCase().slice(0, 2); return s === "fr" || s === "de" || s === "it" || s === "nl" ? s : "en"; })();
     const t = NAM_ED[l];
     const props = (this._overview?.properties || []).map((p) => ({ value: p.id, label: p.name }));
     const schema = [
@@ -85,7 +86,7 @@ class NukiAccesXaMapCardEditor extends HTMLElement {
         { name: "show_persons", selector: { boolean: {} } }, { name: "show_links", selector: { boolean: {} } } ] },
       { name: "zoom", selector: { number: { min: 3, max: 19, mode: "box" } } },
       { name: "height", selector: { number: { min: 150, max: 800, step: 10, mode: "box" } } },
-      { name: "language", selector: { select: { options: [{ value: "", label: t.auto }, { value: "fr", label: "Français" }, { value: "en", label: "English" }, { value: "de", label: "Deutsch" }, { value: "it", label: "Italiano" }], mode: "dropdown" } } },
+      { name: "language", selector: { select: { options: [{ value: "", label: t.auto }, { value: "fr", label: "Français" }, { value: "en", label: "English" }, { value: "de", label: "Deutsch" }, { value: "it", label: "Italiano" }, { value: "nl", label: "Nederlands" }], mode: "dropdown" } } },
     ];
     if (!this._form) {
       this._form = document.createElement("ha-form");

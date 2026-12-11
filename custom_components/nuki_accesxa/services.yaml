@@ -615,6 +615,7 @@ render_welcome_message:
             - en
             - de
             - it
+            - nl
     notify:
       default: true
       selector:

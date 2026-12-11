@@ -7,17 +7,21 @@ DAYS = {
     "en": ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"),
     "de": ("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"),
     "it": ("lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"),
+    "nl": ("maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag"),
 }
 MONTHS = {
     "fr": ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"),
     "en": ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"),
     "de": ("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"),
     "it": ("gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"),
+    "nl": ("januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"),
 }
-FALLBACK_NAME = {"fr": "voyageur", "en": "guest", "de": "Gast", "it": "ospite"}
-CODE_MASK = {"fr": "[code non inclus]", "en": "[code not included]", "de": "[Code nicht enthalten]", "it": "[codice non incluso]"}
+FALLBACK_NAME = {"fr": "voyageur", "en": "guest", "de": "Gast", "it": "ospite", "nl": "gast"}
+CODE_MASK = {"fr": "[code non inclus]", "en": "[code not included]", "de": "[Code nicht enthalten]", "it": "[codice non incluso]",
+              "nl": "[code niet inbegrepen]"}
 CODE_MISSING = {"fr": "[code pas encore créé]", "en": "[code not created yet]", "de": "[Code noch nicht erstellt]",
-                "it": "[codice non ancora creato]"}
+                "it": "[codice non ancora creato]",
+                "nl": "[code nog niet aangemaakt]"}
 
 DEFAULT_TEMPLATES = {
     "fr": (
@@ -52,6 +56,14 @@ DEFAULT_TEMPLATES = {
         "Il tuo codice di accesso (tastierino della porta): {code}\n\n"
         "Wi-Fi: {wifi}\n\n"
         "Buon soggiorno!"),
+    "nl": (
+        "Beste {prenom},\n\n"
+        "Welkom! Uw aankomst is gepland op {arrivee_date} vanaf {arrivee_heure} en uw vertrek op {depart_date} "
+        "vóór {depart_heure}.\n\n"
+        "Adres: {adresse}\n{instructions}\n\n"
+        "Uw toegangscode (toetsenbord van de deur): {code}\n\n"
+        "Wi-Fi: {wifi}\n\n"
+        "Een prettig verblijf!"),
 }
 GENERIC = frozenset({
     "reserved", "reservation", "réservation", "réservé", "reserve", "airbnb", "booking", "booking.com", "vrbo", "blocked", "bloqué",
@@ -60,4 +72,6 @@ GENERIC = frozenset({
     "reserviert", "belegt", "gesperrt", "blockiert", "nicht", "verfügbar", "nichtverfügbar", "eigentümer", "vermieter", "gast",
     "aufenthalt", "kalender", "prenotato", "prenotazione", "riservato", "bloccato", "chiuso", "non", "disponibile",
     "indisponibile", "proprietario", "ospite", "soggiorno", "calendario",
+    "gereserveerd", "reservering", "geblokkeerd", "gesloten", "niet", "beschikbaar", "onbeschikbaar", "eigenaar", "gast",
+    "verblijf", "kalender",
 })

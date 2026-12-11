@@ -4,6 +4,20 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Les notes sont rédigées en français ; chaque version porte un **résumé en anglais** (`> 🇬🇧`).
 *Notes are written in French; every version carries an English summary (`> 🇬🇧`).*
 
+## [Non publié]
+
+> 🇬🇧 **Unreleased.** Dutch (Nederlands) joins French, English, German and Italian: setup wizard, options, entities, repairs, actions, Lovelace cards (language selector included), notifications, welcome message and Assist sentences. Blueprints stay bilingual French / English.
+
+### Ajouté
+
+- **Néerlandais** : `translations/nl.json` (966 textes, mêmes clés et mêmes champs `{...}` que l'anglais), dictionnaires des cinq cartes Lovelace (carte principale, calendrier, historique, vue d'ensemble, carte) avec « Nederlands » dans le sélecteur de langue, notifications (`messages_extra.py`), message d'accueil (jours, mois, modèle par défaut au vouvoiement « u »), phrase Assist du résumé de la serrure. La langue suit celle de Home Assistant ; les autres langues retombent toujours sur l'anglais.
+- L'action `render_welcome_message` accepte `language: nl`.
+- Tests : parité des clés et des champs étendue au néerlandais (traductions, notifications, cartes).
+
+### Modifié
+
+- Les blueprints restent bilingues français / anglais (non traduits en néerlandais).
+
 ## [0.14.1] — 2026-12-11
 
 > 🇬🇧 **Released 2026-12-11.** German (Deutsch) and Italian (Italiano) join French and English: setup wizard, options, entities, repairs, actions, Lovelace cards (language selector included), notifications, welcome message and Assist sentences. Blueprints stay bilingual French / English.

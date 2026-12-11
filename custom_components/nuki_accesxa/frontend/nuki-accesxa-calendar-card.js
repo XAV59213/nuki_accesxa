@@ -81,15 +81,45 @@ const NCC_I18N = {
     plan: { title: "Piano di accesso", month: "Mese", week: "Settimana", prev_w: "Settimana precedente", next_w: "Settimana successiva", planned: "Fascia pianificata", visit: "Visita", missed: "Visita mancata", outside: "Fuori fascia", none: "Nessuna fascia pianificata in questo periodo.", more: "altri", family: "Famiglia", carers: "Assistenti", friends: "Amici", services: "Servizi", other: "Altri", badge: "Residenza principale" },
     ed: { property: "Casa (facoltativo)", mode: "Visualizzazione", mode_auto: "Automatico", mode_stays: "Soggiorni (affitto)", mode_plan: "Piano di accesso (residenza principale)", title: "Titolo", entities: "Calendari", show_occupancy: "Riepilogo dell'occupazione", show_legend: "Legenda", show_profiles: "Fasce dei profili di accesso", language: "Lingua", auto: "Automatico", name: "Nome", color: "Colore", property_id: "ID dell'alloggio (facoltativo)" }
   },
+  nl: {
+    title: "Verblijven",
+    today: "Vandaag",
+    prev: "Vorige maand",
+    next: "Volgende maand",
+    occupancy: "Bezetting",
+    nights: "nachten",
+    planned_arrival: "Geplande aankomst",
+    real_arrival: "Werkelijke aankomst",
+    departure: "Vertrek",
+    code_status: "Codestatus",
+    code: "Code",
+    err: { no_code: "Geen code voor dit verblijf", not_found: "Accommodatie niet gevonden" },
+    show_code: "Code tonen",
+    hide_code: "Verbergen",
+    not_yet: "nog niet",
+    stay: "Verblijf",
+    close: "Sluiten",
+    unmanaged: "Verblijf niet door de integratie beheerd (geen code gekoppeld)",
+    loading: "Laden…",
+    no_entities: "Geen kalender geconfigureerd",
+    profiles: "Bezoekers & diensten",
+    turnover: "Schoonmaak tussen verblijven",
+    cleaner: "Schoonmaakcode",
+    cst: { waiting: "Wacht op vertrek", pending: "Aan te maken", scheduled: "Gepland", active: "Actief", ended: "Beëindigd", blocked: "Geblokkeerd (limiet)", skipped: "Overgeslagen", too_short: "Tijdvak te kort", overlap: "Overlappend verblijf" },
+    kind: { stay_cleaning: "Schoonmaakcode", cleaning: "Schoonmaak", doctor: "Arts", nurse: "Verpleegkundige", guardian: "Conciërge", friends: "Vrienden", family: "Familie", custom: "Aangepast" },
+    st: { planned: "Gepland", active: "Actief", deleted: "Verwijderd", pending: "In afwachting", none: "Geen" },
+    plan: { title: "Toegangsschema", month: "Maand", week: "Week", prev_w: "Vorige week", next_w: "Volgende week", planned: "Gepland tijdvak", visit: "Bezoek", missed: "Gemist bezoek", outside: "Buiten tijdvak", none: "Geen tijdvak gepland in deze periode.", more: "meer", family: "Familie", carers: "Zorgverleners", friends: "Vrienden", services: "Diensten", other: "Overig", badge: "Hoofdwoning" },
+    ed: { property: "Huis (optioneel)", mode: "Weergave", mode_auto: "Automatisch", mode_stays: "Verblijven (verhuur)", mode_plan: "Toegangsschema (hoofdwoning)", title: "Titel", entities: "Kalenders", show_occupancy: "Bezettingsoverzicht", show_legend: "Legenda", show_profiles: "Tijdvakken van toegangsprofielen", language: "Taal", auto: "Automatisch", name: "Naam", color: "Kleur", property_id: "ID van de accommodatie (optioneel)" }
+  },
 };
 const NCC_GROUP_COLORS = { family: "#43a047", carers: "#e53935", friends: "#fb8c00", services: "#1e88e5", other: "#8e24aa" };
 const NCC_COLORS = ["#2196f3", "#ff7043", "#43a047", "#8e24aa", "#fbc02d", "#00acc1", "#e91e63", "#6d4c41"];
 const nccEsc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 /* Format des dates : langue de l'interface Home Assistant (hass.locale.language, ex. « fr », « en-GB ») ou « language » de la carte,
- * et préférence 12 h / 24 h de l'utilisateur (hass.locale.time_format). Le dictionnaire de textes couvre fr / en / de / it (repli : en). */
+ * et préférence 12 h / 24 h de l'utilisateur (hass.locale.time_format). Le dictionnaire de textes couvre fr / en / de / it / nl (repli : en). */
 const nccLocale = (hass, cfg) => (cfg && cfg.language) || (hass && (hass.locale?.language || hass.language)) || "en";
 const nccDt = (hass, o) => { const tf = hass && hass.locale && hass.locale.time_format; return tf === "12" ? { ...o, hourCycle: "h12" } : tf === "24" ? { ...o, hourCycle: "h23" } : o; };
-const nccLang = (hass, cfg) => (() => { const s = String((cfg && cfg.language) || (hass && (hass.locale?.language || hass.language)) || "en").toLowerCase().slice(0, 2); return s === "fr" || s === "de" || s === "it" ? s : "en"; })();
+const nccLang = (hass, cfg) => (() => { const s = String((cfg && cfg.language) || (hass && (hass.locale?.language || hass.language)) || "en").toLowerCase().slice(0, 2); return s === "fr" || s === "de" || s === "it" || s === "nl" ? s : "en"; })();
 /* Dates « jour » : toujours à midi local pour éviter les décalages d'heure d'été. */
 const nccDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12);
 const nccAdd = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
@@ -401,7 +431,7 @@ class NukiAccesXaCalendarCardEditor extends HTMLElement {
       { name: "property", selector: { select: { options: [{ value: "", label: t.mode_auto }, ...props], mode: "dropdown" } } },
       { name: "entities", selector: { entity: { domain: "calendar", multiple: true } } },
       { type: "grid", name: "", schema: [{ name: "show_occupancy", selector: { boolean: {} } }, { name: "show_legend", selector: { boolean: {} } }, { name: "show_profiles", selector: { boolean: {} } }] },
-      { name: "language", selector: { select: { options: [{ value: "", label: t.auto }, { value: "fr", label: "Français" }, { value: "en", label: "English" }, { value: "de", label: "Deutsch" }, { value: "it", label: "Italiano" }], mode: "dropdown" } } },
+      { name: "language", selector: { select: { options: [{ value: "", label: t.auto }, { value: "fr", label: "Français" }, { value: "en", label: "English" }, { value: "de", label: "Deutsch" }, { value: "it", label: "Italiano" }, { value: "nl", label: "Nederlands" }], mode: "dropdown" } } },
     ];
     this._form.data = { show_occupancy: true, show_legend: true, show_profiles: true, language: "", mode: "auto", property: "", ...this._config, entities: this._ents().map((e) => e.entity) };
     this._rows.innerHTML = this._ents().map((e, i) => `<div style="display:flex;gap:8px;align-items:center;margin:6px 0">

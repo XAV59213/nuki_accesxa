@@ -15,7 +15,8 @@ ROOT = PKG.parent.parent
 UTC = timezone.utc
 NOW = datetime(2026, 12, 7, 12, 0, tzinfo=UTC)  # lundi
 RENTAL_WORDS = re.compile(r"s[ée]jour|voyageur|r[ée]serv|check-?in|guest|\bstay|occup|booking|prochaine arriv|next arriv|arriv[ée]e r[ée]elle|actual arrival"
-                          r"|aufenthalt|\bgast|reservier|anreise|belegt|soggiorno|ospit|prenot|occupat|arrivo (?:previsto|effettivo)", re.I)
+                          r"|aufenthalt|\bgast|reservier|anreise|belegt|soggiorno|ospit|prenot|occupat|arrivo (?:previsto|effettivo)"
+                          r"|verblijf|\bgast|gereserv|bezett|aankomst (?:gepland|werkelijk)", re.I)
 
 
 def entry(kind="nurse", sched=None, times=(), person=None, state=None, status="active", enabled=True, now=NOW, **extra):
@@ -89,7 +90,7 @@ def test_primary_view_has_no_rental_vocabulary():
     for name, pat in (("nuki-accesxa-card.js", r"hh: \{.*?\n    \},"), ("nuki-accesxa-overview-card.js", r"hh: \{[^\n]*\},"), ("nuki-accesxa-calendar-card.js", r"plan: \{[^\n]*\},")):
         text = (PKG / "frontend" / name).read_text(encoding="utf-8")
         blocks = re.findall(pat, text, re.S)
-        assert len(blocks) == 4, (name, len(blocks))  # fr + en + de + it
+        assert len(blocks) == 5, (name, len(blocks))  # fr + en + de + it + nl
         for b in blocks:
             assert not RENTAL_WORDS.search(b), (name, RENTAL_WORDS.search(b).group(0))
     for bp in ("family_presence", "household_alert", "profile_expiry_reminder", "child_return", "auto_lock"):

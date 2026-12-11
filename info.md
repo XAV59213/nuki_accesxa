@@ -1,4 +1,4 @@
-**🇫🇷 Français** · [🇬🇧 English](https://github.com/XAV59213/nuki_accesxa/blob/main/README.en.md) — *Interface, cartes et notifications en français, English, Deutsch et Italiano ; blueprints bilingues français / anglais.*
+**🇫🇷 Français** · [🇬🇧 English](https://github.com/XAV59213/nuki_accesxa/blob/main/README.en.md) — *Interface, cartes et notifications en français, English, Deutsch, Italiano et Nederlands ; blueprints bilingues français / anglais.*
 
 # Nuki Accès XA
 

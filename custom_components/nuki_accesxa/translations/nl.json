@@ -1,0 +1,1914 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Nuki Accès XA",
+        "description": "Maak een token aan op web.nuki.io → API → API-tokens. Vereiste scopes: smartlock, smartlock.auth, smartlock.log.",
+        "data": {
+          "token": "Nuki Web API-token"
+        }
+      },
+      "property": {
+        "title": "Accommodatie",
+        "description": "Verhuuraccommodaties hebben een Home Assistant-kalender (of een iCal-URL) nodig. Hoofdwoningen hebben geen kalender nodig. Adres en locatie zijn optioneel en worden gebruikt in welkomstberichten.",
+        "data": {
+          "name": "Naam van de accommodatie",
+          "smartlock_ids": "Sloten",
+          "calendar_entities": "Home Assistant-kalenders (aanbevolen)",
+          "ical_urls": "iCal-URL's (optioneel)",
+          "checkin_time": "Standaard inchecktijd",
+          "checkout_time": "Standaard uitchecktijd",
+          "margin_before_min": "Marge vóór aankomst (min)",
+          "margin_after_min": "Marge na vertrek (min)",
+          "create_days_before": "Maak de code N dagen vóór aankomst aan",
+          "address": "Adres (voor welkomstberichten)",
+          "location": "Locatie"
+        },
+        "data_description": {
+          "address": "Optioneel. Gebruikt voor links naar Google Maps / Waze / Apple Kaarten.",
+          "location": "Standaard je Home Assistant-thuis voor een hoofdwoning; stel er per verhuuraccommodatie een in."
+        }
+      },
+      "more": {
+        "title": "Nog iets toevoegen?",
+        "menu_options": {
+          "residence": "Accommodatie toevoegen",
+          "profile": "Toegangsprofiel toevoegen",
+          "finish": "Voltooien"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Nuki-token verlopen",
+        "description": "Voer een nieuw Nuki Web API-token in.",
+        "data": {
+          "token": "Nuki Web API-token"
+        }
+      },
+      "reconfigure": {
+        "title": "Token vervangen",
+        "description": "Voer een nieuw Nuki Web API-token in. Vereiste scopes: smartlock, smartlock.auth, smartlock.log (en smartlock.action voor de slotentiteit).",
+        "data": {
+          "token": "Nuki Web API-token"
+        }
+      },
+      "residence": {
+        "title": "Wat voor soort accommodatie?",
+        "description": "Kies eerst, want de twee typen werken niet hetzelfde (je kunt later wisselen via Opties → Type van een accommodatie wijzigen).\n\n🏠 Hoofdwoning: familie en bezoekers. Aanwezigheid van de familie, wie als laatste heeft geopend, groepen (Familie, Zorgverleners, Vrienden, Diensten), een wekelijks toegangsschema, optionele meldingen. Geen kalender nodig.\n\n🧳 Verhuur: verblijven van gasten uit een kalender of een iCal-URL, één Keypad-code per verblijf, aankomsten en vertrekken, schoonmaak tussen verblijven.",
+        "data": {
+          "residence_type": "Type accommodatie"
+        }
+      },
+      "profile": {
+        "title": "Toegangsprofiel",
+        "description": "Terugkerende toegang voor een schoonmaker, arts, verpleegkundige, conciërge, vrienden of familie. Er wordt automatisch een Keypad-code aangemaakt met de toegestane dagen en uren.",
+        "data": {
+          "property": "Accommodatie",
+          "kind": "Profieltype",
+          "label": "Label (blijft in Home Assistant)",
+          "weekdays": "Toegestane dagen",
+          "time_from": "Van",
+          "time_until": "Tot",
+          "date_from": "Startdatum (optioneel)",
+          "date_to": "Einddatum (optioneel)",
+          "calendar_entity": "Schema uit een kalender (optioneel)",
+          "members": "Gekoppelde personen (alleen familie)",
+          "notify": "Melden bij elke doorgang",
+          "notify_member": "De persoon ook op de eigen telefoon melden"
+        },
+        "data_description": {
+          "kind": "Kort type dat in de Nuki-codenaam wordt gebruikt (NA-MEN-…, NA-MED-…). Er wordt nooit een persoonsnaam naar Nuki gestuurd.",
+          "label": "Leesbare naam die in kaarten en meldingen wordt getoond, bijv. het bedrijf of de persoon. Wordt nooit naar Nuki gestuurd.",
+          "time_from": "Begin van het dagelijkse tijdvak.",
+          "time_until": "Einde van het dagelijkse tijdvak.",
+          "date_from": "De code wordt een paar dagen vóór deze datum aangemaakt.",
+          "date_to": "De code wordt na deze datum verwijderd.",
+          "calendar_entity": "Gebruik de huidige of volgende gebeurtenis van deze Home Assistant-kalender als toegangsvenster.",
+          "members": "Elke persoon krijgt een eigen code; doorgangen worden lokaal aan die persoon toegeschreven.",
+          "notify_member": "Gebruikt notify.mobile_app_*, afgeleid van de persoon, als die bestaat."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Token geweigerd door Nuki (401).",
+      "cannot_connect": "Kan api.nuki.io niet bereiken.",
+      "no_locks": "Geen slot gevonden met dit token.",
+      "no_lock": "Kies minstens één slot.",
+      "no_source": "Kies een Home Assistant-kalender, of optioneel een iCal-URL (verhuuraccommodaties).",
+      "invalid_profile": "Ongeldig profiel: controleer dagen, uren en datums.",
+      "members_family_only": "Gekoppelde personen zijn alleen beschikbaar voor het type Familie.",
+      "already_exists": "Er bestaat al een accommodatie met deze naam.",
+      "lock_shared": "Een andere accommodatie gebruikt al een van deze sloten. Meerdere accommodaties op één slot worden ondersteund (elk houdt zijn eigen codes), maar meld hetzelfde verblijf nooit twee keer aan. Verzend opnieuw om te bevestigen."
+    },
+    "abort": {
+      "already_configured": "Nuki Accès XA is al geconfigureerd.",
+      "reauth_successful": "Token bijgewerkt.",
+      "reconfigure_successful": "Token bijgewerkt."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Nuki Accès XA",
+        "menu_options": {
+          "add_property": "Accommodatie toevoegen",
+          "edit_property": "Accommodatie bewerken",
+          "change_type": "Type van een accommodatie wijzigen (verhuur ↔ hoofdwoning)",
+          "remove_property": "Accommodatie verwijderen",
+          "settings": "Algemene instellingen",
+          "add_profile": "Toegangsprofiel toevoegen",
+          "edit_profile": "Profiel bewerken / onderbreken",
+          "remove_profile": "Profiel verwijderen",
+          "turnover": "Schoonmaak tussen verblijven & apparaten",
+          "attach_calendar": "Kalender / iCal-URL koppelen",
+          "home_features": "Functies van de hoofdwoning (kinderen, automatisch vergrendelen, codes, vakantie, foto's, nacht, rapport, batterij)",
+          "door_alert": "Deur open gelaten (vertraging, herinneringen, sterke melding)",
+          "cleaner_code": "Schoonmaakcode per verblijf (verhuur)",
+          "welcome_message": "Welkomstbericht (verhuur)"
+        }
+      },
+      "add_property": {
+        "title": "Wat voor soort accommodatie?",
+        "description": "Kies eerst, want de twee typen werken niet hetzelfde (je kunt later wisselen via Opties → Type van een accommodatie wijzigen).\n\n🏠 Hoofdwoning: familie en bezoekers. Aanwezigheid van de familie, wie als laatste heeft geopend, groepen (Familie, Zorgverleners, Vrienden, Diensten), een wekelijks toegangsschema, optionele meldingen. Geen kalender nodig.\n\n🧳 Verhuur: verblijven van gasten uit een kalender of een iCal-URL, één Keypad-code per verblijf, aankomsten en vertrekken, schoonmaak tussen verblijven.",
+        "data": {
+          "residence_type": "Type accommodatie"
+        }
+      },
+      "edit_property": {
+        "title": "Accommodatie bewerken",
+        "data": {
+          "property": "Accommodatie"
+        }
+      },
+      "edit_property_form": {
+        "title": "Accommodatie bewerken",
+        "data": {
+          "name": "Naam van de accommodatie",
+          "smartlock_ids": "Sloten",
+          "calendar_entities": "Home Assistant-kalenders (aanbevolen)",
+          "ical_urls": "iCal-URL's (optioneel)",
+          "checkin_time": "Standaard inchecktijd",
+          "checkout_time": "Standaard uitchecktijd",
+          "margin_before_min": "Marge vóór aankomst (min)",
+          "margin_after_min": "Marge na vertrek (min)",
+          "create_days_before": "Maak de code N dagen vóór aankomst aan",
+          "address": "Adres (voor welkomstberichten)",
+          "location": "Locatie",
+          "family_members": "Gezinsleden zonder Keypad-code (personen)",
+          "household_notify": "Thuismeldingen (standaard geen)"
+        },
+        "description": "Verhuuraccommodaties hebben een Home Assistant-kalender (of een iCal-URL) nodig. Hoofdwoningen hebben geen kalender nodig. Adres en locatie zijn optioneel en worden gebruikt in welkomstberichten.",
+        "data_description": {
+          "address": "Optioneel. Gebruikt voor links naar Google Maps / Waze / Apple Kaarten.",
+          "location": "Standaard je Home Assistant-thuis voor een hoofdwoning; stel er per verhuuraccommodatie een in.",
+          "family_members": "Optioneel. Personen die worden meegeteld in «Personen thuis» naast de personen die aan een Familieprofiel of een bestaande toegang zijn gekoppeld.",
+          "household_notify": "Kies welke meldingen je op je meldingsdienst wilt ontvangen. Aankomsten van bezoekers volgen de eigen instelling «Melden» van elk profiel."
+        }
+      },
+      "remove_property": {
+        "title": "Accommodaties verwijderen",
+        "description": "Bestaande codes worden bij het verlopen opgeruimd; gebruik de dienst cleanup_orphans om ze nu te verwijderen.",
+        "data": {
+          "properties": "Accommodaties"
+        }
+      },
+      "settings": {
+        "title": "Algemene instellingen",
+        "data": {
+          "prefix": "Voorvoegsel van beheerde codes",
+          "notify_service": "Meldingsdienst (bijv. notify.mobile_app_xxx)",
+          "scan_interval_minutes": "Vernieuwingsinterval van de kalender (min)",
+          "activity_interval_minutes": "Opvraaginterval van het activiteitenlogboek (min)",
+          "arrival_interval_minutes": "Opvraaginterval rond de aankomst (min)",
+          "occupied_mode": "Sensor «Bezet» gebaseerd op",
+          "enable_lock_entity": "Slotentiteit aanmaken (ver-/ontgrendelen via de API)",
+          "show_auth_names": "Namen van autorisaties tonen aan beheerders",
+          "show_imported_profiles": "Bestaande Nuki-autorisaties als profielen tonen",
+          "allow_code_reveal": "Weergave van codes toestaan (beheerders)",
+          "manage_existing_auths": "Inschakelen, uitschakelen en verwijderen van bestaande autorisaties toestaan (app-accounts, fobs, handmatige codes)",
+          "invalid_code_threshold": "Melden na dit aantal geweigerde Keypad-pogingen",
+          "invalid_code_window_minutes": "Venster voor geweigerde pogingen (minuten)",
+          "door_open_minutes": "Melden wanneer de deur open staat sinds (minuten)",
+          "enable_opener_actions": "Opener-acties toestaan (Ring to Open, continue modus, elektrische deuropener)",
+          "webhook_enabled": "Realtime via Nuki-webhooks (Nuki Advanced API vereist)",
+          "webhook_secret": "Webhook-geheim (handmatige modus, optioneel)"
+        },
+        "description": "De intervallen respecteren de snelheidslimieten van Nuki (backoff bij HTTP 429). De slotentiteit staat standaard uit: je slot wordt mogelijk al via Matter aangestuurd.",
+        "data_description": {
+          "manage_existing_auths": "Standaard uit. Autorisaties die niet door deze integratie zijn aangemaakt, worden alleen vermeld. Als dit aan staat, vereist elke wijziging nog steeds een bevestiging (kaartdialoog / confirm_unmanaged) en geldt een limiet van 5 per uur.",
+          "show_auth_names": "Namen van app-accounts, vingerafdrukken en handmatige codes blijven binnen Home Assistant (ze worden nergens heen gestuurd). De codes zelf worden nooit getoond.",
+          "show_imported_profiles": "Vermeldt de codes (met hun vingerafdrukken), app-accounts, fobs en NFC-badges die al op je sloten staan als alleen-lezen «geïmporteerde» profielen. Er wordt niets aangemaakt, hernoemd of verwijderd bij Nuki, en de rotatie raakt ze nooit aan.",
+          "allow_code_reveal": "Toont een oogknop in de kaarten: een beheerder kan op verzoek een Keypad-code 30 seconden tonen. Codes worden bij elk verzoek bij Nuki gelezen en worden nooit opgeslagen in entiteitsstatussen, attributen, gebeurtenissen, logboeken of diagnostiek. Zet dit uit om de knop te verbergen en de verzoeken te weigeren.",
+          "invalid_code_threshold": "Er worden een herstelprobleem en een melding gegenereerd wanneer binnen het venster zoveel ongeldige Keypad-codes, vingerafdrukken of NFC-tags zijn geweigerd. Elke poging activeert ook nuki_accesxa_invalid_code (bevat nooit de code zelf).",
+          "invalid_code_window_minutes": "Voortschrijdend venster om geweigerde pogingen te tellen (1–60 minuten).",
+          "door_open_minutes": "Activeert nuki_accesxa_door_left_open één keer per open periode na zoveel minuten (standaard 5). Zolang de deur open staat, wordt het opvragen versneld naar het aankomstinterval. De ongebruikelijke toestand «deur open terwijl het slot vergrendeld is» activeert direct nuki_accesxa_door_locked_open.",
+          "enable_opener_actions": "Standaard uit. Maakt schakelaars en een knop aan voor Openers en staat de actie opener_action toe.",
+          "webhook_enabled": "Standaard uit. Voor het registreren van een decentrale webhook is een Nuki Advanced API-integratie nodig (OAuth-scope webhook.decentral): een gewoon API-token wordt geweigerd en de integratie blijft opvragen. Gebruikt Nabu Casa (cloudhook) als die actief is, anders de externe HTTPS-URL.",
+          "webhook_secret": "Alleen als je webhook buiten deze integratie is geregistreerd: plak het geheim dat Nuki heeft teruggegeven. Berichten worden altijd gecontroleerd (HMAC-SHA256)."
+        }
+      },
+      "add_property_form": {
+        "title": "Nieuwe accommodatie",
+        "data": {
+          "name": "Naam van de accommodatie",
+          "smartlock_ids": "Sloten",
+          "calendar_entities": "Home Assistant-kalenders (aanbevolen)",
+          "ical_urls": "iCal-URL's (optioneel)",
+          "checkin_time": "Standaard inchecktijd",
+          "checkout_time": "Standaard uitchecktijd",
+          "margin_before_min": "Marge vóór aankomst (min)",
+          "margin_after_min": "Marge na vertrek (min)",
+          "create_days_before": "Maak de code N dagen vóór aankomst aan",
+          "address": "Adres (voor welkomstberichten)",
+          "location": "Locatie",
+          "family_members": "Gezinsleden zonder Keypad-code (personen)",
+          "household_notify": "Thuismeldingen (standaard geen)"
+        },
+        "description": "Verhuuraccommodaties hebben een Home Assistant-kalender (of een iCal-URL) nodig. Hoofdwoningen hebben geen kalender nodig. Adres en locatie zijn optioneel en worden gebruikt in welkomstberichten.",
+        "data_description": {
+          "address": "Optioneel. Gebruikt voor links naar Google Maps / Waze / Apple Kaarten.",
+          "location": "Standaard je Home Assistant-thuis voor een hoofdwoning; stel er per verhuuraccommodatie een in.",
+          "family_members": "Optioneel. Personen die worden meegeteld in «Personen thuis» naast de personen die aan een Familieprofiel of een bestaande toegang zijn gekoppeld.",
+          "household_notify": "Kies welke meldingen je op je meldingsdienst wilt ontvangen. Aankomsten van bezoekers volgen de eigen instelling «Melden» van elk profiel."
+        }
+      },
+      "add_profile": {
+        "title": "Toegangsprofiel",
+        "description": "Terugkerende toegang voor een schoonmaker, arts, verpleegkundige, conciërge, vrienden of familie. Er wordt automatisch een Keypad-code aangemaakt met de toegestane dagen en uren.",
+        "data": {
+          "property": "Accommodatie",
+          "kind": "Profieltype",
+          "label": "Label (blijft in Home Assistant)",
+          "weekdays": "Toegestane dagen",
+          "time_from": "Van",
+          "time_until": "Tot",
+          "date_from": "Startdatum (optioneel)",
+          "date_to": "Einddatum (optioneel)",
+          "calendar_entity": "Schema uit een kalender (optioneel)",
+          "members": "Gekoppelde personen (alleen familie)",
+          "notify": "Melden bij elke doorgang",
+          "notify_member": "De persoon ook op de eigen telefoon melden",
+          "keep_code": "Dezelfde code behouden tussen gebeurtenissen",
+          "title_filter": "Filter op gebeurtenistitel (optioneel)"
+        },
+        "data_description": {
+          "kind": "Kort type dat in de Nuki-codenaam wordt gebruikt (NA-MEN-…, NA-MED-…). Er wordt nooit een persoonsnaam naar Nuki gestuurd.",
+          "label": "Leesbare naam die in kaarten en meldingen wordt getoond, bijv. het bedrijf of de persoon. Wordt nooit naar Nuki gestuurd.",
+          "time_from": "Begin van het dagelijkse tijdvak.",
+          "time_until": "Einde van het dagelijkse tijdvak.",
+          "date_from": "De code wordt een paar dagen vóór deze datum aangemaakt.",
+          "date_to": "De code wordt na deze datum verwijderd.",
+          "calendar_entity": "Gebruik de huidige of volgende gebeurtenis van deze Home Assistant-kalender als toegangsvenster.",
+          "members": "Elke persoon krijgt een eigen code; doorgangen worden lokaal aan die persoon toegeschreven.",
+          "notify_member": "Gebruikt notify.mobile_app_*, afgeleid van de persoon, als die bestaat.",
+          "keep_code": "Vereist een kalender. Zonder gebeurtenis wordt de Keypad-code bij Nuki uitgeschakeld (nooit verwijderd) en in Home Assistant bewaard; voor de volgende gebeurtenis wordt hij weer ingeschakeld met dezelfde code en de datums van die gebeurtenis. Handig voor buren of vaste bezoekers. Hij telt nog steeds mee voor de limiet van 200 codes.",
+          "title_filter": "Vereist een kalender. Alleen gebeurtenissen waarvan de titel dit woord of deze tekst bevat (hoofdletters/kleine letters genegeerd) worden gebruikt, zodat één gedeelde kalender meerdere profielen kan bedienen. Leeg = elke gebeurtenis."
+        }
+      },
+      "edit_profile": {
+        "title": "Profiel bewerken",
+        "data": {
+          "profile": "Profiel"
+        }
+      },
+      "edit_profile_form": {
+        "title": "Profiel bewerken",
+        "description": "Terugkerende toegang voor een schoonmaker, arts, verpleegkundige, conciërge, vrienden of familie. Er wordt automatisch een Keypad-code aangemaakt met de toegestane dagen en uren.",
+        "data": {
+          "kind": "Profieltype",
+          "label": "Label (blijft in Home Assistant)",
+          "weekdays": "Toegestane dagen",
+          "time_from": "Van",
+          "time_until": "Tot",
+          "date_from": "Startdatum (optioneel)",
+          "date_to": "Einddatum (optioneel)",
+          "calendar_entity": "Schema uit een kalender (optioneel)",
+          "members": "Gekoppelde personen (alleen familie)",
+          "notify": "Melden bij elke doorgang",
+          "notify_member": "De persoon ook op de eigen telefoon melden",
+          "enabled": "Actief (vink uit om te onderbreken)",
+          "keep_code": "Dezelfde code behouden tussen gebeurtenissen",
+          "title_filter": "Filter op gebeurtenistitel (optioneel)"
+        },
+        "data_description": {
+          "kind": "Kort type dat in de Nuki-codenaam wordt gebruikt (NA-MEN-…, NA-MED-…). Er wordt nooit een persoonsnaam naar Nuki gestuurd.",
+          "label": "Leesbare naam die in kaarten en meldingen wordt getoond, bijv. het bedrijf of de persoon. Wordt nooit naar Nuki gestuurd.",
+          "time_from": "Begin van het dagelijkse tijdvak.",
+          "time_until": "Einde van het dagelijkse tijdvak.",
+          "date_from": "De code wordt een paar dagen vóór deze datum aangemaakt.",
+          "date_to": "De code wordt na deze datum verwijderd.",
+          "calendar_entity": "Gebruik de huidige of volgende gebeurtenis van deze Home Assistant-kalender als toegangsvenster.",
+          "members": "Elke persoon krijgt een eigen code; doorgangen worden lokaal aan die persoon toegeschreven.",
+          "notify_member": "Gebruikt notify.mobile_app_*, afgeleid van de persoon, als die bestaat.",
+          "enabled": "Onderbreken zet enabled=false bij Nuki en bewaart de code om later te hervatten.",
+          "keep_code": "Vereist een kalender. Zonder gebeurtenis wordt de Keypad-code bij Nuki uitgeschakeld (nooit verwijderd) en in Home Assistant bewaard; voor de volgende gebeurtenis wordt hij weer ingeschakeld met dezelfde code en de datums van die gebeurtenis. Handig voor buren of vaste bezoekers. Hij telt nog steeds mee voor de limiet van 200 codes.",
+          "title_filter": "Vereist een kalender. Alleen gebeurtenissen waarvan de titel dit woord of deze tekst bevat (hoofdletters/kleine letters genegeerd) worden gebruikt, zodat één gedeelde kalender meerdere profielen kan bedienen. Leeg = elke gebeurtenis."
+        }
+      },
+      "remove_profile": {
+        "title": "Profielen verwijderen",
+        "description": "De bijbehorende Keypad-codes worden bij Nuki verwijderd.",
+        "data": {
+          "profiles": "Profielen verwijderen"
+        }
+      },
+      "turnover": {
+        "title": "Schoonmaak tussen verblijven",
+        "description": "Kies de accommodatie.",
+        "data": {
+          "property": "Accommodatie"
+        }
+      },
+      "turnover_form": {
+        "title": "Schoonmaak tussen verblijven — {property}",
+        "description": "Wanneer een verblijf eindigt, is de code van het gekozen profiel (bijv. Schoonmaak, NA-MEN-…) geldig vanaf het vertrek (+ vertraging) tot de volgende aankomst, begrensd door de laatste eindtijd en de maximale duur. Het weekschema van het profiel wordt dan genegeerd.",
+        "data": {
+          "enabled": "Schoonmaakcode automatisch plannen tussen verblijven",
+          "profile_id": "Profiel gebruikt voor schoonmaak",
+          "delay_min": "Vertraging na vertrek (minuten)",
+          "latest_end": "Laatste eindtijd (optioneel)",
+          "skip_if_no_next": "Overslaan als er geen volgende boeking is",
+          "default_hours": "Duur als er geen volgende boeking is (uren)",
+          "max_hours": "Maximale duur (uren)",
+          "profile_devices": "Apparaten die de profielcodes van deze accommodatie ontvangen"
+        },
+        "data_description": {
+          "profile_devices": "Sloten / Openers die profielcodes ontvangen (Keypad-codes, type 13). Leeg = alle apparaten van de accommodatie. Profielcodes worden verwijderd van apparaten die zijn uitgesloten.",
+          "profile_id": "Meld de schoonmaker met de blueprint «welkom»: de gebeurtenis code_created bevat turnover: true."
+        }
+      },
+      "attach_calendar": {
+        "title": "Kalender koppelen",
+        "description": "Kies de verhuuraccommodatie die een nieuwe kalender of iCal-URL krijgt.",
+        "data": {
+          "property": "Accommodatie"
+        }
+      },
+      "attach_calendar_source": {
+        "title": "Nieuwe bron voor {property}",
+        "description": "Voeg een Home Assistant-kalender en/of een iCal-URL (Airbnb, Booking…) toe. Er wordt nog niets opgeslagen: de bron wordt één keer (alleen-lezen) gelezen om een voorbeeld van de volgende verblijven te tonen.",
+        "data": {
+          "calendar_entities": "Home Assistant-kalenders",
+          "ical_urls": "iCal-URL's"
+        }
+      },
+      "attach_calendar_confirm": {
+        "title": "Voorbeeld",
+        "description": "Nieuwe kalenderbron voor {property}.\n\n{total} verblijf/verblijven gevonden, waarvan {upcoming} aankomend of lopend.\n\n{list}\n\nHier worden alleen datums en het aantal nachten getoond; gastnamen worden door deze assistent nooit weergegeven of opgeslagen.",
+        "menu_options": {
+          "attach_calendar_apply": "Deze bron koppelen",
+          "attach_calendar_source": "Bron wijzigen"
+        }
+      },
+      "change_type": {
+        "title": "Type accommodatie wijzigen",
+        "description": "Wissel een accommodatie tussen verhuur (verblijven van gasten) en hoofdwoning (familie en bezoekers). Je toegangsprofielen, bestaande toegang en Nuki-codes blijven behouden.",
+        "data": {
+          "property": "Accommodatie"
+        }
+      },
+      "change_type_form": {
+        "title": "Nieuw type — {property}",
+        "description": "Huidig type: {current}. Het huidige type is vooraf geselecteerd; kies het andere om te wisselen (anders verandert er niets).",
+        "data": {
+          "residence_type": "Nieuw type"
+        }
+      },
+      "change_type_confirm": {
+        "title": "Type accommodatie wijzigen",
+        "description": "{property} omzetten naar «{to}».\n\n{effects}\n\nKies «Type wisselen» om toe te passen; de integratie herlaadt en maakt de betrokken entiteiten aan of verwijdert ze.",
+        "menu_options": {
+          "change_type_apply": "Type wisselen",
+          "init": "Annuleren"
+        }
+      },
+      "home_features": {
+        "title": "Functies van de hoofdwoning",
+        "description": "Kies de in te stellen hoofdwoning: thuiskomst van kinderen, automatisch vergrendelen, tijdelijke codes, vakantiemodus, foto's, nachtbeveiliging, weekrapport, batterij en meldingsdoelen.",
+        "data": {
+          "property": "Hoofdwoning"
+        }
+      },
+      "home_features_menu": {
+        "title": "Functies van de hoofdwoning",
+        "description": "Functies voor {property}. Kies de functie die je wilt instellen. De schakelaars (automatisch vergrendelen, vakantiemodus, nachtmodus) zijn entiteiten; tijdelijke codes, vakantiedatums en het rapport kunnen ook in de kaart of met acties worden beheerd.",
+        "menu_options": {
+          "care_children": "Thuiskomst van kinderen",
+          "care_autolock": "Vergrendelen wanneer iedereen weg is",
+          "care_temp": "Tijdelijke codes",
+          "care_vacation": "Vakantiemodus",
+          "care_notify": "Meldingsdoelen",
+          "care_photo": "Foto bij elke binnenkomst",
+          "care_night": "Nachtbeveiliging",
+          "care_report": "Weekrapport",
+          "care_battery": "Batterijprognose"
+        }
+      },
+      "care_children": {
+        "title": "Thuiskomst van kinderen — {property}",
+        "description": "Kinderen horen bij de familie (aanwezigheid). Een thuiskomst wordt gedetecteerd via hun Keypad-code, vingerafdruk, fob of app (toegang gekoppeld aan de persoon), of doordat hun persoonsentiteit thuiskomt. De verwachte tijden gelden voor alle kinderen van dit huis; laat een dag leeg als er geen thuiskomst wordt verwacht.",
+        "data": {
+          "child_members": "Kinderen (persoonsentiteiten)",
+          "return_mon": "Verwachte thuiskomst — maandag",
+          "return_tue": "Verwachte thuiskomst — dinsdag",
+          "return_wed": "Verwachte thuiskomst — woensdag",
+          "return_thu": "Verwachte thuiskomst — donderdag",
+          "return_fri": "Verwachte thuiskomst — vrijdag",
+          "return_sat": "Verwachte thuiskomst — zaterdag",
+          "return_sun": "Verwachte thuiskomst — zondag",
+          "return_grace_min": "Respijtperiode vóór de melding (minuten)",
+          "return_skip_entity": "Overslaan wanneer deze entiteit aan staat (schoolvakantie, vrije dag)",
+          "return_workday_entity": "Alleen een thuiskomst verwachten wanneer deze entiteit aan staat (bijv. werkdag)",
+          "child_notify_home": "Melden wanneer een kind thuiskomt",
+          "child_notify_late": "Melden wanneer een kind te laat is"
+        },
+        "data_description": {
+          "return_skip_entity": "Kalender, binaire sensor, input boolean, schema of schakelaar.",
+          "return_workday_entity": "Bijvoorbeeld binary_sensor.workday: geen melding op dagen dat deze uit staat."
+        }
+      },
+      "care_autolock": {
+        "title": "Automatisch vergrendelen — {property}",
+        "description": "Wanneer de aanwezigheid van de familie gedurende deze vertraging tot nul daalt en het slot ontgrendeld is, wordt het vergrendeld (nooit ontgrendeld). Bij een open deur wordt er niets vergrendeld en wordt er een melding gestuurd. Zet de functie aan met de schakelaar «Automatisch vergrendelen» van het huis.",
+        "data": {
+          "autolock_delay_min": "Vertraging na het laatste vertrek (minuten)",
+          "autolock_skip_visitors": "Niet vergrendelen als een bezoeker (verpleegkundige, schoonmaak…) naar schatting binnen is",
+          "autolock_notify": "Melden"
+        }
+      },
+      "care_temp": {
+        "title": "Tijdelijke codes — {property}",
+        "description": "Tijdelijke codes worden aangemaakt vanuit de kaart, de actie «Tijdelijke code aanmaken» of een meldingsknop. Ze heten bij Nuki NA-TMP-… (zonder label) en worden bij het verlopen verwijderd.",
+        "data": {
+          "temp_notify_use": "Melden bij het eerste gebruik van een tijdelijke code"
+        }
+      },
+      "care_vacation": {
+        "title": "Vakantiemodus — {property}",
+        "description": "De vakantiemodus onderbreekt (verwijdert nooit) de profielcodes van het huis en de overgenomen Keypad-codes, behalve die je behoudt. Bestaande codes vereisen de optie «bestaande toegangen beheren» en volgen de beveiliging van 5 wijzigingen per uur. Datums en activering stel je in de kaart in of met de actie «Vakantiemodus instellen».",
+        "data": {
+          "vacation_keep": "Toegangen die actief blijven (bijv. conciërge, buur)",
+          "vacation_include_family": "Ook familiecodes onderbreken",
+          "vacation_notify": "Melden"
+        }
+      },
+      "care_notify": {
+        "title": "Meldingsdoelen — {property}",
+        "description": "Meldingsdiensten (notify) die de meldingen van dit huis ontvangen (kinderen, automatisch vergrendelen, tijdelijke codes, foto's, vakantie). Leeg = de algemene meldingsdienst van de integratie. Om een momentopname te tonen, kies je de dienst van de Companion-app, meestal notify.mobile_app_… (bijv. notify.mobile_app_iphone_papa). Een sms-dienst (bijv. notify.papa / Free Mobile) kan geen afbeelding meenemen.\n\n{photo_warning}",
+        "data": {
+          "notify_targets": "notify-diensten (bijv. notify.mobile_app_phone)"
+        }
+      },
+      "care_photo": {
+        "title": "Foto bij elke binnenkomst — {property}",
+        "description": "Maakt met de camera van je keuze een foto bij elke geïdentificeerde binnenkomst (profiel, familie, tijdelijke code, overgenomen toegang, fob) en 's nachts bij een niet-geïdentificeerde binnenkomst. Standaard uit. Bij een tijdelijke code wordt de momentopname aan de melding van het eerste gebruik toegevoegd (één enkele melding). De doelen moeten notify-diensten van de Companion-app zijn, ook als ze zijn hernoemd (bijv. notify.iphone_papa). Privacy: foto's worden privé opgeslagen (nooit in /config/www), alleen aan ingelogde gebruikers geserveerd via een kortlevende ondertekende link, en aan het einde van de bewaarperiode verwijderd; bij opslag «media» verschijnen ze ook in de mediabrowser voor elke gebruiker. Gedetecteerde Frigate-camera's: {frigate}. Bij de bron «Frigate» wordt de laatste recente objectmomentopname van Frigate gebruikt als die bestaat, anders een gewone cameramomentopname.\n\n{photo_warning}",
+        "data": {
+          "photo_enabled": "Een foto maken bij elke binnenkomst",
+          "photo_camera": "Camera",
+          "photo_delay_s": "Vertraging na de binnenkomst (seconden)",
+          "photo_retention_days": "Bewaarperiode",
+          "photo_source": "Afbeeldingsbron",
+          "photo_storage": "Opslag",
+          "photo_family": "Ook binnenkomsten van familie fotograferen",
+          "photo_notify": "De foto aan een melding toevoegen"
+        },
+        "data_description": {
+          "photo_camera": "Elke Home Assistant-camera (Frigate, Reolink, ONVIF, Freebox…).",
+          "photo_delay_s": "Wacht even zodat de persoon in beeld is (0 tot 30).",
+          "photo_notify": "Verstuurd naar de meldingsdoelen van het huis (Opties → Meldingsdoelen). Kies de Companion-app (bijv. notify.mobile_app_iphone_papa). Sms (bijv. notify.papa) kan de afbeelding niet tonen. De afbeelding wordt ook toegevoegd als de Companion-dienst is hernoemd (bijv. notify.iphone_papa)."
+        }
+      },
+      "care_night": {
+        "title": "Nachtbeveiliging — {property}",
+        "description": "Venster waarin de schakelaar 'Nachtmodus' van dit huis de deur beveiligt. Aan het begin van de nacht: een ontgrendeld slot wordt vergrendeld als de deur dicht is, een open deur geeft een melding. De integratie ontgrendelt nooit. Tijdens de nacht geeft elke binnenkomst een melding (wie, wanneer, foto indien ingeschakeld). Een deur die te lang open staat, geeft een kritieke melding (deursensor vereist).",
+        "data": {
+          "night_start": "De nacht begint om",
+          "night_end": "De nacht eindigt om",
+          "night_door_open_min": "Kritieke melding als de deur open blijft (minuten)",
+          "night_alert_family": "Ook melden bij binnenkomsten van familie",
+          "night_silent_persons": "Stille personen (geen melding 's nachts)",
+          "night_notify": "Meldingen versturen"
+        }
+      },
+      "care_report": {
+        "title": "Weekrapport — {property}",
+        "description": "Een samenvatting van de laatste 7 dagen: binnenkomsten per groep en profiel, uitgevoerde en gemiste zorgbezoeken, binnenkomsten buiten het tijdvak of 's nachts, tijdelijke codes en batterijstatus. Alleen profiellabels en tellers, nooit codes of namen van reizigers. Je kunt het ook op elk moment versturen met de actie 'Weekrapport versturen' of vanuit de kaart.",
+        "data": {
+          "report_enabled": "Het rapport automatisch versturen",
+          "report_day": "Dag",
+          "report_time": "Tijd",
+          "report_persistent": "Ook een permanente melding aanmaken"
+        }
+      },
+      "care_battery": {
+        "title": "Batterijprognose — {property}",
+        "description": "Het batterijniveau van het slot wordt in de tijd vastgelegd en de resterende dagen tot 15 % worden geschat (lineaire trend). Een vervanging of een oplading start de trend opnieuw; met te weinig gegevens blijft de schatting onbekend. De Keypad meldt in de Nuki-API alleen een vlag 'kritiek' (geen percentage): er wordt gemeld wanneer die kritiek is, zonder prognose. Een slot dat door meerdere huizen wordt gedeeld, gebruikt de instelling van zijn eerste hoofdwoning.",
+        "data": {
+          "battery_remind_days": "Zoveel dagen van tevoren herinneren (dagen)",
+          "battery_window_days": "Trendvenster (dagen, 30 tot 90)"
+        }
+      },
+      "door_alert": {
+        "title": "Deur open gelaten",
+        "description": "Kies de accommodatie.",
+        "data": {
+          "property": "Accommodatie"
+        }
+      },
+      "door_alert_form": {
+        "title": "Deur open gelaten — {property}",
+        "description": "Vereist een deursensor op het slot. Na de vertraging gaat de binaire sensor 'Deur open gelaten' aan en wordt er een melding gestuurd via de meldingsdoelen van de accommodatie (of de algemene dienst), daarna herinneringen met het gekozen interval, tot het maximum. De melding is sterker (kortere vertraging, kritieke melding) wanneer de nachtmodus aan staat, wanneer iedereen weg is, in de vakantiemodus, of wanneer een verhuur geen verblijf en geen lopende schoonmaak heeft. 'Begrepen' stopt de herinneringen tot de deur dicht is, 'Sluimeren' pauzeert ze. De integratie vergrendelt de deur nooit zelf.",
+        "data": {
+          "door_left_open_min": "Vertraging vóór de melding (minuten)",
+          "door_remind_min": "Herinneringsinterval (minuten, 0 = geen)",
+          "door_remind_max": "Maximaal aantal herinneringen",
+          "door_snooze_min": "Sluimerduur (minuten)",
+          "door_strong_alert": "Sterkere melding bij hoger risico",
+          "door_strong_delay_min": "Vertraging bij sterke melding (minuten)",
+          "door_notify": "Meldingen versturen"
+        },
+        "data_description": {
+          "door_left_open_min": "Standaard de algemene instelling 'Deur open'.",
+          "door_strong_delay_min": "Nooit langer dan de normale vertraging. Herinneringen komen twee keer zo vaak."
+        }
+      },
+      "cleaner_code": {
+        "title": "Schoonmaakcode per verblijf",
+        "description": "Kies de verhuur.",
+        "data": {
+          "property": "Verhuur"
+        }
+      },
+      "cleaner_code_form": {
+        "title": "Schoonmaakcode per verblijf — {property}",
+        "description": "Nadat een gast is vertrokken, wordt een Keypad-code met de naam NA-MSJ-… aangemaakt, geldig vanaf het vertrek (+ verschuiving) tot de volgende aankomst (− marge), of voor de standaardduur als er geen volgende boeking is, en daarna verwijderd. De zachte limiet van 190 codes en een uurlimiet van 5 Nuki-schrijfacties worden gerespecteerd; het aanmaken blokkeert nooit het opstarten van Home Assistant. Sla de code van een verblijf over of genereer hem opnieuw met de acties. Niet compatibel met 'Schoonmaak tussen verblijven' (één code per verblijf tegenover één terugkerende profielcode).",
+        "data": {
+          "cleaner_enabled": "Een schoonmaakcode aanmaken na elk verblijf",
+          "cleaner_after_min": "Verschuiving na het vertrek (minuten)",
+          "cleaner_before_min": "Marge vóór de volgende aankomst (minuten)",
+          "cleaner_default_hours": "Duur als er geen volgende boeking is (uren)",
+          "cleaner_max_hours": "Maximale duur (uren)",
+          "cleaner_notify": "Meldingen versturen"
+        }
+      },
+      "welcome_message": {
+        "title": "Welkomstbericht",
+        "description": "Kies de verhuur.",
+        "data": {
+          "property": "Verhuur"
+        }
+      },
+      "welcome_message_form": {
+        "title": "Welkomstbericht — {property}",
+        "description": "Een kant-en-klaar bericht voor een verblijf. Beschikbare velden: {fields}. De code verschijnt alleen wanneer een beheerder erom vraagt met de actie 'Welkomstbericht genereren'; hij wordt hier nooit opgeslagen. Er wordt nooit iets naar de gast gestuurd. De wifi-tekst wordt bewaard in de Home Assistant-configuratie (nooit in statussen of logboeken): schrijf hem alleen als je dat accepteert.",
+        "data": {
+          "welcome_template": "Berichtsjabloon",
+          "welcome_instructions": "Toegangsinstructies",
+          "welcome_wifi": "Wifi",
+          "welcome_guess_name": "De voornaam uit de titel van de kalendergebeurtenis halen"
+        },
+        "data_description": {
+          "welcome_guess_name": "Titels van Airbnb en Booking ('Reserved') bevatten geen naam: de voornaam valt dan terug op 'gast'. Je kunt ook een naam opgeven bij het aanroepen van de actie."
+        }
+      }
+    },
+    "error": {
+      "no_lock": "Kies minstens één slot.",
+      "no_source": "Kies een Home Assistant-kalender, of optioneel een iCal-URL (verhuuraccommodaties).",
+      "already_exists": "Er bestaat al een accommodatie met deze naam.",
+      "prefix_too_long": "Voorvoegsel te lang (Nuki beperkt namen tot 32 tekens).",
+      "invalid_profile": "Ongeldig profiel: controleer dagen, uren en datums.",
+      "members_family_only": "Gekoppelde personen zijn alleen beschikbaar voor het type Familie.",
+      "turnover_profile_required": "Kies het schoonmaakprofiel.",
+      "lock_shared": "Een andere accommodatie gebruikt al een van deze sloten. Meerdere accommodaties op één slot worden ondersteund (elk houdt zijn eigen codes), maar meld hetzelfde verblijf nooit twee keer aan. Verzend opnieuw om te bevestigen.",
+      "calendar_unreachable": "Bron onbereikbaar of onleesbaar: controleer de kalender of de URL.",
+      "already_attached": "Deze bron is al aan de accommodatie gekoppeld.",
+      "photo_camera_required": "Kies een camera om foto's te maken.",
+      "frigate_not_detected": "Deze camera komt niet uit de Frigate-integratie: gebruik de bron 'Camera'.",
+      "night_window_empty": "Het begin en het einde van de nacht moeten verschillen.",
+      "cleaner_turnover_conflict": "'Schoonmaak tussen verblijven' staat aan voor deze verhuur: zet die eerst uit (één code per verblijf of één terugkerende profielcode, niet beide).",
+      "turnover_cleaner_conflict": "De schoonmaakcode per verblijf staat aan voor deze verhuur: zet die eerst uit.",
+      "cleaner_hours_invalid": "De standaardduur mag de maximale duur niet overschrijden.",
+      "welcome_unknown_placeholder": "Onbekend veld in het sjabloon (gebruik alleen de vermelde velden, bijv. {prenom}).",
+      "calendar_required": "«Dezelfde code behouden» en het titelfilter vereisen een kalender: kies er een."
+    },
+    "abort": {
+      "no_property": "Voeg eerst een accommodatie toe.",
+      "no_profile": "Geen profiel geconfigureerd.",
+      "no_rental": "Geen verhuuraccommodatie: voeg er eerst een toe.",
+      "same_type": "{property} staat al op «{current}»: er is niets gewijzigd. Kies het andere type om te wisselen.",
+      "no_primary_home": "Voeg eerst een hoofdwoning toe (Opties → Accommodatie toevoegen → Hoofdwoning)."
+    }
+  },
+  "entity": {
+    "calendar": {
+      "reservations": {
+        "name": "Reserveringen"
+      },
+      "access_plan": {
+        "name": "Toegangsschema"
+      }
+    },
+    "binary_sensor": {
+      "occupied": {
+        "name": "Bezet"
+      },
+      "keypad_battery_critical": {
+        "name": "Keypad-batterij kritiek"
+      },
+      "door": {
+        "name": "Deur"
+      },
+      "doorsensor_battery_critical": {
+        "name": "Batterij van de deursensor kritiek"
+      },
+      "door_locked_open": {
+        "name": "Deur open terwijl vergrendeld"
+      },
+      "ring_to_open": {
+        "name": "Ring to Open"
+      },
+      "continuous_mode": {
+        "name": "Continue modus"
+      },
+      "someone_home": {
+        "name": "Iemand thuis"
+      },
+      "member_presence": {
+        "name": "{person} thuis"
+      },
+      "child_home_today": {
+        "name": "{person} vandaag thuis"
+      },
+      "door_left_open": {
+        "name": "Deur open gelaten"
+      },
+      "cleaning_code_active": {
+        "name": "Schoonmaakcode actief"
+      }
+    },
+    "sensor": {
+      "occupancy": {
+        "name": "Bezetting",
+        "state": {
+          "vacant": "Vrij",
+          "occupied": "Bezet",
+          "arrival_today": "Aankomst vandaag",
+          "departure_today": "Vertrek vandaag"
+        }
+      },
+      "next_arrival": {
+        "name": "Volgende aankomst"
+      },
+      "actual_arrival": {
+        "name": "Werkelijke aankomst"
+      },
+      "current_stay": {
+        "name": "Huidig verblijf (vertrek)"
+      },
+      "keypad_codes": {
+        "name": "Keypad-codes slot {lock}"
+      },
+      "lock_state": {
+        "name": "Slotstatus",
+        "state": {
+          "uncalibrated": "Niet gekalibreerd",
+          "locked": "Vergrendeld",
+          "unlocking": "Wordt ontgrendeld",
+          "unlocked": "Ontgrendeld",
+          "locking": "Wordt vergrendeld",
+          "unlatched": "Dagschoot ingetrokken",
+          "unlocked_lock_n_go": "Ontgrendeld (lock'n'go)",
+          "unlatching": "Dagschoot wordt ingetrokken",
+          "error_wrong_code": "Verkeerde code",
+          "error_wrong_fingerprint": "Verkeerde vingerafdruk",
+          "motor_blocked": "Motor geblokkeerd",
+          "undefined": "Ongedefinieerd",
+          "untrained": "Niet getraind",
+          "online": "Online",
+          "ring_to_open_active": "Ring to Open actief",
+          "open": "Open",
+          "opening": "Wordt geopend",
+          "boot_run": "Start op"
+        }
+      },
+      "door_state": {
+        "name": "Deurstatus",
+        "state": {
+          "unavailable": "Niet beschikbaar",
+          "deactivated": "Gedeactiveerd",
+          "closed": "Dicht",
+          "opened": "Open",
+          "unknown": "Onbekend",
+          "calibrating": "Wordt gekalibreerd",
+          "uncalibrated": "Niet gekalibreerd",
+          "removed": "Verwijderd"
+        }
+      },
+      "mode": {
+        "name": "Modus",
+        "state": {
+          "uninitialized": "Niet geïnitialiseerd",
+          "pairing": "Koppelen",
+          "door": "Deurmodus",
+          "continuous": "Continue modus",
+          "maintenance": "Onderhoud",
+          "off_door_charging": "Uit (laden)",
+          "unknown": "Onbekend"
+        }
+      },
+      "server_state": {
+        "name": "Verbinding met Nuki Web",
+        "state": {
+          "ok": "OK",
+          "unregistered": "Niet geregistreerd",
+          "auth_uuid_invalid": "Ongeldige UUID",
+          "auth_invalid": "Ongeldige authenticatie",
+          "offline": "Offline",
+          "unknown": "Onbekend"
+        }
+      },
+      "firmware": {
+        "name": "Firmware"
+      },
+      "hardware": {
+        "name": "Hardware"
+      },
+      "last_activity": {
+        "name": "Laatste activiteit"
+      },
+      "authorizations": {
+        "name": "Autorisaties"
+      },
+      "configuration": {
+        "name": "Configuratie"
+      },
+      "account": {
+        "name": "Nuki Web-account"
+      },
+      "profile_status": {
+        "name": "Toegang {label}",
+        "state": {
+          "active": "Actief",
+          "pending": "In afwachting (doorgeven)",
+          "scheduled": "Gepland",
+          "suspended": "Onderbroken",
+          "expired": "Verlopen",
+          "waiting": "Wacht op de volgende gebeurtenis",
+          "between": "Onderbroken tussen gebeurtenissen"
+        }
+      },
+      "auth_app": {
+        "name": "App-accounts"
+      },
+      "auth_keypad_codes": {
+        "name": "Keypad-codes (alle)"
+      },
+      "auth_fingerprints": {
+        "name": "Vingerafdrukken"
+      },
+      "auth_badges": {
+        "name": "NFC-tags"
+      },
+      "assist_summary": {
+        "name": "Samenvatting (Assist)"
+      },
+      "door_opened_at": {
+        "name": "Deur geopend om"
+      },
+      "auth_fobs": {
+        "name": "Fobs"
+      },
+      "fob": {
+        "name": "Fob {label}"
+      },
+      "webhook_status": {
+        "name": "Nuki-webhooks",
+        "state": {
+          "disabled": "Uitgeschakeld",
+          "not_authorized": "Niet geautoriseerd (Advanced API vereist)",
+          "no_url": "Geen openbare HTTPS-URL",
+          "registered": "Geregistreerd, wacht",
+          "active": "Ontvangt",
+          "manual": "Handmatige modus",
+          "error": "Fout"
+        }
+      },
+      "imported_profile": {
+        "name": "Bestaande toegang {label}",
+        "state": {
+          "active": "Actief",
+          "disabled": "Uitgeschakeld",
+          "scheduled": "Gepland",
+          "expired": "Verlopen"
+        }
+      },
+      "family_presence": {
+        "name": "Personen thuis"
+      },
+      "last_opened_by": {
+        "name": "Laatst geopend door"
+      },
+      "last_opened_at": {
+        "name": "Laatste opening"
+      },
+      "child_last_return": {
+        "name": "Laatste thuiskomst van {person}"
+      },
+      "temp_codes": {
+        "name": "Tijdelijke codes"
+      },
+      "weekly_report": {
+        "name": "Weekrapport"
+      },
+      "entries_week": {
+        "name": "Binnenkomsten (7 dagen)"
+      },
+      "battery_days_left": {
+        "name": "Resterende batterijdagen (geschat)"
+      },
+      "battery_replace_date": {
+        "name": "Batterijvervanging (geschat)"
+      },
+      "last_door_opening": {
+        "name": "Laatste deuropening"
+      },
+      "next_cleaning": {
+        "name": "Volgende schoonmaak"
+      }
+    },
+    "switch": {
+      "profile_enabled": {
+        "name": "{label}"
+      },
+      "existing_auth": {
+        "name": "{label}"
+      },
+      "opener_ring_to_open": {
+        "name": "Ring to Open"
+      },
+      "opener_continuous_mode": {
+        "name": "Continue modus"
+      },
+      "auto_lock": {
+        "name": "Automatisch vergrendelen wanneer iedereen weg is"
+      },
+      "vacation_mode": {
+        "name": "Vakantiemodus"
+      },
+      "night_mode": {
+        "name": "Nachtmodus"
+      }
+    },
+    "button": {
+      "opener_electric_strike": {
+        "name": "Openen (elektrische deuropener)"
+      },
+      "acknowledge_door_open": {
+        "name": "Open deur bevestigen"
+      },
+      "snooze_door_open": {
+        "name": "Herinneringen voor open deur sluimeren"
+      },
+      "prepare_welcome_message": {
+        "name": "Welkomstbericht voorbereiden"
+      }
+    }
+  },
+  "services": {
+    "refresh": {
+      "name": "Vernieuwen",
+      "description": "Leest kalenders en sloten opnieuw en synchroniseert de codes."
+    },
+    "cleanup_orphans": {
+      "name": "Verweesde codes opruimen",
+      "description": "Verwijdert beheerde codes zonder reservering."
+    },
+    "regenerate_code": {
+      "name": "Code opnieuw genereren",
+      "description": "Vervangt de code van een verblijf.",
+      "fields": {
+        "property_id": {
+          "name": "Accommodatie",
+          "description": "ID van de accommodatie."
+        },
+        "reservation_key": {
+          "name": "Verblijfssleutel",
+          "description": "Sleutel van 8 tekens."
+        }
+      }
+    },
+    "get_code": {
+      "name": "Code van een verblijf lezen",
+      "description": "Geeft de code van een verblijf terug (alleen beheerders).",
+      "fields": {
+        "property_id": {
+          "name": "Accommodatie",
+          "description": "ID van de accommodatie."
+        },
+        "reservation_key": {
+          "name": "Verblijfssleutel",
+          "description": "Sleutel van 8 tekens."
+        }
+      }
+    },
+    "reveal_code": {
+      "name": "Keypad-code tonen",
+      "description": "Geeft op verzoek de code van een Keypad-autorisatie terug (alleen beheerders; geweigerd vanuit automatiseringen).",
+      "fields": {
+        "auth_id": {
+          "name": "Autorisatie",
+          "description": "Autorisatie-ID (24 hexadecimale tekens)."
+        }
+      }
+    },
+    "lock_action": {
+      "name": "Slotactie",
+      "description": "Stuurt ontgrendelen, vergrendelen, dagschoot intrekken of lock'n'go via de Nuki Web API.",
+      "fields": {
+        "smartlock_id": {
+          "name": "Slot",
+          "description": "Nuki smartlock-ID."
+        },
+        "action": {
+          "name": "Actie",
+          "description": "Te versturen actie."
+        },
+        "full_lock": {
+          "name": "Volledig vergrendelen",
+          "description": "Volledig vergrendelen (optie 4) bij het vergrendelen."
+        }
+      }
+    },
+    "get_activity_log": {
+      "name": "Activiteitenlogboek lezen",
+      "description": "Geeft opgeschoonde logboekgebeurtenissen terug (geen pincode, geen namen).",
+      "fields": {
+        "smartlock_id": {
+          "name": "Slot",
+          "description": "Nuki smartlock-ID."
+        },
+        "limit": {
+          "name": "Limiet",
+          "description": "Aantal vermeldingen (max. 50)."
+        },
+        "from_date": {
+          "name": "Van",
+          "description": "Alleen vermeldingen sinds deze datum."
+        }
+      }
+    },
+    "list_authorizations": {
+      "name": "Autorisaties vermelden",
+      "description": "Samenvatting van de autorisaties van het slot (nooit pincodes).",
+      "fields": {
+        "smartlock_id": {
+          "name": "Slot",
+          "description": "Nuki smartlock-ID."
+        }
+      }
+    },
+    "create_keypad_code": {
+      "name": "Keypad-code aanmaken",
+      "description": "Maakt een Keypad-code aan (type 13). Geeft de code terug aan de aanroeper.",
+      "fields": {
+        "smartlock_id": {
+          "name": "Slot",
+          "description": "Nuki smartlock-ID."
+        },
+        "name": {
+          "name": "Naam",
+          "description": "Naam (max. 32 tekens)."
+        },
+        "code": {
+          "name": "Code",
+          "description": "6 cijfers 1-9, niet beginnend met 12. Willekeurig als leeg."
+        },
+        "allowed_from": {
+          "name": "Geldig vanaf",
+          "description": "Begin van de geldigheid."
+        },
+        "allowed_until": {
+          "name": "Geldig tot",
+          "description": "Einde van de geldigheid."
+        },
+        "weekdays": {
+          "name": "Weekdagen",
+          "description": "Toegestane dagen (alle als leeg)."
+        },
+        "from_time": {
+          "name": "Van (min)",
+          "description": "Minuten sinds middernacht."
+        },
+        "until_time": {
+          "name": "Tot (min)",
+          "description": "Minuten sinds middernacht."
+        }
+      }
+    },
+    "update_authorization": {
+      "name": "Autorisatie bijwerken",
+      "description": "Bewerkt naam, geldigheid of schema. Niet-beheerde autorisaties vereisen bevestiging.",
+      "fields": {
+        "smartlock_id": {
+          "name": "Slot",
+          "description": "Nuki smartlock-ID."
+        },
+        "auth_id": {
+          "name": "Autorisatie-ID",
+          "description": "Hexadecimale ID van 24 tekens."
+        },
+        "name": {
+          "name": "Naam",
+          "description": "Naam (max. 32 tekens)."
+        },
+        "enabled": {
+          "name": "Ingeschakeld",
+          "description": "Inschakelen of uitschakelen."
+        },
+        "remote_allowed": {
+          "name": "Toegang op afstand toegestaan",
+          "description": "Toegang op afstand toestaan."
+        },
+        "allowed_from": {
+          "name": "Geldig vanaf",
+          "description": "Begin van de geldigheid."
+        },
+        "allowed_until": {
+          "name": "Geldig tot",
+          "description": "Einde van de geldigheid."
+        },
+        "weekdays": {
+          "name": "Weekdagen",
+          "description": "Toegestane dagen (alle als leeg)."
+        },
+        "from_time": {
+          "name": "Van (min)",
+          "description": "Minuten sinds middernacht."
+        },
+        "until_time": {
+          "name": "Tot (min)",
+          "description": "Minuten sinds middernacht."
+        },
+        "confirm_unmanaged": {
+          "name": "Niet-beheerd bevestigen",
+          "description": "Vereist om een autorisatie te wijzigen die niet door deze integratie is aangemaakt."
+        }
+      }
+    },
+    "delete_authorization": {
+      "name": "Autorisatie verwijderen",
+      "description": "Verwijdert een autorisatie. Niet-beheerde autorisaties vereisen bevestiging.",
+      "fields": {
+        "smartlock_id": {
+          "name": "Slot",
+          "description": "Nuki smartlock-ID."
+        },
+        "auth_id": {
+          "name": "Autorisatie-ID",
+          "description": "Hexadecimale ID van 24 tekens."
+        },
+        "confirm_unmanaged": {
+          "name": "Niet-beheerd bevestigen",
+          "description": "Vereist om een autorisatie te wijzigen die niet door deze integratie is aangemaakt."
+        }
+      }
+    },
+    "set_lock_config": {
+      "name": "Slotinstellingen bewerken",
+      "description": "Bewerkt velden van de configuratie en de geavanceerde configuratie die op de toegestane lijst staan.",
+      "fields": {
+        "smartlock_id": {
+          "name": "Slot",
+          "description": "Nuki smartlock-ID."
+        },
+        "config": {
+          "name": "Configuratie",
+          "description": "Velden van de slotconfiguratie."
+        },
+        "advanced_config": {
+          "name": "Geavanceerde configuratie",
+          "description": "Velden van de geavanceerde configuratie."
+        }
+      }
+    },
+    "sync_lock": {
+      "name": "Slot synchroniseren",
+      "description": "Vraagt Nuki Web om het slot te synchroniseren.",
+      "fields": {
+        "smartlock_id": {
+          "name": "Slot",
+          "description": "Nuki smartlock-ID."
+        }
+      }
+    },
+    "get_access_info": {
+      "name": "Toegangsinformatie ophalen",
+      "description": "Geeft de code (indien aanwezig), het adres en links naar Google Maps / Waze / Apple Kaarten terug om een welkomstbericht op te stellen. Alleen beheerders.",
+      "fields": {
+        "property_id": {
+          "name": "Accommodatie",
+          "description": "Identificatie van de accommodatie (slug van de naam)."
+        },
+        "reservation_key": {
+          "name": "Reserveringssleutel",
+          "description": "Sleutel van een gastverblijf (optioneel)."
+        },
+        "profile_id": {
+          "name": "Profiel",
+          "description": "Identificatie van het profiel."
+        },
+        "person": {
+          "name": "Persoon",
+          "description": "Gekoppelde persoon (familieprofielen)."
+        }
+      }
+    },
+    "create_profile": {
+      "name": "Toegangsprofiel aanmaken",
+      "description": "Maakt een terugkerend toegangsprofiel aan; de Keypad-code wordt automatisch aangemaakt.",
+      "fields": {
+        "property_id": {
+          "name": "Accommodatie",
+          "description": "Identificatie van de accommodatie (slug van de naam)."
+        },
+        "kind": {
+          "name": "Profieltype",
+          "description": "Kort type dat in de Nuki-codenaam wordt gebruikt (NA-MEN-…, NA-MED-…). Er wordt nooit een persoonsnaam naar Nuki gestuurd."
+        },
+        "label": {
+          "name": "Label (blijft in Home Assistant)",
+          "description": "Leesbare naam die in kaarten en meldingen wordt getoond, bijv. het bedrijf of de persoon. Wordt nooit naar Nuki gestuurd."
+        },
+        "weekdays": {
+          "name": "Toegestane dagen",
+          "description": "Weekdagen waarop de code werkt (alle dagen als weggelaten)."
+        },
+        "time_from": {
+          "name": "Van",
+          "description": "Begin van het dagelijkse tijdvak."
+        },
+        "time_until": {
+          "name": "Tot",
+          "description": "Einde van het dagelijkse tijdvak."
+        },
+        "date_from": {
+          "name": "Startdatum (optioneel)",
+          "description": "De code wordt een paar dagen vóór deze datum aangemaakt."
+        },
+        "date_to": {
+          "name": "Einddatum (optioneel)",
+          "description": "De code wordt na deze datum verwijderd."
+        },
+        "enabled": {
+          "name": "Actief (vink uit om te onderbreken)",
+          "description": "Onderbreken zet enabled=false bij Nuki en bewaart de code om later te hervatten."
+        },
+        "notify": {
+          "name": "Melden bij elke doorgang",
+          "description": "Een melding versturen telkens als de code wordt gebruikt."
+        },
+        "calendar_entity": {
+          "name": "Schema uit een kalender (optioneel)",
+          "description": "Gebruik de huidige of volgende gebeurtenis van deze Home Assistant-kalender als toegangsvenster."
+        },
+        "members": {
+          "name": "Gekoppelde personen (alleen familie)",
+          "description": "Elke persoon krijgt een eigen code; doorgangen worden lokaal aan die persoon toegeschreven."
+        },
+        "notify_member": {
+          "name": "De persoon ook op de eigen telefoon melden",
+          "description": "Gebruikt notify.mobile_app_*, afgeleid van de persoon, als die bestaat."
+        },
+        "keep_code": {
+          "name": "Dezelfde code behouden tussen gebeurtenissen",
+          "description": "Behoudt dezelfde Keypad-code tussen gebeurtenissen: uitgeschakeld (niet verwijderd) wanneer er geen gebeurtenis is, opnieuw ingeschakeld met dezelfde code voor de volgende. Vereist een kalender."
+        },
+        "title_filter": {
+          "name": "Filter op gebeurtenistitel (optioneel)",
+          "description": "Alleen gebeurtenissen waarvan de titel deze tekst bevat (hoofdletterongevoelig) worden gebruikt. Vereist een kalender. Een lege tekst verwijdert het filter."
+        }
+      }
+    },
+    "update_profile": {
+      "name": "Toegangsprofiel bijwerken",
+      "description": "Wijzigt dagen, uren, datums, leden of de actieve status van een profiel.",
+      "fields": {
+        "property_id": {
+          "name": "Accommodatie",
+          "description": "Identificatie van de accommodatie (slug van de naam)."
+        },
+        "profile_id": {
+          "name": "Profiel",
+          "description": "Identificatie van het profiel."
+        },
+        "kind": {
+          "name": "Profieltype",
+          "description": "Kort type dat in de Nuki-codenaam wordt gebruikt (NA-MEN-…, NA-MED-…). Er wordt nooit een persoonsnaam naar Nuki gestuurd."
+        },
+        "label": {
+          "name": "Label (blijft in Home Assistant)",
+          "description": "Leesbare naam die in kaarten en meldingen wordt getoond, bijv. het bedrijf of de persoon. Wordt nooit naar Nuki gestuurd."
+        },
+        "weekdays": {
+          "name": "Toegestane dagen",
+          "description": "Weekdagen waarop de code werkt (alle dagen als weggelaten)."
+        },
+        "time_from": {
+          "name": "Van",
+          "description": "Begin van het dagelijkse tijdvak."
+        },
+        "time_until": {
+          "name": "Tot",
+          "description": "Einde van het dagelijkse tijdvak."
+        },
+        "date_from": {
+          "name": "Startdatum (optioneel)",
+          "description": "De code wordt een paar dagen vóór deze datum aangemaakt."
+        },
+        "date_to": {
+          "name": "Einddatum (optioneel)",
+          "description": "De code wordt na deze datum verwijderd."
+        },
+        "enabled": {
+          "name": "Actief (vink uit om te onderbreken)",
+          "description": "Onderbreken zet enabled=false bij Nuki en bewaart de code om later te hervatten."
+        },
+        "notify": {
+          "name": "Melden bij elke doorgang",
+          "description": "Een melding versturen telkens als de code wordt gebruikt."
+        },
+        "calendar_entity": {
+          "name": "Schema uit een kalender (optioneel)",
+          "description": "Gebruik de huidige of volgende gebeurtenis van deze Home Assistant-kalender als toegangsvenster."
+        },
+        "members": {
+          "name": "Gekoppelde personen (alleen familie)",
+          "description": "Elke persoon krijgt een eigen code; doorgangen worden lokaal aan die persoon toegeschreven."
+        },
+        "notify_member": {
+          "name": "De persoon ook op de eigen telefoon melden",
+          "description": "Gebruikt notify.mobile_app_*, afgeleid van de persoon, als die bestaat."
+        },
+        "keep_code": {
+          "name": "Dezelfde code behouden tussen gebeurtenissen",
+          "description": "Behoudt dezelfde Keypad-code tussen gebeurtenissen: uitgeschakeld (niet verwijderd) wanneer er geen gebeurtenis is, opnieuw ingeschakeld met dezelfde code voor de volgende. Vereist een kalender."
+        },
+        "title_filter": {
+          "name": "Filter op gebeurtenistitel (optioneel)",
+          "description": "Alleen gebeurtenissen waarvan de titel deze tekst bevat (hoofdletterongevoelig) worden gebruikt. Vereist een kalender. Een lege tekst verwijdert het filter."
+        }
+      }
+    },
+    "delete_profile": {
+      "name": "Toegangsprofiel verwijderen",
+      "description": "Verwijdert het profiel en zijn Keypad-codes.",
+      "fields": {
+        "property_id": {
+          "name": "Accommodatie",
+          "description": "Identificatie van de accommodatie (slug van de naam)."
+        },
+        "profile_id": {
+          "name": "Profiel",
+          "description": "Identificatie van het profiel."
+        }
+      }
+    },
+    "set_profile_enabled": {
+      "name": "Profiel inschakelen of onderbreken",
+      "description": "Onderbreekt (enabled=false bij Nuki, code behouden) of hervat een profiel.",
+      "fields": {
+        "property_id": {
+          "name": "Accommodatie",
+          "description": "Identificatie van de accommodatie (slug van de naam)."
+        },
+        "profile_id": {
+          "name": "Profiel",
+          "description": "Identificatie van het profiel."
+        },
+        "enabled": {
+          "name": "Actief (vink uit om te onderbreken)",
+          "description": "Onderbreken zet enabled=false bij Nuki en bewaart de code om later te hervatten."
+        }
+      }
+    },
+    "list_profiles": {
+      "name": "Profielen vermelden",
+      "description": "Geeft de profielen van elke accommodatie terug met status en laatste doorgang."
+    },
+    "get_profile_history": {
+      "name": "Profielgeschiedenis",
+      "description": "Geeft de laatst lokaal vastgelegde doorgangen voor de profielen terug.",
+      "fields": {
+        "property_id": {
+          "name": "Accommodatie",
+          "description": "Identificatie van de accommodatie (slug van de naam)."
+        },
+        "limit": {
+          "name": "Limiet",
+          "description": "Maximaal aantal vermeldingen."
+        }
+      }
+    },
+    "link_fob": {
+      "name": "Fob aan een profiel koppelen",
+      "description": "Koppelt een Nuki Fob aan een toegangsprofiel (familie enz.) uitsluitend in Home Assistant. Het koppelen van een fob gebeurt op het slot, niet via de API. Laat profile_id leeg om de koppeling te verwijderen. Er worden geen gegevens naar Nuki gestuurd.",
+      "fields": {
+        "auth_id": {
+          "name": "Fob",
+          "description": "Autorisatie-identificatie van de fob (type 2)."
+        },
+        "property_id": {
+          "name": "Accommodatie",
+          "description": "Accommodatie die het profiel bevat."
+        },
+        "profile_id": {
+          "name": "Profiel",
+          "description": "Te koppelen profiel. Leeg om te ontkoppelen."
+        },
+        "smartlock_id": {
+          "name": "Slot",
+          "description": "Optionele slotidentificatie."
+        }
+      }
+    },
+    "opener_action": {
+      "name": "Opener-actie",
+      "description": "Ring to Open, continue modus of elektrische deuropener op een Nuki Opener (optie «Opener-acties» vereist).",
+      "fields": {
+        "smartlock_id": {
+          "name": "Opener",
+          "description": "Nuki-apparaat-ID van de Opener."
+        },
+        "action": {
+          "name": "Actie",
+          "description": "Te versturen actie."
+        }
+      }
+    },
+    "adopt_authorization": {
+      "name": "Bestaande autorisatie overnemen",
+      "description": "Koppelt een autorisatie die al bij Nuki bestaat (code met vingerafdrukken, app-account, fob, NFC-badge) aan een profieltype en/of een Home Assistant-persoon, uitsluitend in Home Assistant. Er wordt niets hernoemd, opnieuw aangemaakt of naar Nuki gestuurd, en de rotatie verwijdert nooit een overgenomen autorisatie. Laat type en persoon leeg om deze vrij te geven.",
+      "fields": {
+        "auth_id": {
+          "name": "Autorisatie",
+          "description": "Autorisatie-identificatie (zie de sensor van het geïmporteerde profiel of het tabblad Autorisaties)."
+        },
+        "kind": {
+          "name": "Profieltype",
+          "description": "Familie, schoonmaak, vrienden, arts, verpleegkundige, voogd of aangepast."
+        },
+        "person": {
+          "name": "Persoon",
+          "description": "Home Assistant-persoon (person.*) aan wie de doorgangen worden toegeschreven."
+        },
+        "property_id": {
+          "name": "Accommodatie",
+          "description": "Optionele accommodatie waartoe de overname behoort."
+        },
+        "smartlock_id": {
+          "name": "Slot",
+          "description": "Optionele slotidentificatie."
+        }
+      }
+    },
+    "extend_profile_access": {
+      "name": "Toegang van een profiel verlengen",
+      "description": "Schuift de einddatum van een profiel (bijvoorbeeld de toegang van een vriend) N dagen op. Begint vanaf vandaag als de einddatum is verstreken of leeg is. Alleen beheerders.",
+      "fields": {
+        "property_id": {
+          "name": "Accommodatie",
+          "description": "Identificatie van de accommodatie (slug van de naam)."
+        },
+        "profile_id": {
+          "name": "Profiel",
+          "description": "Identificatie van het profiel."
+        },
+        "days": {
+          "name": "Dagen",
+          "description": "Aantal toe te voegen dagen (1 tot 90)."
+        }
+      }
+    },
+    "create_temporary_code": {
+      "name": "Tijdelijke code aanmaken",
+      "description": "Maakt een Keypad-code aan (NA-TMP-… bij Nuki) die korte tijd geldig is, bijvoorbeeld voor een bezorger, een vakman of een bezoek. De code wordt in het antwoord alleen teruggegeven aan een ingelogde beheerder (nooit aan een automatisering) en alleen als weergave van codes is toegestaan; toon hem anders in de kaart. Nuki kent geen eenmalige code: «eenmalig gebruik» betekent een kort venster (hoogstens 2 uur) en verwijdering bij de eerste gedetecteerde doorgang. Alleen beheerders.",
+      "fields": {
+        "property_id": {
+          "name": "Accommodatie",
+          "description": "Identificatie van de hoofdwoning (slug van de naam)."
+        },
+        "duration": {
+          "name": "Duur",
+          "description": "30m, 1h, 2h, 4h, day, of een aantal minuten (5 tot 1440)."
+        },
+        "label": {
+          "name": "Label",
+          "description": "Vrije tekst die alleen in Home Assistant wordt bewaard (bijv. Bezorging, Vakman, Bezoek). Wordt nooit naar Nuki gestuurd."
+        },
+        "single_use": {
+          "name": "Eenmalig gebruik (zo goed mogelijk)",
+          "description": "Kort venster en verwijdering bij de eerste gedetecteerde doorgang (tempo van het opvragen, bijna realtime met webhooks)."
+        }
+      }
+    },
+    "delete_temporary_code": {
+      "name": "Tijdelijke code verwijderen",
+      "description": "Verwijdert een tijdelijke code nu (Nuki en Home Assistant). Alleen beheerders.",
+      "fields": {
+        "property_id": {
+          "name": "Accommodatie",
+          "description": "Identificatie van de hoofdwoning."
+        },
+        "key": {
+          "name": "Codesleutel",
+          "description": "Sleutel van 8 tekens van de tijdelijke code (zoals in de kaart getoond)."
+        }
+      }
+    },
+    "set_vacation_mode": {
+      "name": "Vakantiemodus instellen",
+      "description": "Zet de vakantiemodus aan of uit voor een hoofdwoning. Aan: onderbreekt (verwijdert nooit) profielcodes en overgenomen Keypad-codes, behalve de behouden codes; zonder datums is dit handmatig, met een start- en terugkeerdatum begint en eindigt het vanzelf (de terugkeerdatum is de dag waarop de toegangen worden hersteld, vanaf middernacht). Uit: herstelt precies wat actief was. Met «proefdraaien» wordt er niets geschreven en worden de aantallen teruggegeven. Alleen beheerders.",
+      "fields": {
+        "property_id": {
+          "name": "Accommodatie",
+          "description": "Identificatie van de hoofdwoning."
+        },
+        "enabled": {
+          "name": "Vakantiemodus aan",
+          "description": "Aan om te starten (of te plannen), uit om te beëindigen en te herstellen."
+        },
+        "start": {
+          "name": "Eerste dag afwezig",
+          "description": "Optioneel. Leeg = begint nu."
+        },
+        "end": {
+          "name": "Terugkeerdatum",
+          "description": "Optioneel. Toegangen worden vanaf middernacht op deze dag hersteld. Leeg = handmatig einde."
+        },
+        "include_family": {
+          "name": "Ook familiecodes onderbreken",
+          "description": "Standaard: de optie van het huis."
+        },
+        "keep": {
+          "name": "Te behouden toegangen",
+          "description": "Lijst van profiel- of autorisatie-identificaties die actief blijven. Standaard: de optie van het huis."
+        },
+        "dry_run": {
+          "name": "Proefdraaien",
+          "description": "Schrijf niets; geef terug wat zou worden onderbroken."
+        }
+      }
+    },
+    "mark_child_home": {
+      "name": "Kind als thuis markeren",
+      "description": "Legt de thuiskomst van een gevolgd kind met de hand vast (annuleert ook de melding van te laat). Alleen beheerders.",
+      "fields": {
+        "property_id": {
+          "name": "Accommodatie",
+          "description": "Identificatie van de hoofdwoning."
+        },
+        "person": {
+          "name": "Kind",
+          "description": "Persoonsentiteit van een kind dat in dit huis wordt gevolgd."
+        }
+      }
+    },
+    "send_weekly_report": {
+      "name": "Weekrapport versturen",
+      "description": "Stelt nu het rapport van de laatste 7 dagen op en verstuurt het (melding, permanente melding indien ingeschakeld, gebeurtenis). Alleen labels en tellers. Zonder huis: elke hoofdwoning.",
+      "fields": {
+        "property_id": {
+          "name": "Accommodatie",
+          "description": "Identificatie van de hoofdwoning. Leeg = elke hoofdwoning."
+        }
+      }
+    },
+    "delete_entry_photos": {
+      "name": "Foto's van binnenkomsten verwijderen",
+      "description": "Verwijdert nu alle opgeslagen foto's van binnenkomsten (bestanden en verwijzingen) voor een huis of voor alle huizen. Alleen beheerders.",
+      "fields": {
+        "property_id": {
+          "name": "Accommodatie",
+          "description": "Identificatie van de hoofdwoning. Leeg = alle huizen."
+        }
+      }
+    },
+    "acknowledge_door_open": {
+      "name": "Open deur bevestigen of sluimeren",
+      "description": "Stopt de herinneringen tot de deur dicht is, of pauzeert ze voor een aantal minuten. Vergrendelt de deur nooit.",
+      "fields": {
+        "property_id": {
+          "name": "Accommodatie",
+          "description": "Identificatie van de accommodatie."
+        },
+        "snooze_minutes": {
+          "name": "Sluimeren (minuten)",
+          "description": "Leeg of 0 = bevestigen tot de deur dicht is."
+        }
+      }
+    },
+    "regenerate_cleaner_code": {
+      "name": "Schoonmaakcode van een verblijf opnieuw genereren",
+      "description": "Verwijdert de schoonmaakcode van het verblijf; in de volgende cyclus wordt een nieuwe aangemaakt (gebruikt 2 van de 5 Nuki-schrijfacties per uur).",
+      "fields": {
+        "property_id": {
+          "name": "Accommodatie",
+          "description": "Identificatie van de verhuur."
+        },
+        "reservation_key": {
+          "name": "Verblijf",
+          "description": "Verblijfssleutel (8 tekens)."
+        }
+      }
+    },
+    "skip_cleaner_code": {
+      "name": "Schoonmaakcode van een verblijf overslaan",
+      "description": "Geen schoonmaakcode voor dit verblijf (een bestaande wordt verwijderd). Roep opnieuw aan met 'Overslaan' uit om hem te herstellen.",
+      "fields": {
+        "property_id": {
+          "name": "Accommodatie",
+          "description": "Identificatie van de verhuur."
+        },
+        "reservation_key": {
+          "name": "Verblijf",
+          "description": "Verblijfssleutel (8 tekens)."
+        },
+        "skip": {
+          "name": "Overslaan",
+          "description": "Uit = schoonmaakcode herstellen."
+        }
+      }
+    },
+    "render_welcome_message": {
+      "name": "Welkomstbericht genereren",
+      "description": "Geeft het welkomstbericht van een verblijf (standaard het huidige of volgende) terug als dienstantwoord en, voor een beheerder, als permanente melding zonder de code. De code wordt alleen opgenomen als een beheerder erom vraagt. Er wordt niets naar de gast gestuurd.",
+      "fields": {
+        "property_id": {
+          "name": "Verhuur",
+          "description": "Identificatie van de verhuur."
+        },
+        "reservation_key": {
+          "name": "Verblijf",
+          "description": "Verblijfssleutel. Leeg = huidig of volgend verblijf."
+        },
+        "include_code": {
+          "name": "Code opnemen",
+          "description": "Alleen een beheerder, zoals 'Code tonen'. De code wordt nooit bewaard."
+        },
+        "guest_name": {
+          "name": "Voornaam",
+          "description": "Vervangt de voornaam die uit de kalender is gehaald."
+        },
+        "language": {
+          "name": "Taal",
+          "description": "Standaard: de taal van Home Assistant."
+        },
+        "notify": {
+          "name": "Permanente melding",
+          "description": "Alleen aangemaakt bij een aanroep door een beheerder, nooit met de code."
+        }
+      }
+    },
+    "retry_temporary_code": {
+      "name": "Tijdelijke code opnieuw proberen",
+      "description": "Maakt een tijdelijke code die bij Nuki ontbreekt opnieuw aan (zelfde label, resterende duur, nieuwe code). Alleen beheerders.",
+      "fields": {
+        "property_id": {
+          "name": "Accommodatie",
+          "description": "Identificatie van de hoofdwoning."
+        },
+        "key": {
+          "name": "Codesleutel",
+          "description": "Sleutel van 8 tekens van de tijdelijke code (zoals in de kaart getoond)."
+        }
+      }
+    }
+  },
+  "issues": {
+    "calendar_unreachable": {
+      "title": "Kalender onbereikbaar voor {property}",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Kalender onbereikbaar voor {property}",
+            "description": "De kalenderbron van {property} kan niet worden gelezen, dus de codes blijven ongewijzigd. Kies een andere Home Assistant-kalender of iCal-URL voor deze accommodatie, of behoud de huidige als de bron slechts tijdelijk niet beschikbaar is.",
+            "data": {
+              "calendar_entities": "Home Assistant-kalenders (aanbevolen)",
+              "ical_urls": "iCal-URL's (Airbnb, Booking…)"
+            },
+            "data_description": {
+              "calendar_entities": "Kalenderentiteiten die de reserveringen leveren.",
+              "ical_urls": "Of adressen van iCal-feeds."
+            }
+          }
+        },
+        "error": {
+          "no_source": "Kies een Home Assistant-kalender of een iCal-URL."
+        },
+        "abort": {
+          "entry_not_found": "De integratie-invoer bestaat niet meer.",
+          "property_not_found": "Deze accommodatie bestaat niet meer."
+        }
+      }
+    },
+    "no_keypad": {
+      "title": "Geen Keypad gekoppeld voor {property}",
+      "description": "Het slot …{lock} meldt geen gekoppelde Keypad: codes kunnen niet op een keypad worden gebruikt. Koppel de Keypad in de Nuki-app."
+    },
+    "mass_delete_blocked": {
+      "title": "Massale verwijdering van codes geblokkeerd voor {property}",
+      "description": "Een synchronisatie zou de meeste beheerde codes hebben verwijderd (verdachte kalenderfeed). Er is niets verwijderd. Controleer de kalender en voer zo nodig de actie cleanup_orphans uit."
+    },
+    "code_limit": {
+      "title": "Limiet van Keypad-codes bijna bereikt ({property})",
+      "description": "Het slot …{lock} bevat {count}/{limit} Keypad-codes: nieuwe codes worden uitgesteld. Verwijder ongebruikte codes."
+    },
+    "code_limit_near": {
+      "title": "Limiet van Keypad-codes komt dichterbij ({property})",
+      "description": "Het slot …{lock} bevat {count}/{limit} Keypad-codes. Nuki weigert nieuwe codes bij 200: verwijder codes die je niet meer gebruikt voordat nieuwe verblijven worden geblokkeerd."
+    },
+    "invalid_code": {
+      "title": "Geweigerde Keypad-pogingen op slot …{lock}",
+      "description": "{count} Keypad-codes, vingerafdrukken of NFC-tags zijn binnen {window} minuten geweigerd. Dit kan een inbraakpoging zijn. Er wordt geen code opgeslagen. Bekijk het activiteitenlogboek en installeer daarna de blueprint «geweigerde pogingen» als je een melding wilt."
+    },
+    "unmanaged_auth_created": {
+      "title": "Nieuwe autorisatie op slot …{lock} is niet door deze integratie aangemaakt",
+      "description": "Er is een nieuwe autorisatie van categorie {category} ({type}) op het slot verschenen. Die is in de Nuki-app of elders aangemaakt, niet door Nuki Accès XA. Open het tabblad Autorisaties om deze te bekijken. Deze integratie heeft haar niet gewijzigd."
+    },
+    "door_left_open": {
+      "title": "Deur open gelaten op slot …{lock}",
+      "description": "De deur staat al {minutes} minuten open. Sluit hem of controleer de deursensor. Installeer de blueprint «deur open gelaten» als je een melding wilt."
+    },
+    "door_locked_open": {
+      "title": "Deur open terwijl slot …{lock} vergrendeld is",
+      "description": "De deursensor meldt open terwijl het slot vergrendeld is. Dit is ongebruikelijk: de deur is mogelijk geforceerd, of de sensor moet worden gekalibreerd. Installeer de bijbehorende blueprint als je een melding wilt."
+    },
+    "webhook_not_authorized": {
+      "title": "Nuki-webhooks niet geautoriseerd",
+      "description": "Nuki heeft de webhookregistratie geweigerd: decentrale webhooks vereisen een Nuki Advanced API-integratie (OAuth-scope webhook.decentral), die een gewoon API-token niet heeft. Het opvragen blijft werken. Zet de optie uit, of plak een geheim in de handmatige modus als je de webhook elders hebt geregistreerd."
+    },
+    "battery_lock_critical": {
+      "title": "Slotbatterij kritiek (…{lock})",
+      "description": "Het slot …{lock} meldt een kritieke batterij. Vervang binnenkort de batterijen (of laad het batterijpakket op)."
+    },
+    "battery_keypad_critical": {
+      "title": "Keypad-batterij kritiek (slot …{lock})",
+      "description": "De Keypad van slot …{lock} meldt een kritieke batterij. Vervang binnenkort de batterijen; Nuki geeft voor de Keypad geen percentage."
+    },
+    "temp_code_not_synced": {
+      "title": "Tijdelijke code ontbreekt bij Nuki — {property}",
+      "description": "Een tijdelijke code die in Home Assistant wordt getoond, bestaat niet op het Nuki-slot (aanmaken mislukt of de code is in de Nuki-app verwijderd). Hij opent de deur niet. Open de kaart om het opnieuw te proberen of hem te verwijderen."
+    }
+  },
+  "exceptions": {
+    "no_entry": {
+      "message": "Er is geen Nuki Accès XA-invoer geladen."
+    },
+    "unknown_property": {
+      "message": "Onbekende accommodatie."
+    },
+    "unknown_lock": {
+      "message": "Dit slot is niet geconfigureerd in Nuki Accès XA."
+    },
+    "auth_failed": {
+      "message": "Het Nuki Web-token is ongeldig of verlopen; herauthenticatie is gestart."
+    },
+    "forbidden": {
+      "message": "Nuki heeft het verzoek geweigerd (403): het token mist een vereiste scope (smartlock.auth, smartlock.action…)."
+    },
+    "rate_limited_service": {
+      "message": "Snelheidslimiet van Nuki bereikt (429). Probeer het over een minuut opnieuw."
+    },
+    "rate_limited": {
+      "message": "Snelheidslimiet van Nuki bereikt (429); volgende poging over {interval}."
+    },
+    "upgrade_required": {
+      "message": "Nuki vraagt om nieuwe API-voorwaarden te accepteren of bij te werken (426). Open web.nuki.io."
+    },
+    "lock_busy": {
+      "message": "Het slot is bezig of heeft een openstaande bewerking (423). Probeer het zo opnieuw."
+    },
+    "api_error": {
+      "message": "Nuki API-fout (HTTP {status})."
+    },
+    "unreachable": {
+      "message": "Nuki Web is onbereikbaar."
+    },
+    "ical_unreachable": {
+      "message": "iCal-feed onbereikbaar ({error})."
+    },
+    "invalid_input": {
+      "message": "Ongeldig verzoek: {reason}."
+    },
+    "unmanaged_auth": {
+      "message": "Deze autorisatie wordt niet door de integratie beheerd. Zet confirm_unmanaged op true om te bevestigen."
+    },
+    "auth_not_found": {
+      "message": "Autorisatie niet gevonden op dit slot."
+    },
+    "no_code": {
+      "message": "Geen code opgeslagen voor dit verblijf."
+    },
+    "reserved_prefix": {
+      "message": "De naam mag niet beginnen met het voorvoegsel van beheerde codes ({prefix})."
+    },
+    "code_limit_reached": {
+      "message": "Het slot bevat al {limit} Keypad-codes."
+    },
+    "code_in_use": {
+      "message": "Deze code wordt al op het slot gebruikt."
+    },
+    "action_failed": {
+      "message": "De actie {action} is mislukt (HTTP {status})."
+    },
+    "profile_not_found": {
+      "message": "Toegangsprofiel niet gevonden."
+    },
+    "existing_auth_disabled": {
+      "message": "Het beheren van autorisaties die buiten deze integratie zijn aangemaakt, is uitgeschakeld. Schakel het eerst in via de opties van de integratie."
+    },
+    "too_many_changes": {
+      "message": "Te veel wijzigingen aan bestaande autorisaties (maximaal {max} per uur). Probeer het later opnieuw."
+    },
+    "unknown_profile": {
+      "message": "Onbekend toegangsprofiel."
+    },
+    "opener_disabled": {
+      "message": "Opener-acties zijn uitgeschakeld (opties van de integratie)."
+    },
+    "not_an_opener": {
+      "message": "Dit apparaat is geen Nuki Opener."
+    },
+    "not_a_lock": {
+      "message": "Dit apparaat is een Opener: gebruik de actie opener_action."
+    },
+    "unknown_auth": {
+      "message": "Onbekende autorisatie op je sloten."
+    },
+    "admin_required": {
+      "message": "Alleen een beheerder kan een code tonen."
+    },
+    "reveal_disabled": {
+      "message": "De weergave van codes is uitgeschakeld in de opties van de integratie."
+    },
+    "unknown_child": {
+      "message": "Deze persoon is geen gevolgd kind van dit huis."
+    },
+    "temp_not_primary": {
+      "message": "Tijdelijke codes zijn alleen beschikbaar voor een hoofdwoning."
+    },
+    "temp_invalid_duration": {
+      "message": "Ongeldige duur: kies 30m, 1h, 2h, 4h, day of een aantal minuten (5 tot 1440)."
+    },
+    "temp_limit": {
+      "message": "Het slot bevat al {count} Keypad-codes (veiligheidslimiet {limit}). Verwijder eerst ongebruikte codes."
+    },
+    "temp_unknown": {
+      "message": "Onbekende tijdelijke code."
+    },
+    "vacation_not_primary": {
+      "message": "De vakantiemodus is alleen beschikbaar voor een hoofdwoning."
+    },
+    "vacation_invalid_dates": {
+      "message": "Ongeldige datums: de terugkeerdatum moet na vandaag en na de startdatum liggen."
+    },
+    "vacation_ending": {
+      "message": "De vakantiemodus wordt beëindigd (toegangen worden hersteld). Probeer het over een minuut opnieuw."
+    },
+    "report_not_primary": {
+      "message": "Het weekrapport is alleen beschikbaar voor een hoofdwoning."
+    },
+    "no_primary_home": {
+      "message": "Voeg eerst een hoofdwoning toe."
+    },
+    "door_not_open": {
+      "message": "De deur is niet open."
+    },
+    "cleaner_not_rental": {
+      "message": "De schoonmaakcode bestaat alleen voor verhuur."
+    },
+    "cleaner_disabled": {
+      "message": "De schoonmaakcode is niet ingeschakeld voor deze verhuur (Opties → Schoonmaakcode per verblijf)."
+    },
+    "cleaner_unknown_stay": {
+      "message": "Onbekend verblijf."
+    },
+    "cleaner_no_window": {
+      "message": "Geen schoonmaaktijdvak voor dit verblijf (te kort of overlappend)."
+    },
+    "cleaner_no_code": {
+      "message": "Dit verblijf heeft nog geen schoonmaakcode op het slot."
+    },
+    "welcome_not_rental": {
+      "message": "Het welkomstbericht bestaat alleen voor verhuur."
+    },
+    "welcome_unknown_stay": {
+      "message": "Onbekend verblijf."
+    },
+    "welcome_no_stay": {
+      "message": "Geen huidig of aankomend verblijf."
+    },
+    "temp_no_lock": {
+      "message": "Er is geen slot geconfigureerd voor dit huis: er kan geen tijdelijke code worden aangemaakt. Voeg een slot toe in de opties van de integratie."
+    },
+    "temp_not_synced": {
+      "message": "De code is niet aangemaakt op het Nuki-slot …{lock} (hij verscheen niet binnen de termijn) en is geannuleerd. Controleer of het slot online is en probeer het opnieuw."
+    },
+    "temp_retry_expired": {
+      "message": "Deze tijdelijke code verloopt over minder dan 5 minuten: maak in plaats daarvan een nieuwe aan."
+    }
+  },
+  "selector": {
+    "occupied_mode": {
+      "options": {
+        "real": "Werkelijke aankomst (eerste ontgrendeling met de code van het verblijf, terugval op de kalender)",
+        "calendar": "Kalender (lopend verblijf)"
+      }
+    },
+    "weekday": {
+      "options": {
+        "mon": "Maandag",
+        "tue": "Dinsdag",
+        "wed": "Woensdag",
+        "thu": "Donderdag",
+        "fri": "Vrijdag",
+        "sat": "Zaterdag",
+        "sun": "Zondag"
+      }
+    },
+    "lock_action": {
+      "options": {
+        "unlock": "Ontgrendelen",
+        "lock": "Vergrendelen",
+        "unlatch": "Dagschoot intrekken (deur openen)",
+        "lock_n_go": "Lock'n'Go",
+        "lock_n_go_unlatch": "Lock'n'Go met dagschoot intrekken"
+      }
+    },
+    "profile_kind": {
+      "options": {
+        "cleaning": "Schoonmaakbedrijf",
+        "doctor": "Arts",
+        "nurse": "Verpleegkundige",
+        "guardian": "Conciërge",
+        "friends": "Vrienden",
+        "family": "Familie",
+        "custom": "Aangepast"
+      }
+    },
+    "residence_type": {
+      "options": {
+        "primary": "🏠 Hoofdwoning — familie en bezoekers",
+        "rental": "🧳 Verhuur — verblijven van gasten"
+      }
+    },
+    "opener_action": {
+      "options": {
+        "activate_rto": "Ring to Open activeren",
+        "deactivate_rto": "Ring to Open deactiveren",
+        "electric_strike": "Openen (elektrische deuropener)",
+        "activate_cm": "Continue modus aan",
+        "deactivate_cm": "Continue modus uit"
+      }
+    },
+    "household_notify": {
+      "options": {
+        "family_presence": "Aankomsten en vertrekken van de familie",
+        "out_of_hours": "Doorgang van een bezoeker buiten het geplande tijdvak",
+        "missed_visit": "Verwacht bezoek niet gezien (arts, verpleegkundige, schoonmaak, conciërge)"
+      }
+    },
+    "temp_duration": {
+      "options": {
+        "30m": "30 minuten",
+        "1h": "1 uur",
+        "2h": "2 uur",
+        "4h": "4 uur",
+        "day": "Hele dag (24 uur)"
+      }
+    },
+    "photo_retention": {
+      "options": {
+        "1": "1 dag",
+        "3": "3 dagen",
+        "7": "7 dagen",
+        "14": "14 dagen",
+        "30": "30 dagen",
+        "60": "60 dagen",
+        "90": "90 dagen"
+      }
+    },
+    "photo_source": {
+      "options": {
+        "camera": "Cameramomentopname",
+        "frigate": "Frigate-momentopname indien beschikbaar (terugval: camera)"
+      }
+    },
+    "photo_storage": {
+      "options": {
+        "config": "Privémap (aanbevolen)",
+        "media": "Mediamap (zichtbaar in de mediabrowser)"
+      }
+    }
+  }
+}

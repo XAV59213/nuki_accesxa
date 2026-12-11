@@ -243,12 +243,106 @@ const NOC_I18N = {
     },
     ed: { title: "Titolo", view: "Vista", homes: "Alloggi", status: "Stato", days: "Finestra della cronologia", d7: "7 giorni", d14: "14 giorni", show_tabs: "Mostra le schede", show_locks: "Mostra le serrature", accent: "Colore di risalto", language: "Lingua", auto: "Automatico" }
   },
+  nl: {
+    title: "Nuki Accès XA",
+    loading: "Laden…",
+    error: "Fout",
+    no_property: "Geen accommodatie geconfigureerd.",
+    tab_homes: "Accommodaties",
+    tab_status: "Status",
+    care: { vac: "Vakantie", vac_to: "tot {d}", late: "{n} nog niet thuis", home_all: "Kinderen thuis", expected: "{n} verwacht", autolock: "Automatisch vergrendelen", autolock_on: "aan", autolock_off: "uit", temp: "{n} tijdelijke code(s)", night: "Nachtmodus", night_on: "aan", photo: "Foto's", photo_days: "{n} d", bat: "Batterij ≈ {n} d", bat_keypad: "Keypad: batterij kritiek" },
+    hh: { home: "Thuis", nobody: "Niemand", unknown: "Onbekend", last_open: "Laatste opening", never: "nooit", missed: "bezoek niet gezien", family: "Familie", carers: "Zorgverleners", friends: "Vrienden", services: "Diensten", other: "Overig", n: "{n} personen", badge_primary: "Hoofdwoning", badge_rental: "Verhuur", sec_primary: "Hoofdwoning", sec_rental: "Verhuur" },
+    occupied: "Bezet",
+    free: "Vrij",
+    primary: "Hoofdwoning",
+    until: "tot",
+    nights: "nacht(en)",
+    arrival: "Volgende aankomst",
+    departure: "Vertrek",
+    none: "—",
+    in_days: "over {n} d",
+    today: "vandaag",
+    tomorrow: "morgen",
+    cleaning: "Schoonmaak",
+    no_cleaning: "Geen schoonmaak gepland",
+    timeline: "Volgende {n} dagen",
+    slot: "tijdvak(ken)",
+    profiles_active: "Actieve toegang",
+    codes: "Keypad-codes",
+    limit: "limiet",
+    battery: "Batterij",
+    door: "Deur",
+    lock_state: "Slot",
+    offline: "Offline",
+    critical: "kritiek",
+    real_arrival: "Aankomst gedetecteerd",
+    ls: { uncalibrated: "Niet gekalibreerd", locked: "Vergrendeld", unlocking: "Wordt ontgrendeld…", unlocked: "Ontgrendeld", locking: "Wordt vergrendeld…", unlatched: "Deur open", unlocked_lock_n_go: "Ontgrendeld (lock'n'go)", unlatching: "Dagschoot wordt ingetrokken…", online: "Online", ring_to_open_active: "Ring to Open actief", open: "Open", opening: "Wordt geopend…", untrained: "Niet getraind", boot_run: "Start op", error_wrong_code: "Verkeerde code", error_wrong_fingerprint: "Verkeerde vingerafdruk", motor_blocked: "Motor geblokkeerd", undefined: "Ongedefinieerd", unknown: "Onbekend" },
+    ds: { closed: "Dicht", opened: "Open", unavailable: "Geen sensor", deactivated: "Gedeactiveerd", unknown: "Onbekend", calibrating: "Wordt gekalibreerd", uncalibrated: "Niet gekalibreerd", removed: "Verwijderd" },
+    st: {
+      health: "Algemene status",
+      ok: "Alles in orde",
+      warning: "Vraagt aandacht",
+      error: "Probleem",
+      stale: "Verouderde gegevens",
+      last_sync: "Laatste synchronisatie",
+      locks_sync: "Sloten",
+      interval: "Interval",
+      every: "elke {n} min",
+      ago: "{n} geleden",
+      never: "nooit",
+      api: "Nuki Web API",
+      per_min: "per minuut",
+      per_hour: "per uur",
+      last_status: "Laatste antwoord",
+      rate_limited: "weigeringen (429)",
+      codes: "Keypad-codes",
+      soft: "zachte limiet",
+      webhook: "Webhooks",
+      wh: { registered: "Actief", pending: "In afwachting", failed: "Mislukt", disabled: "Uitgeschakeld", unregistered: "Niet geregistreerd" },
+      wh_events: "gebeurtenis(sen) ontvangen",
+      pending: "Lopende rotaties",
+      pending_none: "geen",
+      errors: "Synchronisatiefouten",
+      errors_none: "Geen fouten",
+      kind: { rate_limited: "Verzoeklimiet van Nuki bereikt", calendar: "Kalender onbereikbaar of onleesbaar", api_error: "Nuki API-fout" },
+      issues: "Openstaande herstellingen",
+      issues_none: "Geen openstaande herstelling",
+      issue: { calendar_unreachable: "Kalender onbereikbaar", no_keypad: "Keypad niet gekoppeld", mass_delete_blocked: "Massale verwijdering geblokkeerd", code_limit: "Codelimiet bereikt", code_limit_near: "Codelimiet dichtbij", invalid_code: "Geweigerde codepogingen", unmanaged_auth_created: "Nieuwe externe autorisatie", door_left_open: "Deur open gelaten", door_locked_open: "Deur open terwijl vergrendeld", webhook_not_authorized: "Webhook niet geautoriseerd" },
+      sync_now: "Nu synchroniseren",
+      syncing: "Synchroniseren…",
+      admin_only: "Alleen beheerders"
+    },
+    dr: {
+      open_for: "Deur al {n} min open",
+      left: "Deur open gelaten",
+      closed: "Deur gesloten",
+      ack: "Begrepen",
+      snooze: "Sluimeren {n} min",
+      acked: "bevestigd",
+      snoozed: "gesluimerd",
+      strong: "Sterkere melding",
+      reminders: "{n} herinnering(en)",
+      last: "Laatste opening",
+      never: "nooit",
+      reasons: { night: "nachtmodus", away: "iedereen is weg", vacation: "vakantiemodus", vacant: "lege verhuur" }
+    },
+    cl: {
+      title: "Schoonmaakcode",
+      next: "Volgende schoonmaak",
+      none: "Geen schoonmaak gepland",
+      from: "van",
+      to: "tot",
+      guard: "Nuki-schrijfacties: {u}/{l} per uur",
+      st: { waiting: "wacht op vertrek", pending: "aan te maken", scheduled: "gepland", active: "actief", ended: "beëindigd", blocked: "geblokkeerd (limiet)", skipped: "overgeslagen", too_short: "tijdvak te kort", overlap: "overlappend verblijf" }
+    },
+    ed: { title: "Titel", view: "Weergave", homes: "Accommodaties", status: "Status", days: "Tijdlijnvenster", d7: "7 dagen", d14: "14 dagen", show_tabs: "Tabbladen tonen", show_locks: "Sloten tonen", accent: "Accentkleur", language: "Taal", auto: "Automatisch" }
+  },
 };
 const nocEsc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 function nocLang(hass, cfg) {
   const l = (cfg && cfg.language) || (hass && (hass.locale?.language || hass.language)) || "en";
   const s = String(l).toLowerCase().slice(0, 2);
-  return s === "fr" || s === "de" || s === "it" ? s : "en";
+  return s === "fr" || s === "de" || s === "it" || s === "nl" ? s : "en";
 }
 /* Dates : langue de l'interface Home Assistant (ex. « fr », « en-GB ») et préférence 12 h / 24 h ; textes fr / en (repli : en). */
 const nocLocale = (hass, cfg) => (cfg && cfg.language) || (hass && (hass.locale?.language || hass.language)) || "en";
@@ -558,7 +652,7 @@ class NukiAccesXaOverviewCardEditor extends HTMLElement {
       { name: "show_tabs", selector: { boolean: {} } },
       { name: "show_locks", selector: { boolean: {} } },
       { name: "accent", selector: { text: {} } },
-      { name: "language", selector: { select: { options: [{ value: "", label: t.auto }, { value: "fr", label: "Français" }, { value: "en", label: "English" }, { value: "de", label: "Deutsch" }, { value: "it", label: "Italiano" }], mode: "dropdown" } } },
+      { name: "language", selector: { select: { options: [{ value: "", label: t.auto }, { value: "fr", label: "Français" }, { value: "en", label: "English" }, { value: "de", label: "Deutsch" }, { value: "it", label: "Italiano" }, { value: "nl", label: "Nederlands" }], mode: "dropdown" } } },
     ];
     if (!this._form) {
       this._form = document.createElement("ha-form");

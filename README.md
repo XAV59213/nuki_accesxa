@@ -62,7 +62,7 @@ Les autres appareils du compte sont pris en charge : serrures Smart Lock 1/2/3/4
 | Serrure | État, porte (détecteur appairé), batterie, Keypad, télécommandes, mode, connexion, firmware, journal d'activité ; entité `lock` **facultative** |
 | API Nuki Web | Couverture complète par services : voir [docs/API_COVERAGE.md](docs/API_COVERAGE.md) |
 | Toutes les autorisations | Comptes de l'appli, codes Keypad, **empreintes** (comme propriété d'un code Keypad), **télécommandes (Fob)** et badges NFC, utilisateurs du compte Nuki Web, listés **en lecture seule** par défaut (onglet *Autorisations* de la carte) |
-| Français / English / Deutsch / Italiano | Interface, cartes et notifications en **quatre langues** (langue de Home Assistant), blueprints bilingues français / anglais ; README en anglais : [README.en.md](README.en.md) |
+| Français / English / Deutsch / Italiano / Nederlands | Interface, cartes et notifications en **cinq langues** (langue de Home Assistant), blueprints bilingues français / anglais ; README en anglais : [README.en.md](README.en.md) |
 | Cartes Lovelace | Cinq cartes avec éditeur visuel : principale (onglet *Autorisations*), calendrier, carte géographique, historique des passages, vue d'ensemble (page Statut) |
 | Ménage entre séjours | Le code du profil Ménage est programmé automatiquement **du départ (+ délai) à l'arrivée suivante**, avec heure de fin au plus tard, durée maximale et cas « pas de séjour suivant » |
 | Nuki Opener | États (en ligne, Ring to Open, mode continu), **sonnerie** (avec suppression de sonnerie) depuis le journal, actions RTO / mode continu / gâche **derrière une option**, codes Keypad des profils sur l'Opener |
@@ -117,8 +117,8 @@ voyageur ni de titre d'événement, et rien n'est écrit chez Nuki pendant l'ass
 
 ### Langues
 
-**Langues prises en charge : français, English, Deutsch, Italiano.** L'assistant de configuration, les entités, les états, les
-réparations, les actions, les cartes Lovelace et les notifications existent dans ces quatre langues ; les blueprints restent
+**Langues prises en charge : français, English, Deutsch, Italiano, Nederlands.** L'assistant de configuration, les entités, les états, les
+réparations, les actions, les cartes Lovelace et les notifications existent dans ces cinq langues ; les blueprints restent
 bilingues français / anglais. La langue suit celle de Home Assistant (les autres langues
 retombent sur l'anglais) ; les dates des cartes suivent votre région et le format 12 h / 24 h de votre profil. Les
 notifications envoyées par l'intégration utilisent la langue de Home Assistant ; chaque blueprint propose une entrée

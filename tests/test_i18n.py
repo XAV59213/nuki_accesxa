@@ -1,4 +1,4 @@
-"""Langues français / anglais / allemand / italien : traductions, cartes, blueprints, notifications, documentation."""
+"""Langues français / anglais / allemand / italien / néerlandais : traductions, cartes, blueprints, notifications, documentation."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 PKG = ROOT / "custom_components" / "nuki_accesxa"
 FRONT = PKG / "frontend"
 PLACEHOLDER = re.compile(r"\{[a-z_0-9]+\}")
-EXTRA_LANGS = ("de", "it")  # langues ajoutées en 0.14.1 : mêmes clés et mêmes champs que l'anglais
+EXTRA_LANGS = ("de", "it", "nl")  # langues ajoutées en 0.14.1 : mêmes clés et mêmes champs que l'anglais
 
 
 def _flat(d: dict, prefix: str = ""):
@@ -143,8 +143,10 @@ def test_messages_german_italian_parity(lang):
 def test_messages_language_selection():
     assert messages.norm_lang("fr-FR") == "fr" and messages.norm_lang("es") == "en" and messages.norm_lang(None) == "en"
     assert messages.norm_lang("de") == "de" and messages.norm_lang("de-AT") == "de" and messages.norm_lang("it_IT") == "it"
+    assert messages.norm_lang("nl") == "nl" and messages.norm_lang("nl-BE") == "nl"
     assert messages.short_date("de", __import__("datetime").date(2026, 12, 20)) == "20.12."
     assert messages.short_date("it", __import__("datetime").date(2026, 12, 20)) == "20/12"
+    assert messages.short_date("nl", __import__("datetime").date(2026, 12, 20)) == "20-12"
     assert messages.tr("fr", "departure", name="X") != messages.tr("en", "departure", name="X")
     assert messages.tr("xx", "departure", name="X") == messages.tr("en", "departure", name="X")
 
@@ -173,8 +175,8 @@ def _leaves(d, prefix=""):
 ])
 def test_card_dictionaries_fr_en(js_dump, key):
     dico = js_dump[key]
-    assert set(dico) >= {"fr", "en", "de", "it"}
-    for lang in EXTRA_LANGS:  # allemand et italien : mêmes clés, mêmes champs, valeur vide seulement si vide en anglais
+    assert set(dico) >= {"fr", "en", "de", "it", "nl"}
+    for lang in EXTRA_LANGS:  # allemand, italien et néerlandais : mêmes clés, mêmes champs, valeur vide seulement si vide en anglais
         x, e = dict(_leaves(dico[lang])), dict(_leaves(dico["en"]))
         assert set(x) == set(e), (lang, sorted(set(x) ^ set(e))[:10])
         for k in e:
