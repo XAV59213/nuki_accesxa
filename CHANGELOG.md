@@ -4,6 +4,17 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Les notes sont rédigées en français ; chaque version porte un **résumé en anglais** (`> 🇬🇧`).
 *Notes are written in French; every version carries an English summary (`> 🇬🇧`).*
 
+## [Non publié]
+
+> 🇬🇧 **Unreleased.** Dutch translation corrections proposed by Slimme-woning.nl (Sjoerd Brenninkmeijer), applied to the Dutch README, the Dutch interface translations, the Dutch blueprints and the Dutch texts of the Lovelace cards. Displayed text only: no key, entity ID, action name or state value changed.
+
+### Modifié
+
+- **Néerlandais relu par Slimme-woning.nl (Sjoerd Brenninkmeijer)** : toutes les corrections proposées sont appliquées dans `README.nl.md`, `translations/nl.json`, les 15 blueprints `blueprints/automation/nuki_accesxa/nl/` et, avec les mêmes règles, dans les textes néerlandais des cartes Lovelace (non relus par Sjoerd). Merci à lui pour cette relecture attentive.
+  - Vocabulaire : *familie* → *gezin* (profil **Gezin**), *doorgang* → *binnenkomst*, *dienst* → *actie* pour les actions Home Assistant (sauf « Apparaten en diensten » et le groupe de profils **Diensten**), un seul nom **Huisoppas** pour le profil gardien, *Identificatie* → *ID*, *verschuiving* → *vertraging*, *accommodatie* → *woning* et *verhuur* → *verhuurwoning* quand il désigne le logement, *afstandsbediening* → *Fob*, *NFC-badge* → *NFC-tag*, *kaart* → *landkaart* pour la carte géographique, article unique « het Keypad », guillemets droits '…' au lieu de «…».
+  - Verbes séparables écrits en un mot (*openstaat*, *aanstaat*, *opengelaten*) et une vingtaine de formulations corrigées dans l'interface, les blueprints et le manuel (par exemple « Uit te voeren acties », « Autorisaties opvragen », « vervroegd vertrek », « Verscherpte melding »).
+  - Seul le texte affiché change : clés JSON, identifiants d'entités, noms d'actions et valeurs d'états inchangés.
+
 ## [0.16.0] — 2026-12-13
 
 > 🇬🇧 **Released 2026-12-13.** Margins between two consecutive stays are now bounded so the outgoing and incoming guest codes are never valid at the same time (the gap is split in the middle; with no gap or overlapping source stays, margins are dropped but booked hours are never shortened). Keypad code creation (`PUT /smartlock/auth`) is never retried blindly: after a timeout, network error or 5xx the authorization list is re-read and the code is looked up by its `NA-…` name; if it is not there yet it is marked pending and checked at the next sync, so no duplicate code is created. New `early_checkout` action (and card button) ends the current guest's code now, marks the stay as checked out, fires the departure event once and is remembered across restarts so the next calendar sync never recreates the code; new per-rental **Stay state** sensor (`no_reservation`, `awaiting_checkin`, `checked_in`, `checked_out`) with a `source` attribute (`automatic`, `door_code`, `early_checkout`) and no guest name or email.
