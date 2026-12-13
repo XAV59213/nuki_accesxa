@@ -1,13 +1,13 @@
 # Auto-évaluation prudente (version non publiée après la 0.14.3 — 2026-12-13). Intégration personnalisée : aucune certification officielle.
-# Mesures réelles : 772 tests (570 tests purs + 202 tests Home Assistant avec pytest-cov,
+# Mesures réelles du 13/12/2026 : 835 tests (572 tests purs + 263 tests Home Assistant avec pytest-cov,
 # pytest-homeassistant-custom-component, faux serveur Nuki en mémoire, aucun réseau ni jeton réel) ; ils passent sur
-# Home Assistant 2026.2, 2026.8 (version minimale de hacs.json) et 2026.10 ; couverture de lignes combinée 87 % (tests purs + tests HA) ;
-# ruff propre ; mypy en mode strict (mypy.ini) : 190 erreurs (230 avant corrections), job CI non bloquant ;
-# hassfest et validation HACS passent en CI.
-# Silver n'est PAS atteint : seule la règle `test-coverage` (95 % exigés, 87 % mesurés) manque, avec
-# `config-flow-test-coverage` (100 % du flux exigés, 83 % mesurés pour `config_flow.py`). Toutes les autres règles Bronze et Silver sont « done » ou « exempt ».
-# Gold : `stale-devices` est « done » ; restent `dynamic-devices` et `strict-typing`.
-# Décompte : 44 done / 4 todo / 6 exempt (54 règles).
+# Home Assistant 2026.2, 2026.8 (version minimale de hacs.json) et 2026.10 ; couverture de lignes combinée 95,2 %
+# (453 lignes non couvertes sur 9 461) ; `config_flow.py` 100 % ; ruff propre ; mypy strict (mypy.ini) : 0 erreur (190 avant),
+# job CI mypy bloquant ; hassfest et validation HACS passent en CI.
+# Niveau atteint : Bronze (toutes les règles Bronze done / exempt). Silver n'est PAS atteint : seule `test-coverage` manque,
+# car la règle exige plus de 95 % pour CHAQUE module et 21 modules sont encore entre 83 et 94 %.
+# Gold : toutes les règles sont done / exempt sauf `dynamic-devices` (todo, voir commentaire). Platinum : `strict-typing` est done.
+# Décompte : 46 done / 2 todo / 6 exempt (54 règles).
 rules:
   action-setup:
     status: done
@@ -25,8 +25,8 @@ rules:
     status: done
     comment: "`config_flow.py` : jeton → type de logement → logement (→ profils) ; options (logements, profils, réglages) ; reauth et reconfigure. Constat structurel, pas preuve de couverture."
   config-flow-test-coverage:
-    status: todo
-    comment: "Tests HA (`tests_ha/test_ha_flows.py`, `test_ha_setup.py`) : étape jeton (invalid_auth, cannot_connect, aucune serrure puis reprise), entrée unique, source de calendrier obligatoire, réauthentification, reconfiguration, avertissement de serrure partagée, import guidé (aperçu, source illisible, doublon, retour, abandon). Couverture mesurée de `config_flow.py` : 83 % ; les étapes de profils, ménage et réglages ne sont pas encore testées : la règle exige 100 %."
+    status: done
+    comment: "Couverture mesurée de `config_flow.py` : 100 % (tests HA `tests_ha/test_ha_flow_full.py`, `test_ha_flows.py`, `test_ha_setup.py`, `test_ha_013.py`, `test_ha_014.py`, `test_ha_household.py`) : chaque étape de configuration (jeton : invalid_auth, cannot_connect, no_locks ; logement : no_lock, no_source, already_exists, lock_shared ; profil : members_family_only, invalid_profile, calendar_required), réauthentification, reconfiguration, et chaque étape d'options (logements, changement de type, import guidé de calendrier, profils, ménage entre séjours, code ménage, message d'accueil, porte restée ouverte, fonctions de la maison, réglages dont prefix_too_long) avec ses erreurs et ses abandons."
   dependency-transparency:
     status: exempt
     comment: "`requirements: []` : aucune bibliothèque externe, le client Nuki (`api.py`) utilise l'`aiohttp` de Home Assistant."
@@ -92,13 +92,13 @@ rules:
     comment: "`UpdateFailedUnreachable` (HA ≥ 2026.12, repli sur `UpdateFailed`) : un seul message au niveau info, un à la reprise."
   parallel-updates:
     status: done
-    comment: "`PARALLEL_UPDATES` : 0 pour les capteurs (coordinateur), 1 pour `lock` et `switch` (écritures)."
+    comment: "`PARALLEL_UPDATES` : 0 pour les plateformes en lecture seule via coordinateur (`sensor`, `binary_sensor`, `calendar`), 1 pour les plateformes qui écrivent (`lock`, `switch`, `button`)."
   reauthentication-flow:
     status: done
-    comment: "`async_step_reauth` / `reauth_confirm` ; déclenché par `ConfigEntryAuthFailed` et par un 401 sur un service. Couvert par un test HA (jeton refusé puis accepté, entrée mise à jour)."
+    comment: "`async_step_reauth` / `reauth_confirm` ; déclenché par `ConfigEntryAuthFailed` (cycle du coordinateur) et par un 401 sur une action. Tests HA : jeton refusé puis accepté, entrée mise à jour ; 401 pendant un cycle → flux de réauthentification démarré."
   test-coverage:
     status: todo
-    comment: "772 tests (570 purs + 202 Home Assistant). Couverture de lignes combinée mesurée : 87 % (coordinator.py 78 %, services.py 60 %, switch.py 62 %). L'objectif Silver de 95 % n'est pas atteint : la règle reste à faire."
+    comment: "835 tests (572 purs + 263 Home Assistant). Couverture de lignes combinée mesurée : 95,2 % (453 lignes manquantes sur 9 461). La règle exige plus de 95 % pour chaque module : 21 modules restent en dessous (autolock_ha 83 %, realtime 86 %, photos_ha 88 %, housekeeping_ha 89 %, night_ha 89 %, api 90 %, lockcfg 90 %, vacation_ha 90 %, notify_ha 91 %, frontend 92 %, lock_coordinator 92 %, tempcodes_ha 92 %, calendar 93 %, coordinator 93 %, activity / alerts / authz / battery_ha / entries_ha / reservations / websocket 94 %). La règle reste donc à faire."
   devices:
     status: done
     comment: "Un appareil par logement et un par serrure (`DeviceInfo` construit avec ses champs, sans accès de type dict)."
@@ -134,7 +134,7 @@ rules:
     comment: "README : un scénario par type de logement."
   dynamic-devices:
     status: todo
-    comment: "Les entités de profil et de serrure sont créées au chargement ; un nouveau profil ou logement déclenche un rechargement de l'entrée plutôt qu'une création à chaud."
+    comment: "Les appareils sont les logements et les serrures choisis par l'utilisateur dans les options : une serrure n'existe dans l'intégration qu'une fois rattachée à un logement, ce qui recharge l'entrée (création immédiate, sans redémarrage). À chaud : les entités de serrure (capteurs binaires, entité serrure, Opener) sont ajoutées dès que Nuki renvoie la serrure, et les interrupteurs d'autorisations existantes apparaissent au cycle suivant. Une serrure ajoutée au compte Nuki n'est pas créée automatiquement sans rattachement : l'exemption de la règle (un seul appareil statique par entrée) ne s'applique pas, la règle reste donc à faire par prudence."
   entity-category:
     status: done
     comment: "Capteurs de configuration, firmware et matériel en `diagnostic`."
@@ -146,7 +146,7 @@ rules:
     comment: "Le capteur matériel et le capteur binaire « porte » sont désactivés par défaut."
   entity-translations:
     status: done
-    comment: "`translation_key` partout ; `strings.json`, `translations/en.json` et `fr.json` synchronisés (test)."
+    comment: "`translation_key` partout ; `strings.json` et `translations/fr.json`, `en.json`, `de.json`, `it.json`, `nl.json` synchronisés (tests de parité)."
   exception-translations:
     status: done
     comment: "Toutes les `HomeAssistantError`, `ConfigEntryAuthFailed` et `UpdateFailed` portent `translation_key` (section `exceptions`)."
@@ -169,5 +169,5 @@ rules:
     status: done
     comment: "`async_get_clientsession(hass)` est passé à `NukiApi`."
   strict-typing:
-    status: todo
-    comment: "`mypy.ini` fourni ; mypy a été exécuté sur le paquet (Home Assistant installé dans l'environnement de test) : 190 erreurs en mode strict (websocket.py, config_flow.py, coordinator.py, nuki_map.py…), surtout des `Any` issus du JSON Nuki. Un job CI mypy non bloquant publie le décompte ; aucune revendication tant que mypy strict n'est pas propre."
+    status: done
+    comment: "`mypy.ini` (strict) : 0 erreur sur les 67 fichiers du paquet (Home Assistant 2026.10 installé ; 190 erreurs avant corrections). Le job CI mypy (Python 3.14, Home Assistant à jour) est bloquant. Le JSON Nuki est lu via `jsonutil.as_dict` / `as_list` ; `probatio` n'est importé que pour le typage (HA 2026.9+), `voluptuous` à l'exécution (HA 2026.8 minimum)."
