@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from .jsonutil import as_dict
 from .codes import parse_managed, reservation_key
 from .ical import Reservation
 from .nuki_map import (
@@ -87,7 +88,7 @@ def classify(
     state_code = entry.get("state")
     device_type = entry.get("deviceType")
     opener = device_type == OPENER_TYPE
-    olog = entry.get("openerLog") if isinstance(entry.get("openerLog"), dict) else {}
+    olog = as_dict(entry.get("openerLog"))
     if opener and action_code == 224:
         category = "ring"
     elif opener and action_code in OPENER_LOG_ACTIONS:
@@ -245,7 +246,8 @@ def next_interval(base_or_arrival: timedelta, backoff_level: int) -> timedelta:
     """Applique le backoff exponentiel (429) : ×2 par niveau, plafonné à 30 min."""
     if backoff_level <= 0:
         return base_or_arrival
-    return min(base_or_arrival * (2 ** backoff_level), max(MAX_BACKOFF, base_or_arrival))
+    capped: timedelta = min(base_or_arrival * (2 ** backoff_level), max(MAX_BACKOFF, base_or_arrival))
+    return capped
 
 
 def code_status(

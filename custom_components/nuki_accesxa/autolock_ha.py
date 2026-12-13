@@ -38,7 +38,8 @@ class _Runtime:
 
 
 def _runtime(main: NukiLocationCoordinator, pid: str) -> _Runtime:
-    return main.autolock_rt.setdefault(pid, _Runtime())
+    result: _Runtime = main.autolock_rt.setdefault(pid, _Runtime())
+    return result
 
 
 def is_enabled(main: NukiLocationCoordinator, pid: str) -> bool:

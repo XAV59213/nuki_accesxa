@@ -51,7 +51,8 @@ def attached_here(main: NukiLocationCoordinator, prop: dict[str, Any], adopt_pro
     utilisée que par cette maison (avec plusieurs maisons sur une même serrure, on ne devine pas).
     """
     if adopt_property_id:
-        return adopt_property_id == prop[CONF_PROP_ID]
+        result: bool = adopt_property_id == prop[CONF_PROP_ID]
+        return result
     return len(main.properties_of_lock(lock_id)) == 1
 
 

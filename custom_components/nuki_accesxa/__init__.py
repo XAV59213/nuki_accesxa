@@ -161,7 +161,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: NukiConfigEntry) -> boo
 async def async_remove_entry(hass: HomeAssistant, entry: NukiConfigEntry) -> None:
     """Suppression de l'entrée : retire le webhook Nuki et le cloudhook éventuels (au mieux)."""
     await photos_ha.async_remove_files(hass)  # confidentialité : les photos d'entrées ne survivent pas à l'intégration
-    stored: dict[str, Any] = await Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}").async_load() or {}
+    store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}")
+    stored: dict[str, Any] = await store.async_load() or {}
     if stored.get("webhook"):
         api = NukiApi(async_get_clientsession(hass), entry.data[CONF_TOKEN])
         await async_remove_realtime(hass, api, stored["webhook"])

@@ -65,7 +65,7 @@ def validate(values: dict[str, Any], fields: dict[str, tuple[type, int | None, i
             if (lo is not None and value < lo) or (hi is not None and value > hi):
                 raise ConfigValidationError(f"{key} hors plage ({lo}..{hi})")
         else:
-            if not isinstance(value, str) or not (lo <= len(value) <= hi):
+            if not isinstance(value, str) or (lo is not None and len(value) < lo) or (hi is not None and len(value) > hi):
                 raise ConfigValidationError(f"{key} must be text of {lo} to {hi} characters")
         out[key] = value
     return out

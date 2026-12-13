@@ -355,12 +355,12 @@ def plan_profiles(
     kp = keypad_auths(auths)
     by_key: dict[str, dict[str, Any]] = {}
     removed: set[str] = set()
-    for auth in kp:
-        parsed = parse_managed(prefix, auth.get("name"))
+    for item in kp:
+        parsed = parse_managed(prefix, item.get("name"))
         if parsed is None or parsed[0] in NON_PROFILE_KINDS:
             continue  # code voyageur, code temporaire ou non géré : jamais touché ici
         key = parsed[1]
-        aid = str(auth.get("id"))
+        aid = str(item.get("id"))
         if key not in known_keys:
             plan.deletes.append(PDelete(aid, key, "orphan"))
             removed.add(aid)
@@ -368,7 +368,7 @@ def plan_profiles(
             plan.deletes.append(PDelete(aid, key, "duplicate"))
             removed.add(aid)
         else:
-            by_key[key] = auth
+            by_key[key] = item
 
     pending_creates: list[tuple[Slot, Desired]] = []
     horizon = timedelta(days=create_days)

@@ -3,9 +3,14 @@
 from __future__ import annotations
 
 from datetime import timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-import voluptuous as vol
+if TYPE_CHECKING:  # Home Assistant ≥ 2026.9 valide avec probatio (même API) ; « voluptuous » y est un alias
+    import probatio as vol
+
+    from .coordinator import NukiLocationCoordinator
+else:
+    import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
@@ -67,6 +72,12 @@ def _stay(entry: NukiConfigEntry, property_id: str, res: Any, cleaner: dict[str,
 
 def _stay_ref(entry: NukiConfigEntry, property_id: str, info_res: Any, key: str | None) -> dict[str, Any] | None:
     return _stay(entry, property_id, info_res) if info_res is not None and key else None
+
+
+def _profiles_of(main: NukiLocationCoordinator, pid: str) -> list[dict[str, Any]]:
+    """Vues des profils d'un logement (liste vide avant la première synchronisation)."""
+    state = (main.data or {}).get(pid)
+    return state.profiles if state is not None else []
 
 
 def _profile(view: dict[str, Any]) -> dict[str, Any]:
@@ -182,10 +193,9 @@ def ws_overview(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
                 "household": main.household(pid) if main.residence_type(p) == RESIDENCE_PRIMARY else None,
                 "location": main.location_of(p),
                 "care": _care(hass, main, p, connection) if main.residence_type(p) == RESIDENCE_PRIMARY else None,
-                "profiles": [_profile(v) for v in ((main.data or {}).get(pid).profiles if (main.data or {}).get(pid) else [])],
+                "profiles": [_profile(v) for v in _profiles_of(main, pid)],
                 "imported": main.imported_view(pid) if connection.user.is_admin else [],
-                "persons": sorted({m["entity"] for v in ((main.data or {}).get(pid).profiles if (main.data or {}).get(pid) else [])
-                                   for m in v["members"] if m["entity"]}),
+                "persons": sorted({m["entity"] for v in _profiles_of(main, pid) for m in v["members"] if m["entity"]}),
             })
         for lock_id in main.lock_ids():
             st = (lock_coord.data or {}).get(lock_id)

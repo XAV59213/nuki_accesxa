@@ -201,7 +201,8 @@ def build_report(
     per_profile: dict[str, dict[str, Any]] = {}
     labels = {p["id"]: p["label"] for p in profiles}
     for e in mine:
-        groups[e.get("group") if e.get("group") in groups else "unknown"] += 1
+        group = e.get("group")
+        groups[group if isinstance(group, str) and group in groups else "unknown"] += 1
         key = e.get("profile_id") or f"{e.get('group')}:{e.get('label') or ''}"
         slot = per_profile.setdefault(key, {
             "id": e.get("profile_id"), "label": labels.get(e.get("profile_id")) or e.get("label"),
@@ -275,7 +276,7 @@ def estimate_battery(
     if swap_at is not None:
         parsed = parsed[swap_at:]
     current = parsed[-1][1]
-    base = {"pct": int(current), "points": len(parsed), "swap": swapped, "slope_per_day": None}
+    base: dict[str, Any] = {"pct": int(current), "points": len(parsed), "swap": swapped, "slope_per_day": None}
     if current <= replace_pct:
         return {**base, "reason": "low", "days": 0.0, "date": now.isoformat()}
     if len(parsed) < BATTERY_MIN_POINTS:

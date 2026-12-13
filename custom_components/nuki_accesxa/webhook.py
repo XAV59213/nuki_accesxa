@@ -16,6 +16,8 @@ import hmac
 import json
 from typing import Any
 
+from .jsonutil import as_dict
+
 SIGNATURE_HEADER = "X-Nuki-Signature-SHA256"
 FEATURES = ("DEVICE_STATUS", "DEVICE_MASTERDATA", "DEVICE_CONFIG", "DEVICE_LOGS", "DEVICE_AUTHS", "ACCOUNT_USER")
 DEFAULT_FEATURES = ("DEVICE_STATUS", "DEVICE_CONFIG", "DEVICE_LOGS", "DEVICE_AUTHS")
@@ -70,11 +72,11 @@ def parse_event(body: bytes) -> WebhookEvent | None:
         return None
     sid = data.get("smartlockId")
     if feature == "DEVICE_LOGS":
-        log = data.get("smartlockLog") if isinstance(data.get("smartlockLog"), dict) else {}
+        log = as_dict(data.get("smartlockLog"))
         sid = log.get("smartlockId", sid)
         return WebhookEvent(feature, str(sid) if sid is not None else None, "locks", log=log)
     if feature == "DEVICE_AUTHS":
-        auth = data.get("smartlockAuth") if isinstance(data.get("smartlockAuth"), dict) else {}
+        auth = as_dict(data.get("smartlockAuth"))
         sid = auth.get("smartlockId", sid)
         return WebhookEvent(feature, str(sid) if sid is not None else None, "auths", deleted=bool(data.get("deleted")),
                             extra={"type": auth.get("type")})

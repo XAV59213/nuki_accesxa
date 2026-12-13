@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Any
+from typing import Any, overload
 
 from .const import (
     CONF_DOOR_DELAY, CONF_DOOR_NOTIFY, CONF_DOOR_REMIND, CONF_DOOR_REMIND_MAX, CONF_DOOR_SNOOZE, CONF_DOOR_STRONG,
@@ -57,6 +57,12 @@ def parse_settings(prop: dict[str, Any], global_delay: int = DEFAULT_DOOR_OPEN_M
     )
 
 
+@overload
+def aware(value: datetime) -> datetime: ...
+@overload
+def aware(value: None) -> None: ...
+@overload
+def aware(value: datetime | None) -> datetime | None: ...
 def aware(value: datetime | None) -> datetime | None:
     if value is None:
         return None
@@ -139,7 +145,7 @@ def fresh_record() -> dict[str, Any]:
 
 def apply_decision(rec: dict[str, Any], decision: Decision, now: datetime) -> dict[str, Any]:
     out = dict(rec)
-    stamp = aware(now).isoformat()  # type: ignore[union-attr]
+    stamp = aware(now).isoformat()
     out["last_at"] = stamp
     out["level"] = decision.level
     if decision.kind == "alert":
@@ -154,7 +160,7 @@ def acknowledge(rec: dict[str, Any], now: datetime, *, snooze_minutes: int | Non
     out = dict(rec)
     if snooze_minutes and snooze_minutes > 0:
         out["ack"] = False
-        out["snooze_until"] = (aware(now) + timedelta(minutes=snooze_minutes)).isoformat()  # type: ignore[operator]
+        out["snooze_until"] = (aware(now) + timedelta(minutes=snooze_minutes)).isoformat()
     else:
         out["ack"] = True
         out["snooze_until"] = None

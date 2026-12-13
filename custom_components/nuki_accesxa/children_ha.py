@@ -49,7 +49,8 @@ def _record(main: NukiLocationCoordinator, pid: str, person: str, today: str) ->
     rec = main._stored.setdefault("children", {}).setdefault(pid, {}).setdefault(slug_of(person), {})
     if rec.get("day") != today:
         rec.update({"day": today, "returned_at": None, "method": None, "alerted": False, "acked": False})
-    return rec
+    result: dict[str, Any] = rec
+    return result
 
 
 def skipped_today(main: NukiLocationCoordinator, prop: dict[str, Any]) -> bool:

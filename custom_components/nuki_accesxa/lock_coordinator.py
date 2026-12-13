@@ -25,6 +25,7 @@ except ImportError:  # pragma: no cover - versions antérieures
     UpdateFailedUnreachable = UpdateFailed  # type: ignore[misc,assignment,unused-ignore]
 from homeassistant.util import dt as dt_util
 
+from .jsonutil import as_dict
 from .activity import (
     ActivityEvent, LogCursor, PollSettings, find_arrivals, is_relevant, near_arrival,
     next_interval, parse_log, select_new,
@@ -156,7 +157,7 @@ class NukiLockCoordinator(DataUpdateCoordinator[dict[str, LockState]]):
         if self._account_at and now - self._account_at < ACCOUNT_REFRESH:
             return
         acc = await self.api.async_get_account()
-        terms = acc.get("apiTermsOfUse") if isinstance(acc.get("apiTermsOfUse"), dict) else {}
+        terms = as_dict(acc.get("apiTermsOfUse"))
         # e-mail, nom, identifiants : jamais conservés
         self.account = {"type": acc.get("type"), "language": acc.get("language"),
                         "email_verified": acc.get("emailVerified"), "api_terms_state": terms.get("state")}

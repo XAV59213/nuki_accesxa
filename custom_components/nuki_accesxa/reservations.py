@@ -7,7 +7,7 @@ Aucun contenu d'événement n'est journalisé ; l'URL iCal est un secret et n'ap
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, time, timedelta
+from datetime import datetime, time, timedelta, tzinfo
 from typing import Any
 
 import aiohttp
@@ -21,13 +21,24 @@ from .const import (
     DEFAULT_CHECKIN, DEFAULT_CHECKOUT, DEFAULT_IGNORE_PATTERNS, DOMAIN,
 )
 from .ical import Reservation, parse_ics
+from .jsonutil import as_dict, as_list
 
 
-def parse_time(value: str, default: str) -> time:
+def parse_time(value: Any, default: str) -> time:
     try:
         return time.fromisoformat(value)
     except (TypeError, ValueError):
         return time.fromisoformat(default)
+
+
+def _event_time(raw: Any, default: time, tz: tzinfo) -> datetime | None:
+    """Instant d'un événement de calendrier ; un jour entier prend l'heure par défaut (arrivée / départ)."""
+    text = str(raw)
+    moment = dt_util.parse_datetime(text)
+    if moment is not None:
+        return moment
+    day = dt_util.parse_date(text)
+    return datetime.combine(day, default, tzinfo=tz) if day is not None else None
 
 
 async def async_fetch_reservations(hass: HomeAssistant, prop: dict[str, Any]) -> list[Reservation]:
@@ -52,16 +63,16 @@ async def async_fetch_reservations(hass: HomeAssistant, prop: dict[str, Any]) ->
             out.setdefault(res.uid, res)
     for entity_id in prop.get(CONF_CALENDAR_ENTITIES, []):
         start = dt_util.now() - timedelta(days=1)
-        resp = await hass.services.async_call(
+        cal_resp = await hass.services.async_call(
             "calendar", "get_events",
             {"entity_id": entity_id, "start_date_time": start, "end_date_time": start + timedelta(days=400)},
             blocking=True, return_response=True,
         )
-        for ev in (resp or {}).get(entity_id, {}).get("events", []):
-            s = dt_util.parse_datetime(str(ev["start"])) or datetime.combine(
-                dt_util.parse_date(str(ev["start"])), checkin, tzinfo=tz)
-            e = dt_util.parse_datetime(str(ev["end"])) or datetime.combine(
-                dt_util.parse_date(str(ev["end"])), checkout, tzinfo=tz)
+        for ev in as_list(as_dict(as_dict(cal_resp).get(entity_id)).get("events")):
+            s = _event_time(ev.get("start"), checkin, tz)
+            e = _event_time(ev.get("end"), checkout, tz)
+            if s is None or e is None:
+                continue  # date illisible : événement ignoré
             uid = f"cal:{entity_id}:{s.isoformat()}:{e.isoformat()}"
             out.setdefault(uid, Reservation(uid, s, e, ev.get("summary", ""), ev.get("description", "") or ""))
     return sorted(out.values(), key=lambda r: (r.start, r.uid))

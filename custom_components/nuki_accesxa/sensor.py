@@ -161,7 +161,8 @@ class WeeklyReportSensor(PropertyEntity, SensorEntity):
         self._unrecorded_attributes = frozenset({"report"})
 
     def _rec(self) -> dict[str, Any]:
-        return (self.coordinator._stored.get("report") or {}).get(self._property_id, {})
+        result: dict[str, Any] = (self.coordinator._stored.get("report") or {}).get(self._property_id, {})
+        return result
 
     @property
     def native_value(self) -> datetime | None:
@@ -248,7 +249,8 @@ class BatteryDaysSensor(_BatteryForecastSensor):
 
     @property
     def native_value(self) -> float | None:
-        return self._view()["days"]
+        result: float | None = self._view()["days"]
+        return result
 
 
 class BatteryReplaceDateSensor(_BatteryForecastSensor):
@@ -608,7 +610,8 @@ class _AuthSummaryEntity(LockEntityBase, SensorEntity):
     def _summary(self) -> dict[str, Any] | None:
         for state in (self._main.data or {}).values():
             if self._lock_id in state.auth_summaries:
-                return state.auth_summaries[self._lock_id]
+                result: dict[str, Any] | None = state.auth_summaries[self._lock_id]
+                return result
         return None
 
     async def async_added_to_hass(self) -> None:
@@ -925,7 +928,8 @@ class ImportedProfileSensor(_AuthSummaryEntity):
         for state in (self._main.data or {}).values():
             for row in self._main.imported_view(state.property_id, lock_id=self._lock_id):
                 if row["auth_id"] == self._auth_id:
-                    return row
+                    result: dict[str, Any] | None = row
+                    return result
         return None
 
     @property

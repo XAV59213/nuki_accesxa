@@ -47,10 +47,9 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   mypy:
-    name: mypy (strict, non bloquant)
+    name: mypy (strict, bloquant)
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -61,13 +60,15 @@ jobs:
       - name: mypy
         run: |
           set -o pipefail
-          mypy custom_components/nuki_accesxa | tee mypy.txt || true
+          status=0
+          mypy custom_components/nuki_accesxa | tee mypy.txt || status=$?
           {
             echo "### mypy"
             echo '```'
             tail -n 1 mypy.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          exit $status
 
   ha-tests:
     name: Banc Home Assistant (${{ matrix.label }})

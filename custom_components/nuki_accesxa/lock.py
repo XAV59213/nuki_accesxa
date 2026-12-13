@@ -16,7 +16,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from .api import NukiApiError
 from .const import CONF_ENABLE_LOCK, DOMAIN
 from .data import NukiConfigEntry
-from .entity import LockEntityBase
+from .entity import LockEntityBase, async_add_lock_entities
 from .lock_coordinator import NukiLockCoordinator
 
 PARALLEL_UPDATES = 1  # une commande à la fois (limites de débit Nuki)
@@ -26,10 +26,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: NukiConfigEntry, async_a
     if not entry.options.get(CONF_ENABLE_LOCK, False):
         return
     locks = entry.runtime_data.locks
-    async_add_entities(
-        NukiAccesLock(locks, lock_id)
-        for lock_id in entry.runtime_data.main.lock_ids()
-        if (locks.data or {}).get(lock_id) and not (locks.data[lock_id].snapshot.get("is_opener"))
+    async_add_lock_entities(
+        entry, async_add_entities,
+        lambda lock_id, state: [] if state.snapshot.get("is_opener") else [NukiAccesLock(locks, lock_id)],
     )
 
 

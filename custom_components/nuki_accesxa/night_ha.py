@@ -42,7 +42,8 @@ def open_minutes(prop: dict[str, Any]) -> int:
 
 
 def _rec(main: NukiLocationCoordinator, pid: str) -> dict[str, Any]:
-    return main._stored.setdefault("night", {}).setdefault(pid, {})
+    result: dict[str, Any] = main._stored.setdefault("night", {}).setdefault(pid, {})
+    return result
 
 
 def is_enabled(main: NukiLocationCoordinator, pid: str) -> bool:

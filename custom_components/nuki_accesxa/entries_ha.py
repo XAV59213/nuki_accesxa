@@ -41,7 +41,8 @@ ALERT_MAX_AGE = timedelta(hours=3)
 
 
 def records(main: NukiLocationCoordinator) -> list[dict[str, Any]]:
-    return main._stored.setdefault("entries", [])
+    result: list[dict[str, Any]] = main._stored.setdefault("entries", [])
+    return result
 
 
 def _identify(main: NukiLocationCoordinator, prop: dict[str, Any], lock_id: str, ev: Any) -> dict[str, Any] | None:

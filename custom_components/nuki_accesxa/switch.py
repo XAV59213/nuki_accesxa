@@ -15,7 +15,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .api import NukiApiError
 from . import autolock_ha, night_ha, vacation_ha
 from .const import CONF_ENABLE_OPENER, CONF_PROP_ID, CONF_PROP_NAME, DOMAIN, RESIDENCE_PRIMARY
-from .entity import LockEntityBase
+from .entity import LockEntityBase, async_add_lock_entities
 from .lock_coordinator import NukiLockCoordinator
 from .coordinator import NukiLocationCoordinator
 from .data import NukiConfigEntry
@@ -39,11 +39,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: NukiConfigEntry, async_a
         _setup_existing_switches(entry, async_add_entities)
     if entry.options.get(CONF_ENABLE_OPENER, False):
         locks = entry.runtime_data.locks
-        async_add_entities(
-            OpenerSwitch(locks, lock_id, key)
-            for lock_id in main.lock_ids()
-            if (locks.data or {}).get(lock_id) and locks.data[lock_id].snapshot.get("is_opener")
-            for key in ("ring_to_open", "continuous_mode")
+        async_add_lock_entities(
+            entry, async_add_entities,
+            lambda lock_id, state: [OpenerSwitch(locks, lock_id, key) for key in ("ring_to_open", "continuous_mode")]
+            if state.snapshot.get("is_opener") else [],
         )
 
 
@@ -101,7 +100,8 @@ class ExistingAuthSwitch(CoordinatorEntity[NukiLocationCoordinator], SwitchEntit
             if summary:
                 for item in summary["items"]:
                     if str(item["id"]) == self._auth_id:
-                        return item
+                        result: dict[str, Any] | None = item
+                        return result
         return None
 
     @property

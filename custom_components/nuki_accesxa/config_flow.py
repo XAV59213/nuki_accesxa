@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import re
-from typing import Any
+from collections.abc import Mapping
+from typing import TYPE_CHECKING, Any
 
 import aiohttp
-import voluptuous as vol
+if TYPE_CHECKING:  # Home Assistant ≥ 2026.9 valide avec probatio (même API) ; « voluptuous » y est un alias
+    import probatio as vol
+else:
+    import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow, OptionsFlowWithReload
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
@@ -15,6 +19,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.util import dt as dt_util
 
+from .jsonutil import as_dict
 from .api import NukiApi, NukiApiAuthError, NukiApiError, is_keypad_paired
 from .const import (
     CONF_CALENDAR_ENTITIES, CONF_CHECKIN, CONF_CHECKOUT, CONF_CREATE_DAYS, CONF_ICAL_URLS,
@@ -131,6 +136,7 @@ def _shared_warning(
 def _normalize_property(user_input: dict[str, Any], residence: str, previous: dict[str, Any] | None = None) -> dict[str, Any]:
     """Ajoute le type de résidence, nettoie l'emplacement (lat/lon seulement) et conserve les profils."""
     prop = {**user_input, CONF_RESIDENCE_TYPE: residence}
+    prev: dict[str, Any] = previous or {}
     loc = prop.get(CONF_LOCATION)
     if loc and "latitude" in loc and "longitude" in loc:
         prop[CONF_LOCATION] = {"latitude": float(loc["latitude"]), "longitude": float(loc["longitude"])}
@@ -138,19 +144,19 @@ def _normalize_property(user_input: dict[str, Any], residence: str, previous: di
         prop.pop(CONF_LOCATION, None)
     if not prop.get(CONF_ADDRESS):
         prop.pop(CONF_ADDRESS, None)
-    prop[CONF_PROFILES] = list((previous or {}).get(CONF_PROFILES, []))
+    prop[CONF_PROFILES] = list(prev.get(CONF_PROFILES, []))
     for extra in (CONF_TURNOVER, CONF_PROFILE_DEVICES, *care_options.CARE_KEYS):  # réglages faits dans d'autres étapes
-        if extra in (previous or {}):
-            prop[extra] = previous[extra]
+        if extra in prev:
+            prop[extra] = prev[extra]
     if residence == RESIDENCE_PRIMARY:  # sources de location conservées (inutilisées) pour pouvoir revenir en arrière
         for extra in (CONF_CALENDAR_ENTITIES, CONF_ICAL_URLS, CONF_CHECKIN, CONF_CHECKOUT, CONF_MARGIN_BEFORE,
                       CONF_MARGIN_AFTER, CONF_IGNORE_PATTERNS):
-            if extra in (previous or {}) and extra not in prop:
-                prop[extra] = previous[extra]
+            if extra in prev and extra not in prop:
+                prop[extra] = prev[extra]
     elif residence == RESIDENCE_RENTAL:
         for extra in (CONF_FAMILY_MEMBERS, CONF_HOUSEHOLD_NOTIFY):
-            if extra in (previous or {}) and extra not in prop:
-                prop[extra] = previous[extra]
+            if extra in prev and extra not in prop:
+                prop[extra] = prev[extra]
     return prop
 
 
@@ -217,7 +223,7 @@ async def _fetch_locks(hass: HomeAssistant, token: str) -> dict[str, str]:
     labels: dict[str, str] = {}
     for s in await api.async_get_smartlocks():
         name = s.get("name", str(s["smartlockId"]))
-        config = s.get("config") if isinstance(s.get("config"), dict) else {}
+        config = as_dict(s.get("config"))
         if s.get("type") == OPENER_TYPE:
             name = f"{name} (Opener)"
         if config.get("keypad2Paired"):
@@ -931,7 +937,7 @@ class NukiAccesOptionsFlow(OptionsFlowWithReload):
         return self.async_show_form(step_id="settings", data_schema=self._settings_schema(o))
 
     @staticmethod
-    def _settings_schema(o: dict[str, Any]) -> vol.Schema:
+    def _settings_schema(o: Mapping[str, Any]) -> vol.Schema:
         return vol.Schema(
             {
                 vol.Required(CONF_PREFIX, default=o.get(CONF_PREFIX, DEFAULT_PREFIX)): str,

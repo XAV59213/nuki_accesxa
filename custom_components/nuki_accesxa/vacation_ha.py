@@ -35,7 +35,8 @@ def _error(key: str, **placeholders: str) -> HomeAssistantError:
 
 
 def rec_of(main: NukiLocationCoordinator, pid: str) -> dict[str, Any]:
-    return main._stored.setdefault("vacation", {}).setdefault(pid, {"mode": "off"})
+    result: dict[str, Any] = main._stored.setdefault("vacation", {}).setdefault(pid, {"mode": "off"})
+    return result
 
 
 def suspended_profiles(main: NukiLocationCoordinator, pid: str) -> set[str]:
@@ -45,7 +46,8 @@ def suspended_profiles(main: NukiLocationCoordinator, pid: str) -> set[str]:
 
 
 def is_active(main: NukiLocationCoordinator, pid: str) -> bool:
-    return (main._stored.get("vacation") or {}).get(pid, {}).get("mode") == "active"
+    result: bool = (main._stored.get("vacation") or {}).get(pid, {}).get("mode") == "active"
+    return result
 
 
 def keep_options(main: NukiLocationCoordinator, prop: dict[str, Any]) -> list[dict[str, str]]:

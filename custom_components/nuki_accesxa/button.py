@@ -12,7 +12,7 @@ from .api import NukiApiError
 from .const import CONF_ENABLE_OPENER, CONF_PROP_ID, CONF_PROP_NAME, DOMAIN, RESIDENCE_RENTAL
 from .coordinator import NukiLocationCoordinator
 from .data import NukiConfigEntry
-from .entity import LockEntityBase, PropertyEntity
+from .entity import LockEntityBase, PropertyEntity, async_add_lock_entities
 from .lock_coordinator import NukiLockCoordinator
 
 PARALLEL_UPDATES = 1
@@ -28,11 +28,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: NukiConfigEntry, async_a
             entities.append(WelcomeMessageButton(main, pid, name))
     if entry.options.get(CONF_ENABLE_OPENER, False):
         locks = entry.runtime_data.locks
-        entities += [
-            OpenerStrikeButton(locks, lock_id)
-            for lock_id in main.lock_ids()
-            if (locks.data or {}).get(lock_id) and locks.data[lock_id].snapshot.get("is_opener")
-        ]
+        async_add_lock_entities(
+            entry, async_add_entities,
+            lambda lock_id, state: [OpenerStrikeButton(locks, lock_id)] if state.snapshot.get("is_opener") else [],
+        )
     async_add_entities(entities)
 
 

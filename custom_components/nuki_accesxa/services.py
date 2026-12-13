@@ -7,11 +7,14 @@ Toutes sont réservées aux administrateurs. Les erreurs sont traduites
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Coroutine
 from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-import voluptuous as vol
+if TYPE_CHECKING:  # Home Assistant ≥ 2026.9 valide avec probatio (même API) ; « voluptuous » y est un alias
+    import probatio as vol
+else:
+    import voluptuous as vol
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError
@@ -584,7 +587,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
         return {"events": events[: call.data["limit"]]}
 
     def reg(
-        name: str, func: Callable[[ServiceCall], Awaitable[Any]],
+        name: str, func: Callable[[ServiceCall], Coroutine[Any, Any, Any]],
         schema: vol.Schema | None = None, response: SupportsResponse = SupportsResponse.NONE,
     ) -> None:
         async_register_admin_service(

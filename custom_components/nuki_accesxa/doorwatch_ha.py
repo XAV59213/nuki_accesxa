@@ -41,11 +41,13 @@ def settings_of(main: NukiLocationCoordinator, prop: dict[str, Any]) -> DoorSett
 
 
 def _store(main: NukiLocationCoordinator) -> dict[str, Any]:
-    return main._stored.setdefault("doorwatch", {})
+    result: dict[str, Any] = main._stored.setdefault("doorwatch", {})
+    return result
 
 
 def _home(main: NukiLocationCoordinator, pid: str) -> dict[str, Any]:
-    return _store(main).setdefault(pid, {"opened_at": None, "rec": fresh_record(), "last_open": None, "left_open": False})
+    result: dict[str, Any] = _store(main).setdefault(pid, {"opened_at": None, "rec": fresh_record(), "last_open": None, "left_open": False})
+    return result
 
 
 def _snapshot(main: NukiLocationCoordinator, lock_id: str) -> dict[str, Any]:

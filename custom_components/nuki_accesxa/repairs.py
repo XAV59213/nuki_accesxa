@@ -10,10 +10,13 @@ aucun code dans les textes.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-import voluptuous as vol
-from homeassistant import data_entry_flow
+if TYPE_CHECKING:  # Home Assistant ≥ 2026.9 valide avec probatio (même API) ; « voluptuous » y est un alias
+    import probatio as vol
+    from homeassistant.components.repairs import RepairsFlowResult
+else:
+    import voluptuous as vol
 from homeassistant.components.repairs import RepairsFlow
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
@@ -38,7 +41,8 @@ def async_raise_issue(
         kwargs["data"] = fix_data
     full_id = f"{entry.entry_id}_{issue_id}"
     try:
-        ir.async_create_issue(hass, DOMAIN, full_id, config_entry_id=entry.entry_id, **kwargs)
+        link: dict[str, Any] = {"config_entry_id": entry.entry_id}  # paramètre ajouté par HA 2026.11
+        ir.async_create_issue(hass, DOMAIN, full_id, **link, **kwargs)
     except TypeError:  # HA < 2026.11 : pas de config_entry_id
         ir.async_create_issue(hass, DOMAIN, full_id, **kwargs)
 
@@ -55,10 +59,10 @@ class CalendarFixFlow(RepairsFlow):
         self._entry_id = entry_id
         self._property_id = property_id
 
-    async def async_step_init(self, user_input: dict[str, str] | None = None) -> data_entry_flow.FlowResult:
+    async def async_step_init(self, user_input: dict[str, str] | None = None) -> RepairsFlowResult:
         return await self.async_step_confirm()
 
-    async def async_step_confirm(self, user_input: dict[str, Any] | None = None) -> data_entry_flow.FlowResult:
+    async def async_step_confirm(self, user_input: dict[str, Any] | None = None) -> RepairsFlowResult:
         entry = self.hass.config_entries.async_get_entry(self._entry_id)
         if entry is None:
             return self.async_abort(reason="entry_not_found")

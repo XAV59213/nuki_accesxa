@@ -30,7 +30,8 @@ _EMPTY = {"reason": "no_data", "days": None, "date": None, "pct": None, "points"
 
 
 def _store(main: NukiLocationCoordinator, lock_id: str) -> dict[str, Any]:
-    return main._stored.setdefault("battery", {}).setdefault(str(lock_id), {})
+    result: dict[str, Any] = main._stored.setdefault("battery", {}).setdefault(str(lock_id), {})
+    return result
 
 
 def settings(main: NukiLocationCoordinator, lock_id: str) -> tuple[int, int]:

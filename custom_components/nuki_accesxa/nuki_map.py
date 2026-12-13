@@ -6,7 +6,9 @@ observées en réel mais absentes du Swagger sont signalées « observé ».
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, overload
+
+from .jsonutil import as_dict
 
 # --- Types d'appareil (Smartlock.type) --------------------------------------
 DEVICE_TYPES = {0: "smartlock_1_2", 1: "box", 2: "opener", 3: "smartdoor", 4: "smartlock_3_4", 5: "smartlock_5"}
@@ -77,7 +79,11 @@ BUTTON_ACTIONS = {0: "none", 1: "intelligent", 2: "unlock", 3: "lock", 4: "unlat
 ADVERTISING_MODES = {0: "automatic", 1: "normal", 2: "slow", 3: "slowest"}
 
 
-def name_of(table: dict[int, str], value: Any, default: str = "unknown") -> str:
+@overload
+def name_of(table: dict[int, str], value: Any, default: str = "unknown") -> str: ...
+@overload
+def name_of(table: dict[int, str], value: Any, default: None) -> str | None: ...
+def name_of(table: dict[int, str], value: Any, default: str | None = "unknown") -> str | None:
     """Nom symbolique d'une valeur numérique (``default`` si inconnue)."""
     try:
         return table.get(int(value), default)
@@ -113,7 +119,7 @@ def firmware_version(lock: dict[str, Any]) -> str | None:
 def hardware_version(lock: dict[str, Any]) -> str | None:
     """Version matérielle : 2 octets (``0x0A18`` -> ``10.24``)."""
     try:
-        v = int(lock.get("hardwareVersion"))
+        v = int(lock.get("hardwareVersion"))  # type: ignore[arg-type]  # None -> TypeError, intercepté
     except (TypeError, ValueError):
         return None
     return f"{v >> 8}.{v & 255}" if v > 0 else None
@@ -126,8 +132,8 @@ def door_sensor_paired_state(code: Any) -> bool:
 
 def lock_snapshot(lock: dict[str, Any]) -> dict[str, Any]:
     """Résumé normalisé et sans donnée personnelle d'un ``GET /smartlock/{id}``."""
-    st = lock.get("state") if isinstance(lock.get("state"), dict) else {}
-    cfg = lock.get("config") if isinstance(lock.get("config"), dict) else {}
+    st = as_dict(lock.get("state"))
+    cfg = as_dict(lock.get("config"))
     dtype = lock.get("type")
     return {
         "smartlock_id": lock.get("smartlockId"),

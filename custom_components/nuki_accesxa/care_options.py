@@ -6,9 +6,12 @@ codes temporaires, mode vacances. Les valeurs sont enregistrées dans le logemen
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-import voluptuous as vol
+if TYPE_CHECKING:  # Home Assistant ≥ 2026.9 valide avec probatio (même API) ; « voluptuous » y est un alias
+    import probatio as vol
+else:
+    import voluptuous as vol
 from homeassistant.helpers import selector
 
 from .const import (

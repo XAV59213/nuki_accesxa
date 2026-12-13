@@ -17,7 +17,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from .const import CONF_OCCUPIED_MODE, CONF_PROP_ID, CONF_PROP_NAME, OCCUPIED_REAL, RESIDENCE_PRIMARY
 from .coordinator import NukiLocationCoordinator
 from .data import NukiConfigEntry
-from .entity import LockEntityBase, PropertyEntity
+from .entity import LockEntityBase, PropertyEntity, async_add_lock_entities
 from . import doorwatch_ha, housekeeping_ha
 from .children_ha import child_entities, child_view, slug_of
 from .household_ha import family_entities, family_view
@@ -36,11 +36,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: NukiConfigEntry, async_a
             entities.append(OccupiedBinarySensor(main, p[CONF_PROP_ID], p[CONF_PROP_NAME]))
             entities.append(CleaningCodeActiveBinarySensor(main, p[CONF_PROP_ID], p[CONF_PROP_NAME]))
         entities.append(DoorLeftOpenBinarySensor(main, p[CONF_PROP_ID], p[CONF_PROP_NAME]))
-    for lock_id in main.lock_ids():
-        opener = bool(((locks.data or {}).get(lock_id) or LockState()).snapshot.get("is_opener"))
-        entities += [LockBinarySensor(locks, lock_id, d) for d in LOCK_BINARY_SENSORS
-                     if opener or d.key not in _OPENER_KEYS]
     async_add_entities(entities)
+    async_add_lock_entities(
+        entry, async_add_entities,
+        lambda lock_id, state: [LockBinarySensor(locks, lock_id, d) for d in LOCK_BINARY_SENSORS
+                                if state.snapshot.get("is_opener") or d.key not in _OPENER_KEYS],
+    )
     _setup_member_sensors(entry, async_add_entities)
 
 

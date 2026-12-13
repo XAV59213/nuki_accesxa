@@ -2,13 +2,48 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable
+
+from homeassistant.core import callback
 from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.entity import Entity
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN, NAME, RESIDENCE_PRIMARY
 from .devices import home_model, lock_model
 from .coordinator import NukiLocationCoordinator, PropertyState
+from .data import NukiConfigEntry
 from .lock_coordinator import LockState, NukiLockCoordinator
+
+
+@callback
+def async_add_lock_entities(
+    entry: NukiConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback,
+    factory: Callable[[str, LockState], Iterable[Entity]],
+) -> None:
+    """Ajoute les entités d'une serrure dès que Nuki l'a renvoyée (``dynamic-devices``).
+
+    Une serrure configurée mais absente au démarrage (Nuki injoignable, serrure pas encore appairée)
+    reçoit ses entités au premier rafraîchissement qui la renvoie, sans recharger l'intégration.
+    """
+    main, locks = entry.runtime_data.main, entry.runtime_data.locks
+    known: set[str] = set()
+
+    @callback
+    def _discover() -> None:
+        new: list[Entity] = []
+        for lock_id in main.lock_ids():
+            state = (locks.data or {}).get(lock_id)
+            if lock_id in known or state is None:
+                continue
+            known.add(lock_id)
+            new.extend(factory(lock_id, state))
+        if new:
+            async_add_entities(new)
+
+    _discover()
+    entry.async_on_unload(locks.async_add_listener(_discover))
 
 
 class PropertyEntity(CoordinatorEntity[NukiLocationCoordinator]):
@@ -20,7 +55,7 @@ class PropertyEntity(CoordinatorEntity[NukiLocationCoordinator]):
         super().__init__(coordinator)
         self._property_id = property_id
         prop = coordinator.prop_by_id(property_id)
-        primary = bool(prop) and coordinator.residence_type(prop) == RESIDENCE_PRIMARY
+        primary = prop is not None and coordinator.residence_type(prop) == RESIDENCE_PRIMARY
         model, model_id = home_model(coordinator.lang, primary)  # « Maison principale » / « Location » : appareils logement seulement
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, property_id)}, name=name, manufacturer=NAME, model=model, model_id=model_id,
