@@ -645,7 +645,7 @@ attribue à l'autorisation concernée (`actor_name`, vide pour un non-administra
 | `switch` *\<profil\>* | profil | activer / suspendre |
 | `switch` Verrouillage auto quand tout le monde est parti ; `switch` Mode vacances | **maison principale** | une paire par maison (voir *Fonctions de la maison principale*) |
 | `binary_sensor` *\<enfant\>* rentré(e) aujourd'hui ; `sensor` *\<enfant\>* dernier retour ; `sensor` Codes temporaires | **maison principale** | retour des enfants et nombre de codes temporaires actifs (jamais un code) |
-| `sensor` Codes Keypad | logement / serrure | nombre de codes utilisés (limite 200) |
+| `sensor` Codes Keypad | logement / serrure | nombre de codes utilisés (limite 200, ou 100 sur Smart Lock 1.0 / 2.0 et Opener) |
 | `sensor` Autorisations (total) ; Comptes de l'appli, Codes Keypad (tous), Empreintes, Télécommandes, Badges NFC | serrure | comptage par catégorie ; l'attribut `items` liste chaque autorisation (type, origine, état, dernier usage, planning, nombre d'empreintes) — **jamais le code** |
 | `sensor` Accès existant *\<libellé\>* | serrure | **profil importé** : un code Keypad (avec empreintes), un compte de l'appli ou un badge NFC déjà chez Nuki ; état `active`, `disabled`, `scheduled`, `expired` ; attributs : empreintes, planning, dernier passage, type de profil / personne adoptés — **jamais le code** |
 | `sensor` Télécommande *\<libellé\>* | serrure | dernier usage d'un Fob ; attributs : activée, nombre d'ouvertures, profil lié (liaison locale) |
@@ -871,7 +871,16 @@ et ajoutez un événement par visite, avec un titre simple. Puis, dans *Options 
 Pendant les vacances, le mode vacances peut suspendre les autres accès tout en gardant (liste « à garder actif ») ceux-ci. Le **Keypad sans NFC** fonctionne aussi :
 l'intégration ne crée que des codes Keypad (type 13), disponibles sur le Keypad, le Keypad 2 et le Keypad 2 NFC ; seules les empreintes sont réservées au Keypad 2.
 
-**Combien de codes ?** Le Keypad accepte 200 codes ; l'intégration s'arrête à **190** pour garder une marge.
+**Combien de codes ?** Sur une Smart Lock 3.0, 4e ou 5e génération, le Keypad accepte 200 codes ; l'intégration s'arrête à **190**
+pour garder une marge (alerte à 180). Sur une Smart Lock 1.0 / 2.0 et sur l'Opener, la limite Nuki est de **100** codes : arrêt à **95**,
+alerte à 90. La limite est choisie serrure par serrure d'après le type d'appareil renvoyé par Nuki
+([source : aide Nuki, tableau « Maximum number of users »](https://help.nuki.io/hc/en-001/articles/5543038254353)).
+
+**Et si Airbnb ou Booking renvoie un calendrier vide ?** Un code voyageur n'est supprimé que si sa réservation manque à
+**3 synchronisations réussies d'affilée** (réglable de 1 à 10 dans *Configurer → Réglages*). Un séjour **en cours ou qui commence
+dans les 24 h** n'est jamais supprimé pour cette seule raison : une réparation « Réservation disparue du calendrier pendant un séjour » apparaît
+et le code expire de lui-même à la date prévue. Si Nuki accepte une suppression sans l'appliquer, l'intégration le vérifie au cycle
+suivant, réessaie avec un délai croissant (15 min, 30 min… jusqu'à 24 h) et ouvre une réparation après 3 échecs.
 
 **Pourquoi le code n'apparaît-il pas tout de suite ?** L'API Nuki est asynchrone : un code créé devient visible environ 15 à 20 s
 plus tard. L'intégration attend et évite les doublons.

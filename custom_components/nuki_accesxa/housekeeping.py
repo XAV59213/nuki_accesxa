@@ -162,12 +162,12 @@ def plan_cleaner(
         else:  # séjour pas encore terminé (départ futur) : un code créé trop tôt est conservé tel quel
             existing[key] = auth
     for key, win in desired.items():
-        auth = existing.get(key)
-        if auth is None or win.start is None or win.end is None:
+        current = existing.get(key)
+        if current is None or win.start is None or win.end is None:
             continue
-        cur_from, cur_until = parse_nuki_date(auth.get("allowedFromDate")), parse_nuki_date(auth.get("allowedUntilDate"))
+        cur_from, cur_until = parse_nuki_date(current.get("allowedFromDate")), parse_nuki_date(current.get("allowedUntilDate"))
         if cur_from is None or cur_until is None or abs(cur_from - win.start) > _TOLERANCE or abs(cur_until - win.end) > _TOLERANCE:
-            plan.updates.append(Update(str(auth.get("id")), key, win.start, win.end))
+            plan.updates.append(Update(str(current.get("id")), key, win.start, win.end))
     total = (len(kp) if count is None else count) - len(removed)
     for key, win in sorted(desired.items(), key=lambda kv: kv[1].start or kv[1].departure):
         if key in existing or win.start is None or win.end is None:

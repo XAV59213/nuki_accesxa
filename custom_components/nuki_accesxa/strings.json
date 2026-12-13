@@ -190,7 +190,8 @@
           "door_open_minutes": "Alert when the door has been open for (minutes)",
           "enable_opener_actions": "Allow Opener actions (Ring to Open, continuous mode, electric strike)",
           "webhook_enabled": "Real time via Nuki webhooks (Nuki Advanced API required)",
-          "webhook_secret": "Webhook secret (manual mode, optional)"
+          "webhook_secret": "Webhook secret (manual mode, optional)",
+          "missing_syncs_before_delete": "Missing syncs before deleting a code"
         },
         "description": "Intervals respect Nuki's rate limits (backoff on HTTP 429). The lock entity is off by default: your lock may already be driven by Matter.",
         "data_description": {
@@ -203,7 +204,8 @@
           "door_open_minutes": "Fires nuki_accesxa_door_left_open once per open period after this many minutes (default 5). Polling speeds up to the arrival interval while the door is open. The unusual state “door open while the lock is locked” fires nuki_accesxa_door_locked_open immediately.",
           "enable_opener_actions": "Off by default. Creates switches and a button for Openers and allows the opener_action action.",
           "webhook_enabled": "Off by default. Registering a decentral webhook needs a Nuki Advanced API integration (OAuth scope webhook.decentral): a plain API token is refused and the integration keeps polling. Uses Nabu Casa (cloudhook) if active, otherwise the external HTTPS URL.",
-          "webhook_secret": "Only if your webhook was registered outside this integration: paste the secret returned by Nuki. Messages are always checked (HMAC-SHA256)."
+          "webhook_secret": "Only if your webhook was registered outside this integration: paste the secret returned by Nuki. Messages are always checked (HMAC-SHA256).",
+          "missing_syncs_before_delete": "When a reservation disappears from the calendar feed (Airbnb/Booking glitch, empty or truncated feed), its code is only deleted after this many consecutive successful syncs without it (default 3). A stay that has started or starts within 24 hours is never deleted for that reason: a repair issue is raised instead."
         }
       },
       "add_property_form": {
@@ -1625,7 +1627,7 @@
     },
     "code_limit_near": {
       "title": "Keypad code limit approaching ({property})",
-      "description": "The lock …{lock} holds {count}/{limit} Keypad codes. Nuki refuses new codes at 200: delete codes you no longer use before new stays are blocked."
+      "description": "The lock …{lock} holds {count}/{limit} Keypad codes. Nuki refuses new codes at {limit}: delete codes you no longer use before new stays are blocked."
     },
     "invalid_code": {
       "title": "Refused Keypad attempts on lock …{lock}",
@@ -1658,6 +1660,14 @@
     "temp_code_not_synced": {
       "title": "Temporary code missing on Nuki — {property}",
       "description": "A temporary code shown in Home Assistant does not exist on the Nuki lock (creation failed or the code was removed in the Nuki app). It does not open the door. Open the card to retry or delete it."
+    },
+    "reservation_missing_active": {
+      "title": "Reservation missing from the calendar during a stay ({property})",
+      "description": "{count} code(s) whose reservation disappeared from the calendar feed belong to a stay that has started or starts within 24 hours: {codes}. They were kept (never deleted because of a disappearance alone) and will expire at the planned end. If the cancellation is real, delete the code from the Authorizations tab of the card or with the delete_authorization action."
+    },
+    "delete_not_applied": {
+      "title": "Code deletion not applied by Nuki ({property})",
+      "description": "On the lock …{lock}, {count} authorization(s) are still listed after {attempts} deletion attempts (Nuki answered 204 but kept them). The integration keeps retrying with growing delays (up to 24 h) and this issue disappears once Nuki has removed them. Run the sync_lock action or check the Nuki app if it lasts."
     }
   },
   "exceptions": {

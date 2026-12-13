@@ -17,7 +17,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .api import NukiApi, NukiApiAuthError, NukiApiConnectionError, NukiApiError, NukiApiForbiddenError, NukiApiRateLimitError, is_keypad_paired
+from .api import find_auth, NukiApi, NukiApiAuthError, NukiApiConnectionError, NukiApiError, NukiApiForbiddenError, NukiApiRateLimitError, is_keypad_paired
 from .activity import code_status
 from .alerts import ATTEMPT_KEEP, count_in_window, crossed_threshold, invalid_method, last_method, merge_attempts, new_unmanaged_auths, unmanaged_event_payload
 from .authz import AuthzError, UnmanagedAuthError, build_update_payload, is_managed, require_confirmation, summarize_auths, summarize_users
@@ -42,8 +42,9 @@ from .const import (
     EVENT_FOB_USED, EVENT_DOOR_LOCKED_OPEN,
     CONF_PROFILES, CONF_ADDRESS, CONF_LOCATION,
     CONF_RESIDENCE_TYPE, RESIDENCE_RENTAL, RESIDENCE_PRIMARY, PROFILE_HISTORY_MAX,
-    AUTH_PROPAGATION_INTERVAL, AUTH_PROPAGATION_TIMEOUT, KEYPAD_CODE_LIMIT,
-    KEYPAD_CODE_SOFT_LIMIT, KEYPAD_CODE_WARN, PENDING_TTL_SECONDS, STORAGE_VERSION,
+    AUTH_PROPAGATION_INTERVAL, AUTH_PROPAGATION_TIMEOUT,
+    KEYPAD_CODE_SOFT_LIMIT, PENDING_TTL_SECONDS, STORAGE_VERSION,
+    CONF_MISSING_SYNCS, DEFAULT_MISSING_SYNCS, DELETE_FAILS_FOR_ISSUE, DELETE_RETRY_BASE_SECONDS, DELETE_RETRY_MAX_SECONDS,
     ACCOUNT_USERS_REFRESH_MINUTES, CONF_MANAGE_EXISTING, CONF_INVALID_THRESHOLD, CONF_INVALID_WINDOW,
     DEFAULT_INVALID_THRESHOLD, DEFAULT_INVALID_WINDOW, EXISTING_CHANGES_MAX, EXISTING_CHANGES_WINDOW,
     CONF_PROFILE_DEVICES, CONF_TURNOVER, CONF_SHOW_IMPORTED, IMPORTED_HISTORY_MAX, CONF_ALLOW_REVEAL, API_PAUSE,
@@ -54,6 +55,7 @@ from .household_ha import (
     async_check_missed, async_extend_profile, async_start_family_watch, attached_here, household as household_view, note_pass,
 )
 from .ical import Reservation
+from .keypad_limits import CodeLimits, limits_for_type
 from .location import location_info
 from .messages import category_label, norm_lang, short_date, tr
 from .profiles import (
@@ -63,7 +65,7 @@ from .profiles import (
 from .repairs import async_clear_issue, async_raise_issue
 from .reservations import async_fetch_reservations, parse_time
 from .rotation import (
-    Plan, Settings, build_plan, keypad_auths, limit_destructive, occupancy, to_nuki_date,
+    Plan, Settings, build_plan, hold_missing, keypad_auths, limit_destructive, occupancy, rebalance_creates, to_nuki_date,
     used_keypad_codes,
 )
 
@@ -134,6 +136,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
         self._raised: set[str] = set()  # relevés pendant le cycle courant
         self._sticky_issues: set[str] = set()  # alertes ponctuelles (nouvelle autorisation), non auto-effacées
         self.last_sync: datetime | None = None  # fin du dernier cycle réussi (page « Statut »)
+        self.lock_types: dict[str, Any] = {}  # serrure -> type Nuki (limite de codes Keypad par appareil)
 
     # ------------------------------------------------------------ configuration
     @property
@@ -147,6 +150,22 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
     @property
     def manage_existing(self) -> bool:
         return bool(self.entry.options.get(CONF_MANAGE_EXISTING, False))
+
+    @property
+    def missing_syncs(self) -> int:
+        """Synchronisations réussies consécutives sans la réservation avant de supprimer son code (défaut 3)."""
+        try:
+            return max(1, int(self.entry.options.get(CONF_MISSING_SYNCS, DEFAULT_MISSING_SYNCS)))
+        except (TypeError, ValueError):
+            return DEFAULT_MISSING_SYNCS
+
+    def code_limits(self, lock_id: str) -> CodeLimits:
+        """Limite de codes Keypad de l'appareil (200, ou 100 pour Smart Lock 1.0/2.0 et Opener)."""
+        kind = self.lock_types.get(str(lock_id))
+        if kind is None and self.locks is not None:
+            raw = getattr(self.locks, "_raw", None) or {}
+            kind = (raw.get(str(lock_id)) or {}).get("type")
+        return limits_for_type(kind)
 
     @property
     def show_auth_names(self) -> bool:
@@ -357,6 +376,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
                     {"entry_id": self.entry.entry_id, "property_id": state.property_id})
                 if self.data and state.property_id in self.data:
                     state.reservations = self.data[state.property_id].reservations
+                self._reraise_persistent(prop, state)
                 continue
             if isinstance(result, BaseException):
                 raise result
@@ -476,7 +496,9 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
         for auths in auths_by_lock.values():
             used |= used_keypad_codes(auths)
         await tempcodes_ha.async_check_sync(self, prop, auths_by_lock)  # codes temporaires fantômes (lecture seule)
+        missing_protected: list[str] = []
         for lock, auths in auths_by_lock.items():
+            self._reconcile_delete_failures(lock, auths, state)
             if not apply:
                 state.keypad_counts[lock] = len(keypad_auths(auths))
                 continue
@@ -484,10 +506,23 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
                 lock_info = await self.api.async_get_smartlock(lock)
             except NukiApiError:
                 lock_info = {}
+            if lock_info and lock_info.get("type") is not None:
+                self.lock_types[lock] = lock_info.get("type")
             if lock_info and not is_keypad_paired(lock_info):
                 self._raise_issue(f"nokeypad_{lock}", "no_keypad", {"property": state.name, "lock": lock[-4:]})
-            plan = build_plan(now, state.reservations, auths, settings)
+            lim = self.code_limits(lock)
+            plan = build_plan(now, state.reservations, auths, replace(settings, soft_limit=lim.soft))
             plan.deletes = drop_protected(plan.deletes, protected_ids(self.adoptions))  # une autorisation adoptée n'est jamais supprimée
+            # Réservation disparue du flux : suppression seulement après N synchronisations réussies consécutives,
+            # jamais pendant un séjour en cours ou imminent (problème dans Réparations à la place).
+            counters = self._stored.setdefault("missing", {}).setdefault(f"{state.property_id}|{lock}", {})
+            hold = hold_missing(plan, auths, now, counters, threshold=self.missing_syncs, force=self._only_deletes)
+            if hold.held:
+                _LOGGER.info(
+                    "%s reservation(s) missing from the feed of %s: codes kept until %s consecutive syncs confirm it",
+                    len(hold.held), state.name, self.missing_syncs)
+            missing_protected += [str((find_auth(auths, auth_id=d.auth_id) or {}).get("name") or "") for d in hold.protected]
+            rebalance_creates(plan, len(hold.held) + len(hold.protected), lim.soft)
             # Évite un doublon si un PUT 204 n'est pas encore visible (~16 s observés)
             pending = self._stored.setdefault("pending", {})
             plan.creates = [c for c in plan.creates if self._pending_key(lock, c.name) not in pending]
@@ -498,22 +533,28 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
                 plan.creates.clear()
                 plan.updates.clear()
             state.pending_guard += len(plan.blocked_by_guard)
-            if len(keypad_auths(auths)) >= KEYPAD_CODE_WARN:
+            if len(keypad_auths(auths)) >= lim.warn:
                 self._raise_issue(
                     f"nearlimit_{lock}", "code_limit_near",
-                    {"property": state.name, "lock": lock[-4:], "count": str(len(keypad_auths(auths))), "limit": str(KEYPAD_CODE_LIMIT)},
+                    {"property": state.name, "lock": lock[-4:], "count": str(len(keypad_auths(auths))), "limit": str(lim.limit)},
                 )
             if plan.blocked_by_guard:
                 self._raise_issue(
                     f"limit_{lock}", "code_limit",
-                    {"property": state.name, "count": str(len(keypad_auths(auths))), "limit": str(KEYPAD_CODE_LIMIT)},
+                    {"property": state.name, "lock": lock[-4:], "count": str(len(keypad_auths(auths))), "limit": str(lim.limit)},
                 )
-            await self._execute(lock, settings, state, plan, used)
+            await self._execute(lock, settings, state, plan, used, auths)
             state.keypad_counts[lock] = plan.keypad_count_after
             if plan.creates or plan.updates or plan.deletes:
                 await asyncio.sleep(API_PAUSE)
                 auths_by_lock[lock] = await self.api.async_get_auths(lock)  # état après écritures
         if apply:
+            protected_store = self._stored.setdefault("missing_protected", {})
+            if missing_protected:
+                protected_store[state.property_id] = sorted({n for n in missing_protected if n})
+            else:
+                protected_store.pop(state.property_id, None)
+            self._raise_missing_protected(prop, state)
             await tempcodes_ha.async_sweep_orphans(self, prop, auths_by_lock)
             await self._sync_profiles(now, prop, state, auths_by_lock, used)
             await housekeeping_ha.async_sync(self, now, prop, state, auths_by_lock, used)
@@ -550,21 +591,21 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
                     state.code_status[key] = wanted
                     break
 
-    async def _execute(self, lock: str, s: Settings, state: PropertyState, plan: Plan, used: set) -> None:
+    async def _execute(
+        self, lock: str, s: Settings, state: PropertyState, plan: Plan, used: set[int | str], auths: list[dict[str, Any]] | None = None,
+    ) -> None:
         for d in plan.deletes:
-            await self.api.async_delete_auth(lock, d.auth_id)
-            leftover = await self.api.async_wait_for_auth(
-                lock, auth_id=d.auth_id, present=False,
-                timeout=AUTH_PROPAGATION_TIMEOUT, interval=AUTH_PROPAGATION_INTERVAL,
-            )
-            if leftover is not None:
-                _LOGGER.warning("Deletion not yet visible on the lock (id hidden)")
+            if not await self.async_delete_verified(lock, d.auth_id):
+                continue  # suppression pas (encore) effective chez Nuki : nouvel essai plus tard (backoff)
+            for counters in self._stored.get("missing", {}).values():
+                counters.pop(d.auth_id, None)
             self._stored["codes"].pop(f"{s.property_id}:{d.key}", None)
             self._stored.setdefault("pending", {}).pop(self._pending_key(lock, managed_name(s.prefix, d.key) if d.key else ""), None)
             await asyncio.sleep(API_PAUSE)
         for u in plan.updates:
             await self.api.async_update_auth_dates(
-                lock, u.auth_id, allowed_from=to_nuki_date(u.allowed_from), allowed_until=to_nuki_date(u.allowed_until)
+                lock, u.auth_id, allowed_from=to_nuki_date(u.allowed_from), allowed_until=to_nuki_date(u.allowed_until),
+                current=find_auth(auths or [], auth_id=u.auth_id),
             )
             await asyncio.sleep(API_PAUSE)
         for c in plan.creates:
@@ -656,7 +697,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
             # Appareil exclu pour les profils de ce logement : ses codes de profils y sont retirés
             included = lock in devices
             plan = plan_profiles(
-                now, slots if included else [], auths, prefix=settings.prefix, tz=tz, soft_limit=KEYPAD_CODE_SOFT_LIMIT,
+                now, slots if included else [], auths, prefix=settings.prefix, tz=tz, soft_limit=self.code_limits(lock).soft,
                 known_keys=known if included else known - own, create_days=settings.create_days_before, windows=self._windows,
             )
             plan.deletes = drop_protected(plan.deletes, protected_ids(self.adoptions))  # une autorisation adoptée n'est jamais supprimée
@@ -668,7 +709,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
             if plan.blocked:
                 self._raise_issue(
                     f"limit_{lock}", "code_limit",
-                    {"property": state.name, "count": str(len(keypad_auths(auths))), "limit": str(KEYPAD_CODE_LIMIT)},
+                    {"property": state.name, "lock": lock[-4:], "count": str(len(keypad_auths(auths))), "limit": str(self.code_limits(lock).limit)},
                 )
             if not (plan.creates or plan.updates or plan.deletes):
                 continue
@@ -700,17 +741,21 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
         auths_by_lock: dict[str, list[dict[str, Any]]] | None = None,
     ) -> None:
         pid = state.property_id
+        not_deleted: set[str] = set()
         for d in plan.deletes:
-            await self.api.async_delete_auth(lock, d.auth_id)
-            await self.api.async_wait_for_auth(
-                lock, auth_id=d.auth_id, present=False, timeout=AUTH_PROPAGATION_TIMEOUT, interval=AUTH_PROPAGATION_INTERVAL)
+            if not await self.async_delete_verified(lock, d.auth_id):
+                not_deleted.add(d.key)  # toujours chez Nuki : pas de recréation sous le même nom (doublon)
+                continue
             if d.reason != "rebuild":  # « rebuild » garde le même code
                 self._stored["codes"].pop(f"{pid}:{d.key}", None)
             await asyncio.sleep(API_PAUSE)
+        current_auths = (auths_by_lock or {}).get(lock) or []
         for u in plan.updates:
-            await self.api.async_update_auth(lock, u.auth_id, u.payload)
+            await self.api.async_update_auth(lock, u.auth_id, u.payload, current=find_auth(current_auths, auth_id=u.auth_id))
             await asyncio.sleep(API_PAUSE)
         for c in plan.creates:
+            if c.key in not_deleted:
+                continue
             skey = f"{pid}:{c.key}"
             code = self._stored["codes"].get(skey)
             w = c.want
@@ -1381,7 +1426,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
                 raise HomeAssistantError(translation_domain=DOMAIN, translation_key="too_many_changes",
                                          translation_placeholders={"max": str(EXISTING_CHANGES_MAX)})
             self._existing_changes.append(now)
-        await self.api.async_update_auth(lock_id, auth_id, build_update_payload({"enabled": enabled}))
+        await self.api.async_update_auth(lock_id, auth_id, build_update_payload({"enabled": enabled}), current=auth)
         self.hass.async_create_task(self._refresh_later())
 
     async def _refresh_later(self) -> None:
@@ -1472,6 +1517,75 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
         self.hass.async_create_task(
             self.hass.services.async_call(domain, name, {"title": "Nuki Accès XA", "message": message})
         )
+
+    # ------------------------------------------------------------ suppressions vérifiées
+    async def async_delete_verified(self, lock: str, auth_id: str) -> bool:
+        """``DELETE`` puis vérification ; vrai si l'autorisation a bien disparu chez Nuki.
+
+        Nuki répond 204 puis applique la suppression en asynchrone ; un bug serveur signalé fin 2026 laisse
+        parfois l'autorisation en place. Dans ce cas : compteur d'échecs, nouvel essai avec backoff
+        exponentiel (15 min, 30 min, 1 h… plafond 24 h), problème dans Réparations à partir de
+        ``DELETE_FAILS_FOR_ISSUE`` échecs ; la vérification reprend à chaque synchronisation
+        (``_reconcile_delete_failures``). Aucun code ni nom n'est journalisé.
+        """
+        lock, auth_id = str(lock), str(auth_id)
+        fails = self._stored.setdefault("delete_failures", {})
+        key = f"{lock}:{auth_id}"
+        rec = fails.get(key) or {}
+        now = dt_util.utcnow().timestamp()
+        if rec and now < float(rec.get("next", 0)):
+            return False  # backoff en cours : aucun appel
+        await self.api.async_delete_auth(lock, auth_id)
+        leftover = await self.api.async_wait_for_auth(
+            lock, auth_id=auth_id, present=False, timeout=AUTH_PROPAGATION_TIMEOUT, interval=AUTH_PROPAGATION_INTERVAL)
+        if leftover is None:
+            fails.pop(key, None)
+            return True
+        count = int(rec.get("count", 0)) + 1
+        delay = min(DELETE_RETRY_BASE_SECONDS * 2 ** (count - 1), DELETE_RETRY_MAX_SECONDS)
+        fails[key] = {"count": count, "next": now + delay, "first": rec.get("first", now)}
+        _LOGGER.warning(
+            "Deletion accepted by Nuki but the authorization is still listed on lock …%s (attempt %s, next try in %s min; id hidden)",
+            lock[-4:], count, int(delay // 60))
+        await self._save()
+        return False
+
+    def delete_failures_of(self, lock: str) -> list[dict[str, Any]]:
+        prefix = f"{lock}:"
+        return [v for k, v in self._stored.get("delete_failures", {}).items() if k.startswith(prefix)]
+
+    def _reconcile_delete_failures(self, lock: str, auths: list[dict[str, Any]], state: PropertyState) -> None:
+        """Vérifie au cycle suivant : une autorisation qui a disparu sort du compteur ; problème tant qu'il en reste."""
+        fails = self._stored.setdefault("delete_failures", {})
+        present = {str(a.get("id")) for a in auths}
+        prefix = f"{lock}:"
+        for key in [k for k in fails if k.startswith(prefix) and k[len(prefix):] not in present]:
+            fails.pop(key, None)
+            _LOGGER.info("Deletion now confirmed on lock …%s (id hidden)", lock[-4:])
+        self._raise_delete_stuck(lock, state.name)
+
+    def _raise_delete_stuck(self, lock: str, property_name: str) -> None:
+        stuck = [v for v in self.delete_failures_of(lock) if int(v.get("count", 0)) >= DELETE_FAILS_FOR_ISSUE]
+        if stuck:
+            self._raise_issue(
+                f"delete_stuck_{lock}", "delete_not_applied",
+                {"property": property_name, "lock": lock[-4:], "count": str(len(stuck)),
+                 "attempts": str(max(int(v.get("count", 0)) for v in stuck))},
+            )
+
+    def _raise_missing_protected(self, prop: dict[str, Any], state: PropertyState) -> None:
+        names = self._stored.get("missing_protected", {}).get(state.property_id) or []
+        if names:
+            self._raise_issue(
+                f"stay_missing_{state.property_id}", "reservation_missing_active",
+                {"property": state.name, "codes": ", ".join(names), "count": str(len(names))},
+            )
+
+    def _reraise_persistent(self, prop: dict[str, Any], state: PropertyState) -> None:
+        """Calendrier injoignable pendant ce cycle : les problèmes en cours restent affichés."""
+        self._raise_missing_protected(prop, state)
+        for lock in [str(x) for x in prop.get(CONF_LOCKS, [])]:
+            self._raise_delete_stuck(lock, state.name)
 
     def _raise_issue(
         self, issue_id: str, key: str, placeholders: dict[str, str], fix_data: dict[str, str] | None = None,

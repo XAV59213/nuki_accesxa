@@ -33,8 +33,8 @@ exécutée sur une vraie serrure** : ces appels sont vérifiés contre un faux s
 | `GET /smartlock/{id}/auth` | ✅ | cycle de synchro (codes voyageurs et profils), `list_authorizations`, onglet *Autorisations*, capteurs par catégorie, détection d'une **nouvelle autorisation hors intégration** (`nuki_accesxa_unmanaged_auth_created`, identifiants mémorisés, pas d'alerte au premier cycle). Champs lus : `id`, `type`, `name`, `enabled`, `remoteAllowed`, `lockCount`, `lastActiveDate`, `creationDate`, `allowedFromDate`, `allowedUntilDate`, `allowedWeekDays`, `allowedFromTime`, `allowedUntilTime`, `accountUserId`, `fingerprints` (le `code` n'est jamais exposé) |
 | `GET /smartlock/{id}/auth/{id}` | ⛔ | la liste suffit |
 | `PUT /smartlock/{id}/auth` | ✅ | création des codes Keypad (type 13) : voyageurs, profils, `create_keypad_code`, codes temporaires, **codes ménage** (0.13). Le corps envoie `remoteAllowed: false` (un code Keypad n'a pas à ouvrir à distance). L'appel est **asynchrone** (204, l'autorisation apparaît après ~16 s) : l'intégration relit `GET …/auth` avant de déclarer un code créé et annule sinon |
-| `POST /smartlock/{id}/auth/{id}` | ✅ | mise à jour : dates, horaires, jours, `enabled` (suspension), `update_authorization` |
-| `DELETE /smartlock/{id}/auth/{id}` | ✅ | suppression (départ, expiration, orphelins), `delete_authorization` |
+| `POST /smartlock/{id}/auth/{id}` | ✅ | mise à jour : dates, horaires, jours, `enabled` (suspension), `update_authorization`. **Corps toujours complet** (recommandation Nuki du 1er juin 2026) : `allowedFromDate`, `allowedUntilDate`, `allowedWeekDays`, `allowedFromTime`, `allowedUntilTime` plus `name`, `enabled`, `remoteAllowed`, repris de l'autorisation actuelle (relue si besoin) ; le `code` n'est jamais renvoyé sauf changement demandé ; autorisation introuvable → aucune écriture |
+| `DELETE /smartlock/{id}/auth/{id}` | ✅ | suppression (départ, expiration, orphelins), `delete_authorization`. **Vérifiée** : Nuki peut répondre 204 sans appliquer la suppression ; l'intégration relit la liste, garde un compteur d'échecs (nouvel essai après 15 min, 30 min… au plus 24 h, mémorisé dans `.storage`) et ouvre la réparation « Suppression de code non appliquée par Nuki » après 3 échecs, levée dès que l'autorisation a disparu |
 | `GET /smartlock/auth/paged` | 🔧 | méthode `async_get_auths_paged` |
 | `GET/PUT/POST/DELETE /smartlock/auth` (multi-serrures) | ⛔ | une écriture par serrure suffit et reste plus lisible |
 | `PUT /smartlock/auth/advanced`, `POST …/auth/advanced/sharedkey` | ⛔ | clés partagées : hors périmètre |
@@ -60,7 +60,7 @@ Contraintes observées et prises en compte :
   (observé 11,4 s : absent ; 16,5 s : présent) ; après `DELETE`, il a disparu dès ≈ 2 s. L'intégration attend avec
   `async_wait_for_auth` et suit les créations en attente pour ne jamais créer de doublon.
 - Identifiant d'autorisation à utiliser : le champ chaîne `id` (24 hex), pas l'entier `authId`.
-- Codes : 6 chiffres 1–9, ne commencent pas par `12`, ≤ 200 par serrure (seuil logiciel 190).
+- Codes : 6 chiffres 1–9, ne commencent pas par `12`. Limite par appareil d'après le champ `type` de `GET /smartlock` : **200** sur Smart Lock 3.0 / 4e / 5e génération (`type` 3, 4 et 5, seuil logiciel 190, alerte 180), **100** sur Smart Lock 1.0 / 2.0 (`type` 0) et Opener (`type` 2) (seuil 95, alerte 90) ; type inconnu → 200. Source : [aide Nuki, « Add & manage Keypad entry codes & fingerprints », tableau « Maximum number of users »](https://help.nuki.io/hc/en-001/articles/5543038254353).
 - `allowedWeekDays` : masque (lundi 64 … dimanche 1) ; `allowedFromTime` / `allowedUntilTime` en minutes depuis minuit.
 
 

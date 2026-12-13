@@ -10,7 +10,8 @@ from __future__ import annotations
 import re
 import secrets
 from datetime import date, datetime, timedelta, timezone, tzinfo
-from typing import Any, Iterable
+from typing import Any
+from collections.abc import Iterable
 
 from .const import (
     BATTERY_JUMP_PCT, BATTERY_MAX_DAYS, BATTERY_MIN_POINTS, BATTERY_MIN_SPAN_DAYS, BATTERY_POINTS_MAX,
@@ -196,7 +197,7 @@ def build_report(
     first = week_days(now_local, days)[0]
     start = datetime(first.year, first.month, first.day, tzinfo=tz)
     mine = [e for e in entries if (dt := parse_dt(e.get("at"))) and start <= dt.astimezone(tz) <= now_local]
-    groups = {g: 0 for g in REPORT_GROUPS}
+    groups = dict.fromkeys(REPORT_GROUPS, 0)
     per_profile: dict[str, dict[str, Any]] = {}
     labels = {p["id"]: p["label"] for p in profiles}
     for e in mine:

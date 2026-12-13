@@ -19,7 +19,7 @@ from homeassistant.util import dt as dt_util
 
 from . import battery_ha, doorwatch_ha, housekeeping_ha, report_ha, tempcodes_ha
 from .children_ha import child_entities, child_view, slug_of
-from .const import CONF_LOCKS, CONF_PROP_ID, CONF_PROP_NAME, DOMAIN, KEYPAD_CODE_LIMIT, NAME, RESIDENCE_PRIMARY, RESIDENCE_RENTAL
+from .const import CONF_LOCKS, CONF_PROP_ID, CONF_PROP_NAME, DOMAIN, NAME, RESIDENCE_PRIMARY, RESIDENCE_RENTAL
 from .data import NukiConfigEntry
 from .devices import account_model
 from .entity import LockEntityBase, PropertyEntity
@@ -500,7 +500,7 @@ class CurrentStaySensor(PropertyEntity, SensorEntity):
 
 
 class KeypadCountSensor(PropertyEntity, SensorEntity):
-    """Codes Keypad d'une serrure (garde-fou 200) ; attributs : répartition par type."""
+    """Codes Keypad d'une serrure (limite 200, ou 100 sur Smart Lock 1.0/2.0 et Opener) ; attributs : répartition par type."""
 
     _attr_translation_key = "keypad_codes"
     _attr_state_class = SensorStateClass.MEASUREMENT
@@ -521,10 +521,11 @@ class KeypadCountSensor(PropertyEntity, SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         summary = self.prop.auth_summaries.get(self._lock_id) if self.prop else None
+        limit = self.coordinator.code_limits(self._lock_id).limit
         if not summary:
-            return {"limit": KEYPAD_CODE_LIMIT}
+            return {"limit": limit}
         return {
-            "limit": KEYPAD_CODE_LIMIT, "managed": summary["managed"], "total_authorizations": summary["total"],
+            "limit": limit, "managed": summary["managed"], "total_authorizations": summary["total"],
             "by_type": summary["by_type"], "items": summary["items"],
         }
 

@@ -17,6 +17,7 @@ from typing import Any
 import aiohttp
 
 from .apistats import ApiStats
+from .authz import full_update_payload
 from .const import API_BASE_URL, AUTH_TYPE_KEYPAD_CODE
 from .nuki_map import ACTION_CODES, OPENER_ACTION_CODES
 
@@ -86,7 +87,9 @@ def is_keypad_paired(smartlock: dict[str, Any]) -> bool:
     Observé sur une Pro 5 + Keypad 2 NFC : ``config.keypadPaired`` est false
     et ``config.keypad2Paired`` est true. Il faut donc tester les deux.
     """
-    config = smartlock.get("config") if isinstance(smartlock.get("config"), dict) else {}
+    config = smartlock.get("config")
+    if not isinstance(config, dict):
+        config = {}
     return bool(config.get("keypad2Paired") or config.get("keypadPaired"))
 
 
@@ -211,14 +214,12 @@ class NukiApi:
         await self._request("PUT", "/smartlock/auth", payload=payload)
 
     async def async_update_auth_dates(
-        self, smartlock_id: int | str, auth_id: str, *, allowed_from: str, allowed_until: str
+        self, smartlock_id: int | str, auth_id: str, *, allowed_from: str, allowed_until: str,
+        current: dict[str, Any] | None = None,
     ) -> None:
-        """POST /smartlock/{id}/auth/{authId} (mise à jour asynchrone)."""
-        await self._request(
-            "POST",
-            f"/smartlock/{smartlock_id}/auth/{auth_id}",
-            payload={"allowedFromDate": allowed_from, "allowedUntilDate": allowed_until},
-        )
+        """POST /smartlock/{id}/auth/{authId} (mise à jour asynchrone) : nouvelles dates, autres champs conservés."""
+        await self.async_update_auth(
+            smartlock_id, auth_id, {"allowedFromDate": allowed_from, "allowedUntilDate": allowed_until}, current=current)
 
     async def async_delete_auth(self, smartlock_id: int | str, auth_id: str) -> None:
         """DELETE /smartlock/{id}/auth/{id} — ``id`` est la chaîne 24 hex, pas l'entier authId."""
@@ -295,9 +296,22 @@ class NukiApi:
             params["types"] = types
         return await self._request("GET", "/smartlock/auth/paged", params=params) or {}
 
-    async def async_update_auth(self, smartlock_id: int | str, auth_id: str, payload: dict[str, Any]) -> None:
-        """POST /smartlock/{id}/auth/{id} avec un ``SmartlockAuthUpdate`` validé (204 asynchrone)."""
-        await self._request("POST", f"/smartlock/{smartlock_id}/auth/{auth_id}", payload=payload)
+    async def async_update_auth(
+        self, smartlock_id: int | str, auth_id: str, payload: dict[str, Any], *, current: dict[str, Any] | None = None,
+    ) -> None:
+        """POST /smartlock/{id}/auth/{id} avec un ``SmartlockAuthUpdate`` validé (204 asynchrone).
+
+        Le corps envoyé est toujours **complet** (``full_update_payload``) : les cinq champs ``allowed*``
+        et les champs existants accompagnent le changement, car une mise à jour partielle peut effacer
+        les restrictions horaires chez Nuki. ``current`` (autorisation telle que lue chez Nuki) évite une
+        relecture ; sans lui, l'autorisation est relue (``GET /smartlock/{id}/auth``) avant l'écriture.
+        """
+        if current is None or str(current.get("id", auth_id)) != str(auth_id):
+            current = await self.async_find_auth(smartlock_id, auth_id=auth_id)
+            if current is None:
+                raise NukiApiError(404, "authorization not found")
+        body = full_update_payload(current, payload)
+        await self._request("POST", f"/smartlock/{smartlock_id}/auth/{auth_id}", payload=body)
 
     # ------------------------------------------------------------------ journal
     async def async_get_logs_since(

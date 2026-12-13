@@ -9,6 +9,13 @@ from aiohttp import web
 from custom_components.nuki_accesxa.api import NukiApi, NukiApiError
 
 TOKEN = "SECRET-TOKEN-123"
+# Autorisation fictive « ménage le mardi et le jeudi, 9 h – 12 h, en décembre » (aucun vrai code)
+AUTH_ABC = {
+    "id": "abc", "type": 13, "name": "NA-MEN-1a2b3c4d", "enabled": True, "remoteAllowed": False, "code": 135791,
+    "allowedFromDate": "2026-12-01T00:00:00.000Z", "allowedUntilDate": "2026-12-31T23:00:00.000Z",
+    "allowedWeekDays": 40, "allowedFromTime": 540, "allowedUntilTime": 720,
+}
+FULL_ABC = {k: v for k, v in AUTH_ABC.items() if k not in ("id", "type", "code")}
 
 
 @pytest.fixture
@@ -17,6 +24,8 @@ async def server():
 
     async def handler(request: web.Request):
         seen.append((request.method, request.path_qs, await request.read()))
+        if request.method == "GET" and request.path == "/smartlock/7/auth":
+            return web.json_response([AUTH_ABC])
         if request.path.endswith("/log"):
             if "id=p1" in request.path_qs:
                 return web.json_response([{"id": "p2-0"}] * 3)
@@ -49,14 +58,47 @@ async def test_lock_action_payloads(server):
     assert json.loads(seen[2][2]) == {"action": 3, "option": 2}
 
 
-async def test_update_auth_sends_only_given_fields(server):
+async def test_update_auth_always_sends_full_restrictions(server):
+    """Suspendre un profil (``enabled`` seul) renvoie aussi les 5 champs allowed* lus chez Nuki (point 2 de l'audit)."""
     base, seen = server
     async with aiohttp.ClientSession() as s:
         api = NukiApi(s, TOKEN, base)
         await api.async_update_auth(7, "abc", {"enabled": False})
-    method, path, body = seen[0]
-    assert (method, path) == ("POST", "/smartlock/7/auth/abc")
-    assert json.loads(body) == {"enabled": False}
+    assert [(m, p) for m, p, _ in seen] == [("GET", "/smartlock/7/auth"), ("POST", "/smartlock/7/auth/abc")]
+    body = json.loads(seen[1][2])
+    assert body == {**FULL_ABC, "enabled": False}
+    assert "code" not in body  # le PIN n'est jamais renvoyé
+
+
+async def test_update_auth_with_current_skips_the_read(server):
+    base, seen = server
+    async with aiohttp.ClientSession() as s:
+        api = NukiApi(s, TOKEN, base)
+        await api.async_update_auth(7, "abc", {"name": "NA-MEN-new"}, current=AUTH_ABC)
+    assert [m for m, _, _ in seen] == ["POST"]
+    assert json.loads(seen[0][2]) == {**FULL_ABC, "name": "NA-MEN-new"}
+
+
+async def test_update_dates_keeps_weekdays_and_hours(server):
+    base, seen = server
+    async with aiohttp.ClientSession() as s:
+        api = NukiApi(s, TOKEN, base)
+        await api.async_update_auth_dates(
+            7, "abc", allowed_from="2026-12-02T00:00:00.000Z", allowed_until="2026-12-30T00:00:00.000Z", current=AUTH_ABC)
+    body = json.loads(seen[0][2])
+    assert body["allowedFromDate"] == "2026-12-02T00:00:00.000Z" and body["allowedUntilDate"] == "2026-12-30T00:00:00.000Z"
+    assert (body["allowedWeekDays"], body["allowedFromTime"], body["allowedUntilTime"]) == (40, 540, 720)
+    assert body["enabled"] is True and body["name"] == "NA-MEN-1a2b3c4d"
+
+
+async def test_update_unknown_auth_is_refused_without_write(server):
+    base, seen = server
+    async with aiohttp.ClientSession() as s:
+        api = NukiApi(s, TOKEN, base)
+        with pytest.raises(NukiApiError) as err:
+            await api.async_update_auth(7, "zzz", {"enabled": True})
+    assert err.value.status == 404
+    assert [m for m, _, _ in seen] == ["GET"]  # aucune écriture
 
 
 async def test_profile_code_creation_payload(server):

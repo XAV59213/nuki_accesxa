@@ -21,7 +21,7 @@ from .api import NukiApiError
 from .codes import generate_code, managed_name, new_temp_key, parse_managed
 from .const import (
     API_PAUSE, AUTH_PROPAGATION_INTERVAL, AUTH_PROPAGATION_TIMEOUT, CONF_PROP_ID, CONF_PROP_NAME, CONF_TEMP_NOTIFY_USE, DOMAIN,
-    EVENT_TEMP_CODE, KEYPAD_CODE_SOFT_LIMIT, RESIDENCE_PRIMARY, TEMP_SYNC_GRACE_S, TEMP_TOMBSTONE_S,
+    EVENT_TEMP_CODE, RESIDENCE_PRIMARY, TEMP_SYNC_GRACE_S, TEMP_TOMBSTONE_S,
 )
 from .homewatch import parse_dt as _parse
 from .homecare import clean_label, parse_duration, temp_purge_reason, temp_view, temp_window
@@ -41,7 +41,8 @@ def _error(key: str, **placeholders: str) -> HomeAssistantError:
 
 
 def records(main: NukiLocationCoordinator) -> dict[str, dict[str, Any]]:
-    return main._stored.setdefault("temp_codes", {})
+    store: dict[str, dict[str, Any]] = main._stored.setdefault("temp_codes", {})
+    return store
 
 
 class _NotVisible(Exception):
@@ -142,8 +143,9 @@ async def async_create(
         raise _error("temp_no_lock")
     auths = {lock: await main.api.async_get_auths(lock) for lock in devices}
     for lock, items in auths.items():
-        if len(keypad_auths(items)) >= KEYPAD_CODE_SOFT_LIMIT:
-            raise _error("temp_limit", count=str(len(keypad_auths(items))), limit=str(KEYPAD_CODE_SOFT_LIMIT))
+        soft = main.code_limits(lock).soft
+        if len(keypad_auths(items)) >= soft:
+            raise _error("temp_limit", count=str(len(keypad_auths(items))), limit=str(soft))
     used: set[Any] = set()
     for items in auths.values():
         used |= used_keypad_codes(items)
@@ -239,10 +241,7 @@ async def _purge_on_locks(main: NukiLocationCoordinator, prop: dict[str, Any] | 
     for lock in main.profile_devices(prop):
         for auth in await main.api.async_get_auths(lock):
             if auth.get("name") == name:
-                await main.api.async_delete_auth(lock, str(auth["id"]))
-                await main.api.async_wait_for_auth(
-                    lock, auth_id=str(auth["id"]), present=False, timeout=AUTH_PROPAGATION_TIMEOUT,
-                    interval=AUTH_PROPAGATION_INTERVAL)
+                clean = await main.async_delete_verified(lock, str(auth["id"])) and clean
                 await asyncio.sleep(API_PAUSE)
         main._stored.setdefault("pending", {}).pop(main._pending_key(lock, name), None)
     return clean

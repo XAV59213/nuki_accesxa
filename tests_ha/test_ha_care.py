@@ -23,7 +23,7 @@ from .test_ha_household import FAMILY, FRIEND, NURSE, _load, home
 from .test_ha_setup import make_entry
 
 PIN_RE = r"\b[1-9]{6}\b"
-SCHEDULE = {d: "17:30" for d in ("mon", "tue", "wed", "thu", "fri", "sat", "sun")}
+SCHEDULE = dict.fromkeys(("mon", "tue", "wed", "thu", "fri", "sat", "sun"), "17:30")
 
 
 def main_of(entry):

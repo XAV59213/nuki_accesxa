@@ -190,7 +190,8 @@
           "door_open_minutes": "Melden wanneer de deur open staat sinds (minuten)",
           "enable_opener_actions": "Opener-acties toestaan (Ring to Open, continue modus, elektrische deuropener)",
           "webhook_enabled": "Realtime via Nuki-webhooks (Nuki Advanced API vereist)",
-          "webhook_secret": "Webhook-geheim (handmatige modus, optioneel)"
+          "webhook_secret": "Webhook-geheim (handmatige modus, optioneel)",
+          "missing_syncs_before_delete": "Synchronisaties zonder de reservering voordat een code wordt verwijderd"
         },
         "description": "De intervallen respecteren de snelheidslimieten van Nuki (backoff bij HTTP 429). De slotentiteit staat standaard uit: je slot wordt mogelijk al via Matter aangestuurd.",
         "data_description": {
@@ -203,7 +204,8 @@
           "door_open_minutes": "Activeert nuki_accesxa_door_left_open één keer per open periode na zoveel minuten (standaard 5). Zolang de deur open staat, wordt het opvragen versneld naar het aankomstinterval. De ongebruikelijke toestand «deur open terwijl het slot vergrendeld is» activeert direct nuki_accesxa_door_locked_open.",
           "enable_opener_actions": "Standaard uit. Maakt schakelaars en een knop aan voor Openers en staat de actie opener_action toe.",
           "webhook_enabled": "Standaard uit. Voor het registreren van een decentrale webhook is een Nuki Advanced API-integratie nodig (OAuth-scope webhook.decentral): een gewoon API-token wordt geweigerd en de integratie blijft opvragen. Gebruikt Nabu Casa (cloudhook) als die actief is, anders de externe HTTPS-URL.",
-          "webhook_secret": "Alleen als je webhook buiten deze integratie is geregistreerd: plak het geheim dat Nuki heeft teruggegeven. Berichten worden altijd gecontroleerd (HMAC-SHA256)."
+          "webhook_secret": "Alleen als je webhook buiten deze integratie is geregistreerd: plak het geheim dat Nuki heeft teruggegeven. Berichten worden altijd gecontroleerd (HMAC-SHA256).",
+          "missing_syncs_before_delete": "Verdwijnt een reservering uit de agendafeed (storing bij Airbnb/Booking, lege of afgekapte feed), dan wordt de code pas verwijderd na zoveel opeenvolgende geslaagde synchronisaties zonder die reservering (standaard 3). Een verblijf dat begonnen is of binnen 24 uur begint, wordt daarom nooit verwijderd: in plaats daarvan verschijnt een probleem bij Reparaties."
         }
       },
       "add_property_form": {
@@ -1625,7 +1627,7 @@
     },
     "code_limit_near": {
       "title": "Limiet van Keypad-codes komt dichterbij ({property})",
-      "description": "Het slot …{lock} bevat {count}/{limit} Keypad-codes. Nuki weigert nieuwe codes bij 200: verwijder codes die je niet meer gebruikt voordat nieuwe verblijven worden geblokkeerd."
+      "description": "Het slot …{lock} bevat {count}/{limit} Keypad-codes. Nuki weigert nieuwe codes bij {limit}: verwijder codes die je niet meer gebruikt voordat nieuwe verblijven worden geblokkeerd."
     },
     "invalid_code": {
       "title": "Geweigerde Keypad-pogingen op slot …{lock}",
@@ -1658,6 +1660,14 @@
     "temp_code_not_synced": {
       "title": "Tijdelijke code ontbreekt bij Nuki — {property}",
       "description": "Een tijdelijke code die in Home Assistant wordt getoond, bestaat niet op het Nuki-slot (aanmaken mislukt of de code is in de Nuki-app verwijderd). Hij opent de deur niet. Open de kaart om het opnieuw te proberen of hem te verwijderen."
+    },
+    "reservation_missing_active": {
+      "title": "Reservering verdwenen uit de agenda tijdens een verblijf ({property})",
+      "description": "{count} code(s) waarvan de reservering uit de agendafeed is verdwenen, horen bij een verblijf dat begonnen is of binnen 24 uur begint: {codes}. Ze zijn behouden (nooit verwijderd alleen omdat de reservering verdween) en verlopen op het geplande einde. Is de annulering echt, verwijder de code dan via het tabblad Autorisaties van de kaart of met de actie delete_authorization."
+    },
+    "delete_not_applied": {
+      "title": "Verwijderen van code niet toegepast door Nuki ({property})",
+      "description": "Op het slot …{lock} staan {count} autorisatie(s) nog in de lijst na {attempts} verwijderpogingen (Nuki antwoordde 204 maar hield ze). De integratie probeert het opnieuw met oplopende tussenpozen (tot 24 u) en dit probleem verdwijnt zodra Nuki ze heeft verwijderd. Duurt het voort, start dan de actie sync_lock of controleer de Nuki-app."
     }
   },
   "exceptions": {

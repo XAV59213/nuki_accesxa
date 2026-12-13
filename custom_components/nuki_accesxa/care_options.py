@@ -313,7 +313,7 @@ def welcome_schema(d: dict[str, Any]) -> vol.Schema:
 
 def welcome_unknown_fields(template: str) -> list[str]:
     """Marqueurs ``{…}`` du modèle qui ne sont pas reconnus (faute de frappe) : la saisie est refusée."""
-    return render(template, {k: "" for k in FIELDS})[1]
+    return render(template, dict.fromkeys(FIELDS, ""))[1]
 
 
 def welcome_to_prop(user_input: dict[str, Any]) -> dict[str, Any]:

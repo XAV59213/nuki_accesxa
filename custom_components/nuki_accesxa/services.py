@@ -30,7 +30,7 @@ from .authz import (
 )
 from .codes import generate_code
 from .const import (
-    AUTH_PROPAGATION_INTERVAL, AUTH_PROPAGATION_TIMEOUT, DOMAIN, KEYPAD_CODE_LIMIT, RESIDENCE_PRIMARY,
+    AUTH_PROPAGATION_INTERVAL, AUTH_PROPAGATION_TIMEOUT, DOMAIN, RESIDENCE_PRIMARY,
     SERVICE_CLEANUP, SERVICE_CREATE_CODE, SERVICE_DELETE_AUTH, SERVICE_GET_CODE, SERVICE_GET_LOG,
     SERVICE_LIST_AUTHS, SERVICE_LOCK_ACTION, SERVICE_REFRESH, SERVICE_REGENERATE, SERVICE_SET_CONFIG,
     SERVICE_SYNC, SERVICE_UPDATE_AUTH, SERVICE_ACCESS_INFO, SERVICE_CREATE_PROFILE, SERVICE_UPDATE_PROFILE,
@@ -355,8 +355,9 @@ def async_setup_services(hass: HomeAssistant) -> None:
         except AuthzError as err:
             raise _error("invalid_input", reason=str(err)) from err
         auths = await _guard(hass, entry, main.api.async_get_auths(lock_id))
-        if len(keypad_auths(auths)) >= KEYPAD_CODE_LIMIT:
-            raise _error("code_limit_reached", limit=str(KEYPAD_CODE_LIMIT))
+        limit = main.code_limits(str(lock_id)).limit
+        if len(keypad_auths(auths)) >= limit:
+            raise _error("code_limit_reached", limit=str(limit))
         used = used_keypad_codes(auths)
         code = d.get("code")
         if code is not None and str(code) in {str(c) for c in used}:

@@ -41,12 +41,15 @@ def build_status(
     lock_rows = []
     worst = "ok"
     for lock in locks:
-        level = codes_level(int(lock.get("codes", 0)))
+        limit = int(lock.get("limit") or KEYPAD_CODE_LIMIT)
+        soft = int(lock.get("soft_limit") or KEYPAD_CODE_SOFT_LIMIT)
+        warn = int(lock.get("warn") or KEYPAD_CODE_WARN)
+        level = codes_level(int(lock.get("codes", 0)), warn=warn, soft=soft)
         if level == "blocked":
             worst = "blocked"
         elif level == "near" and worst == "ok":
             worst = "near"
-        lock_rows.append({**lock, "level": level, "limit": KEYPAD_CODE_LIMIT, "soft_limit": KEYPAD_CODE_SOFT_LIMIT})
+        lock_rows.append({**lock, "level": level, "limit": limit, "soft_limit": soft})
     stale = False
     if last_sync_main is not None:
         stale = (now - last_sync_main).total_seconds() > max(3 * interval_main_s, 600)

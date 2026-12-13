@@ -626,7 +626,7 @@ authorization concerned (`actor_name`, empty for a non-administrator).
 | `switch` *\<profile\>* | profile | enable / suspend |
 | `switch` Auto-lock when everyone is away; `switch` Vacation mode | **primary home** | one pair per home (see *Primary home features*) |
 | `binary_sensor` *\<child\>* home today; `sensor` *\<child\>* last return; `sensor` Temporary codes | **primary home** | children's return and number of active temporary codes (never a code) |
-| `sensor` Keypad codes | property / lock | number of codes used (limit 200) |
+| `sensor` Keypad codes | property / lock | number of codes used (limit 200, or 100 on Smart Lock 1.0 / 2.0 and Opener) |
 | `sensor` Authorizations (total); App accounts, Keypad codes (all), Fingerprints, Remotes, NFC badges | lock | count per category; the `items` attribute lists each authorization (type, origin, state, last use, schedule, fingerprint count) — **never the code** |
 | `sensor` Existing access *\<label\>* | lock | **imported profile**: a Keypad code (with fingerprints), an app account or an NFC badge already at Nuki; state `active`, `disabled`, `scheduled`, `expired`; attributes: fingerprints, schedule, last passage, adopted profile type / person — **never the code** |
 | `sensor` Remote *\<label\>* | lock | last use of a Fob; attributes: enabled, number of openings, linked profile (local link) |
@@ -851,7 +851,16 @@ event per visit with a simple title. Then, in *Options → Add an access profile
 During a vacation, vacation mode can suspend the other accesses while keeping these (the "keep active" list). A **Keypad without NFC** works too: the integration only creates
 Keypad codes (type 13), available on the Keypad, Keypad 2 and Keypad 2 NFC; only fingerprints are reserved to the Keypad 2.
 
-**How many codes?** The Keypad accepts 200 codes; the integration stops at **190** to keep a margin.
+**How many codes?** On a Smart Lock 3.0, 4th or 5th generation, the Keypad accepts 200 codes; the integration stops at **190**
+to keep a margin (warning at 180). On a Smart Lock 1.0 / 2.0 and on the Opener, Nuki's limit is **100** codes: stop at **95**,
+warning at 90. The limit is picked lock by lock from the device type reported by Nuki
+([source: Nuki help, “Maximum number of users” table](https://help.nuki.io/hc/en-001/articles/5543038254353)).
+
+**What if Airbnb or Booking returns an empty calendar?** A guest code is only deleted once its reservation has been missing for
+**3 successful syncs in a row** (adjustable from 1 to 10 in *Configure → Settings*). A stay **in progress or starting within
+24 h** is never deleted for that reason alone: a “Reservation missing from the calendar during a stay” repair appears and the code expires on its own
+at the planned date. If Nuki accepts a deletion without applying it, the integration checks on the next cycle, retries with a
+growing delay (15 min, 30 min… up to 24 h) and opens a repair after 3 failures.
 
 **Why does the code not appear right away?** The Nuki API is asynchronous: a created code becomes visible about 15 to 20 s
 later. The integration waits and avoids duplicates.

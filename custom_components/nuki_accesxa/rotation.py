@@ -17,6 +17,10 @@ from .ical import Reservation
 AUTH_TYPE_KEYPAD_CODE = 13
 KEYPAD_CODE_SOFT_LIMIT = 190
 _DATE_TOLERANCE = timedelta(minutes=2)
+# Réservation disparue du flux : nombre de synchronisations réussies consécutives avant suppression du code
+MISSING_SYNCS_DEFAULT = 3
+# Séjour en cours ou qui commence dans moins de 24 h : jamais supprimé sur une simple disparition
+IMMINENT_PROTECTION = timedelta(hours=24)
 
 
 @dataclass(frozen=True, slots=True)
@@ -134,9 +138,10 @@ def build_plan(
     existing: dict[str, dict[str, Any]] = {}
     deleted_ids: set[str] = set()
     for auth in kp:
-        key = parse_managed_name(s.prefix, auth.get("name"))
-        if key is None:
+        parsed = parse_managed_name(s.prefix, auth.get("name"))
+        if parsed is None:
             continue  # code non géré : on n'y touche jamais
+        key = parsed
         auth_id = str(auth.get("id"))
         if key in existing:  # doublon : on supprime le surplus
             plan.deletes.append(Delete(auth_id, key, "orphan"))
@@ -157,21 +162,21 @@ def build_plan(
             plan.deletes.append(Delete(auth_id, key, reason))
             deleted_ids.add(auth_id)
 
-    for key, (res, frm, until) in desired.items():
-        auth = existing.get(key)
-        if auth is None:
+    for key, (_res, frm, until) in desired.items():
+        current = existing.get(key)
+        if current is None:
             continue
-        cur_from = parse_nuki_date(auth.get("allowedFromDate"))
-        cur_until = parse_nuki_date(auth.get("allowedUntilDate"))
+        cur_from = parse_nuki_date(current.get("allowedFromDate"))
+        cur_until = parse_nuki_date(current.get("allowedUntilDate"))
         if (
             cur_from is None or cur_until is None
             or abs(cur_from - frm) > _DATE_TOLERANCE
             or abs(cur_until - until) > _DATE_TOLERANCE
         ):
-            plan.updates.append(Update(str(auth.get("id")), key, frm, until))
+            plan.updates.append(Update(str(current.get("id")), key, frm, until))
 
     count = len(kp) - len(deleted_ids)
-    for key, (res, frm, until) in sorted(desired.items(), key=lambda kv: kv[1][0].start):
+    for key, (_res, frm, until) in sorted(desired.items(), key=lambda kv: kv[1][0].start):
         if key in existing:
             continue
         if count >= s.soft_limit:
@@ -205,3 +210,70 @@ def limit_destructive(
         plan.deletes = [d for d in plan.deletes if d.reason == "ended"]
         return True
     return False
+
+
+@dataclass(slots=True)
+class MissingHold:
+    """Résultat du garde-fou « réservation disparue » pour une serrure."""
+
+    held: list[Delete] = field(default_factory=list)  # disparition pas encore confirmée (compteur < seuil)
+    protected: list[Delete] = field(default_factory=list)  # séjour en cours / imminent : jamais supprimé, problème levé
+
+
+def hold_missing(
+    plan: Plan,
+    auths: list[dict[str, Any]],
+    now: datetime,
+    counters: dict[str, int],
+    *,
+    threshold: int = MISSING_SYNCS_DEFAULT,
+    imminent: timedelta = IMMINENT_PROTECTION,
+    force: bool = False,
+) -> MissingHold:
+    """Garde-fou « flux iCal vide ou tronqué » (modifie ``plan`` et ``counters`` en place).
+
+    Seules les suppressions ``cancelled`` (code encore valable dont la réservation a disparu du flux)
+    sont concernées ; ``ended`` et ``orphan`` (fenêtre déjà terminée, doublon) passent telles quelles.
+
+    - ``counters`` : id d'autorisation -> nombre de synchronisations réussies consécutives où la
+      réservation manquait. Une réservation qui réapparaît remet son compteur à zéro (entrée retirée).
+    - Code dont la fenêtre a commencé ou commence avant ``now + imminent`` : jamais supprimé ici
+      (``protected``) ; le code expire seul à la fin prévue, ou l'utilisateur le supprime.
+    - Sinon la suppression n'a lieu qu'à partir de ``threshold`` disparitions consécutives
+      (``force`` = action explicite ``cleanup_orphans`` : seuil ignoré, protection maintenue).
+    """
+    by_id = {str(a.get("id")): a for a in auths}
+    seen: set[str] = set()
+    keep: list[Delete] = []
+    out = MissingHold()
+    for d in plan.deletes:
+        if d.reason != "cancelled":
+            keep.append(d)
+            continue
+        seen.add(d.auth_id)
+        count = counters.get(d.auth_id, 0) + 1
+        counters[d.auth_id] = count
+        start = parse_nuki_date(by_id.get(d.auth_id, {}).get("allowedFromDate"))
+        if start is None or start <= now + imminent:
+            out.protected.append(d)
+        elif force or count >= max(1, threshold):
+            keep.append(d)
+        else:
+            out.held.append(d)
+    for auth_id in [k for k in counters if k not in seen]:
+        counters.pop(auth_id, None)
+    plan.deletes = keep
+    return out
+
+
+def rebalance_creates(plan: Plan, kept: int, soft_limit: int) -> None:
+    """Après des suppressions retenues (``kept`` codes qui restent), respecte encore ``soft_limit``.
+
+    Les créations les plus lointaines passent en ``blocked_by_guard`` si la place manque.
+    """
+    if kept <= 0:
+        return
+    plan.keypad_count_after += kept
+    while plan.creates and plan.keypad_count_after > soft_limit:
+        plan.blocked_by_guard.append(plan.creates.pop().key)
+        plan.keypad_count_after -= 1

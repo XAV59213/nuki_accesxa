@@ -173,7 +173,7 @@ class LogCursor:
     ids: list[str] = field(default_factory=list)
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any] | None) -> "LogCursor":
+    def from_dict(cls, data: dict[str, Any] | None) -> LogCursor:
         data = data or {}
         return cls(date=data.get("date"), ids=list(data.get("ids", []))[-SEEN_IDS_MAX:])
 

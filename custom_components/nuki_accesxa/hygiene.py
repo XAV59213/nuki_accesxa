@@ -6,7 +6,8 @@ Module pur (sans Home Assistant) pour rester testable.
 from __future__ import annotations
 
 import re
-from typing import Any, Iterable
+from typing import Any
+from collections.abc import Iterable
 
 # Identifiants uniques des entités liées à un logement : ``<id_logement>_<suffixe>``.
 _PROPERTY_UID = re.compile(

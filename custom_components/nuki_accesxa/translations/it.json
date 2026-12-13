@@ -190,7 +190,8 @@
           "door_open_minutes": "Avvisa quando la porta resta aperta per (minuti)",
           "enable_opener_actions": "Consenti le azioni Opener (Ring to Open, modalità continua, serratura elettrica)",
           "webhook_enabled": "Tempo reale tramite webhook Nuki (richiede Nuki Advanced API)",
-          "webhook_secret": "Segreto del webhook (modalità manuale, facoltativo)"
+          "webhook_secret": "Segreto del webhook (modalità manuale, facoltativo)",
+          "missing_syncs_before_delete": "Sincronizzazioni senza la prenotazione prima di eliminare un codice"
         },
         "description": "Gli intervalli rispettano i limiti di frequenza di Nuki (backoff su HTTP 429). L'entità serratura è disattivata per impostazione predefinita: la tua serratura potrebbe già essere gestita tramite Matter.",
         "data_description": {
@@ -203,7 +204,8 @@
           "door_open_minutes": "Genera nuki_accesxa_door_left_open una volta per periodo di apertura dopo questo numero di minuti (predefinito 5). L'interrogazione accelera all'intervallo di arrivo finché la porta è aperta. Lo stato insolito «porta aperta con la serratura bloccata» genera subito nuki_accesxa_door_locked_open.",
           "enable_opener_actions": "Disattivato per impostazione predefinita. Crea interruttori e un pulsante per gli Opener e consente l'azione opener_action.",
           "webhook_enabled": "Disattivato per impostazione predefinita. La registrazione di un webhook decentralizzato richiede un'integrazione Nuki Advanced API (scope OAuth webhook.decentral): un semplice token API viene rifiutato e l'integrazione continua con il polling. Usa Nabu Casa (cloudhook) se attivo, altrimenti l'URL HTTPS esterno.",
-          "webhook_secret": "Solo se il tuo webhook è stato registrato al di fuori di questa integrazione: incolla il segreto restituito da Nuki. I messaggi vengono sempre verificati (HMAC-SHA256)."
+          "webhook_secret": "Solo se il tuo webhook è stato registrato al di fuori di questa integrazione: incolla il segreto restituito da Nuki. I messaggi vengono sempre verificati (HMAC-SHA256).",
+          "missing_syncs_before_delete": "Quando una prenotazione scompare dal feed del calendario (guasto Airbnb/Booking, feed vuoto o troncato), il suo codice viene eliminato solo dopo questo numero di sincronizzazioni riuscite consecutive senza di essa (3 per impostazione predefinita). Un soggiorno iniziato o che inizia entro 24 ore non viene mai eliminato per questo motivo: viene invece segnalato un problema in Riparazioni."
         }
       },
       "add_property_form": {
@@ -1625,7 +1627,7 @@
     },
     "code_limit_near": {
       "title": "Limite dei codici Keypad in avvicinamento ({property})",
-      "description": "La serratura …{lock} contiene {count}/{limit} codici Keypad. Nuki rifiuta i nuovi codici a 200: elimina i codici che non usi più prima che i nuovi soggiorni vengano bloccati."
+      "description": "La serratura …{lock} contiene {count}/{limit} codici Keypad. Nuki rifiuta i nuovi codici a {limit}: elimina i codici che non usi più prima che i nuovi soggiorni vengano bloccati."
     },
     "invalid_code": {
       "title": "Tentativi Keypad rifiutati sulla serratura …{lock}",
@@ -1658,6 +1660,14 @@
     "temp_code_not_synced": {
       "title": "Codice temporaneo mancante su Nuki — {property}",
       "description": "Un codice temporaneo mostrato in Home Assistant non esiste sulla serratura Nuki (creazione non riuscita o codice rimosso nell'app Nuki). Non apre la porta. Apri la scheda per riprovare o eliminarlo."
+    },
+    "reservation_missing_active": {
+      "title": "Prenotazione scomparsa dal calendario durante un soggiorno ({property})",
+      "description": "{count} codice/i la cui prenotazione è scomparsa dal feed del calendario riguardano un soggiorno iniziato o che inizia entro 24 ore: {codes}. Sono stati mantenuti (mai eliminati per la sola scomparsa) e scadranno alla fine prevista. Se la cancellazione è reale, elimina il codice dalla scheda Autorizzazioni della card o con l'azione delete_authorization."
+    },
+    "delete_not_applied": {
+      "title": "Eliminazione del codice non applicata da Nuki ({property})",
+      "description": "Sulla serratura …{lock}, {count} autorizzazione/i risultano ancora elencate dopo {attempts} tentativi di eliminazione (Nuki ha risposto 204 ma le ha mantenute). L'integrazione riprova con intervalli crescenti (fino a 24 h) e questo problema scompare non appena Nuki le ha rimosse. Se persiste, esegui l'azione sync_lock o controlla l'app Nuki."
     }
   },
   "exceptions": {

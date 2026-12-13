@@ -33,8 +33,8 @@ local fake server (`tests/test_api*.py`).
 | `GET /smartlock/{id}/auth` | ✅ | sync cycle (guest codes and profiles), `list_authorizations`, *Authorizations* tab, per-category sensors, detection of a **new authorization outside the integration** (`nuki_accesxa_unmanaged_auth_created`, identifiers remembered, no alert on the first cycle). Fields read: `id`, `type`, `name`, `enabled`, `remoteAllowed`, `lockCount`, `lastActiveDate`, `creationDate`, `allowedFromDate`, `allowedUntilDate`, `allowedWeekDays`, `allowedFromTime`, `allowedUntilTime`, `accountUserId`, `fingerprints` (the `code` is never exposed) |
 | `GET /smartlock/{id}/auth/{id}` | ⛔ | the list is enough |
 | `PUT /smartlock/{id}/auth` | ✅ | creation of Keypad codes (type 13): guests, profiles, `create_keypad_code`, temporary codes, **cleaning codes** (0.13). The body sends `remoteAllowed: false` (a Keypad code never needs remote opening). The call is **asynchronous** (204, the authorization shows up after ~16 s): the integration re-reads `GET …/auth` before declaring a code created and rolls back otherwise |
-| `POST /smartlock/{id}/auth/{id}` | ✅ | update: dates, times, days, `enabled` (suspension), `update_authorization` |
-| `DELETE /smartlock/{id}/auth/{id}` | ✅ | deletion (departure, expiry, orphans), `delete_authorization` |
+| `POST /smartlock/{id}/auth/{id}` | ✅ | update: dates, times, days, `enabled` (suspension), `update_authorization`. **Always a full body** (Nuki recommendation of 1 June 2026): `allowedFromDate`, `allowedUntilDate`, `allowedWeekDays`, `allowedFromTime`, `allowedUntilTime` plus `name`, `enabled`, `remoteAllowed`, taken from the current authorization (re-read if needed); the `code` is never sent back unless a change is requested; authorization not found → no write |
+| `DELETE /smartlock/{id}/auth/{id}` | ✅ | deletion (departure, expiry, orphans), `delete_authorization`. **Verified**: Nuki may answer 204 without applying the deletion; the integration re-reads the list, keeps a failure counter (retry after 15 min, 30 min… at most 24 h, stored in `.storage`) and opens the “Code deletion not applied by Nuki” repair after 3 failures, cleared as soon as the authorization is gone |
 | `GET /smartlock/auth/paged` | 🔧 | `async_get_auths_paged` method |
 | `GET/PUT/POST/DELETE /smartlock/auth` (multi-lock) | ⛔ | one write per lock is enough and more readable |
 | `PUT /smartlock/auth/advanced`, `POST …/auth/advanced/sharedkey` | ⛔ | shared keys: out of scope |
@@ -62,7 +62,7 @@ Constraints observed and taken into account:
   (observed 11.4 s: absent; 16.5 s: present); after `DELETE`, it is gone within ≈ 2 s. The integration waits with
   `async_wait_for_auth` and tracks pending creations so it never creates a duplicate.
 - Authorization identifier to use: the string field `id` (24 hex), not the integer `authId`.
-- Codes: 6 digits 1–9, not starting with `12`, ≤ 200 per lock (software threshold 190).
+- Codes: 6 digits 1–9, not starting with `12`. Per-device limit from the `type` field of `GET /smartlock`: **200** on Smart Lock 3.0 / 4th / 5th generation (`type` 3, 4 and 5, software threshold 190, warning 180), **100** on Smart Lock 1.0 / 2.0 (`type` 0) and Opener (`type` 2) (threshold 95, warning 90); unknown type → 200. Source: [Nuki help, “Add & manage Keypad entry codes & fingerprints”, “Maximum number of users” table](https://help.nuki.io/hc/en-001/articles/5543038254353).
 - `allowedWeekDays`: bitmask (Monday 64 … Sunday 1); `allowedFromTime` / `allowedUntilTime` in minutes since midnight.
 
 ### Door sensor

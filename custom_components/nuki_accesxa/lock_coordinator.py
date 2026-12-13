@@ -20,9 +20,9 @@ from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 try:  # HA ≥ 2026.12 : journalisé en info (appareil injoignable) plutôt qu'en erreur
-    from homeassistant.helpers.update_coordinator import UpdateFailedUnreachable
+    from homeassistant.helpers.update_coordinator import UpdateFailedUnreachable  # type: ignore[attr-defined,unused-ignore]
 except ImportError:  # pragma: no cover - versions antérieures
-    UpdateFailedUnreachable = UpdateFailed  # type: ignore[misc,assignment]
+    UpdateFailedUnreachable = UpdateFailed  # type: ignore[misc,assignment,unused-ignore]
 from homeassistant.util import dt as dt_util
 
 from .activity import (
@@ -211,7 +211,8 @@ class NukiLockCoordinator(DataUpdateCoordinator[dict[str, LockState]]):
             await self.main.async_set_cursor(lock_id, cursor.as_dict())
             return
         now = dt_util.utcnow()
-        live, historical = [], []
+        live: list[ActivityEvent] = []
+        historical: list[ActivityEvent] = []
         for ev in events:
             # Premier cycle après un (re)démarrage : on n'assourdit pas une entrée encore assez récente pour une photo.
             (live if (not bootstrap or now - ev.date <= entries_ha.PHOTO_MAX_AGE) else historical).append(ev)

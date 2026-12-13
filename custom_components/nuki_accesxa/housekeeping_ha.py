@@ -15,12 +15,12 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 
-from .api import NukiApiError
+from .api import NukiApiError, find_auth
 from .codes import generate_code, managed_name, parse_managed
 from .const import (
     API_PAUSE, AUTH_PROPAGATION_INTERVAL, AUTH_PROPAGATION_TIMEOUT, CLEANER_CHANGES_MAX, CLEANER_CHANGES_WINDOW,
-    CLEANER_RETRY_SECONDS, CONF_LOCKS, CONF_PROP_ID, CONF_PROP_NAME, CONF_TURNOVER, DOMAIN, EVENT_CLEANER, KEYPAD_CODE_LIMIT,
-    KEYPAD_CODE_SOFT_LIMIT, RESIDENCE_RENTAL,
+    CLEANER_RETRY_SECONDS, CONF_LOCKS, CONF_PROP_ID, CONF_PROP_NAME, CONF_TURNOVER, DOMAIN, EVENT_CLEANER,
+    RESIDENCE_RENTAL,
 )
 from .housekeeping import (
     KIND, CleanerSettings, CleanWindow, apply_budget, guard_mass_delete, parse_settings, plan_cleaner,
@@ -44,7 +44,8 @@ def settings_of(prop: dict[str, Any]) -> CleanerSettings:
 
 
 def _store(main: NukiLocationCoordinator, pid: str) -> dict[str, Any]:
-    return main._stored.setdefault("cleaner", {}).setdefault(pid, {"skipped": {}})
+    store: dict[str, Any] = main._stored.setdefault("cleaner", {}).setdefault(pid, {"skipped": {}})
+    return store
 
 
 def skipped_stays(main: NukiLocationCoordinator, pid: str) -> set[str]:
@@ -175,7 +176,7 @@ async def async_sync(
             continue
         plan = plan_cleaner(
             now, pid, list(state.reservations), auths, s, prefix=main.prefix, skipped=skipped_stays(main, pid),
-            foreign=foreign_keys(main, prop), soft_limit=KEYPAD_CODE_SOFT_LIMIT, count=len(keypad_auths(auths)))
+            foreign=foreign_keys(main, prop), soft_limit=main.code_limits(lock).soft, count=len(keypad_auths(auths)))
         pending = main._stored.setdefault("pending", {})
         plan.creates = [c for c in plan.creates if main._pending_key(lock, c.name) not in pending]
         if main._only_deletes:
@@ -189,7 +190,7 @@ async def async_sync(
         state.pending_guard += len(plan.blocked_by_guard)
         if plan.blocked_by_guard:
             main._raise_issue(f"limit_{lock}", "code_limit",
-                              {"property": state.name, "count": str(len(keypad_auths(auths))), "limit": str(KEYPAD_CODE_LIMIT)})
+                              {"property": state.name, "lock": lock[-4:], "count": str(len(keypad_auths(auths))), "limit": str(main.code_limits(lock).limit)})
         if plan.deferred or plan.blocked_by_guard:
             if s.notify and not main._stored.setdefault("cleaner_blocked_notified", {}).get(pid):
                 main._stored["cleaner_blocked_notified"][pid] = now.isoformat()
@@ -198,7 +199,7 @@ async def async_sync(
             main._stored.setdefault("cleaner_blocked_notified", {}).pop(pid, None)
         if not (plan.creates or plan.updates or plan.deletes):
             continue
-        await _execute(main, lock, prop, state, plan, used, s)
+        await _execute(main, lock, prop, state, plan, used, s, auths)
         await asyncio.sleep(API_PAUSE)
         auths_by_lock[lock] = await main.api.async_get_auths(lock)
         state.keypad_counts[lock] = len(keypad_auths(auths_by_lock[lock]))
@@ -206,15 +207,16 @@ async def async_sync(
 
 async def _execute(
     main: NukiLocationCoordinator, lock: str, prop: dict[str, Any], state: Any, plan: Any, used: set[Any], s: CleanerSettings,
+    auths: list[dict[str, Any]] | None = None,
 ) -> None:
     pid = prop[CONF_PROP_ID]
     tz = dt_util.get_default_time_zone()
     stay_by_key = {w.key: w for w in windows(pid, list(state.reservations), s)}
     for d in plan.deletes:
-        await main.api.async_delete_auth(lock, d.auth_id)
+        deleted = await main.async_delete_verified(lock, d.auth_id)
         main._cleaner_changes.append(dt_util.utcnow())
-        await main.api.async_wait_for_auth(
-            lock, auth_id=d.auth_id, present=False, timeout=AUTH_PROPAGATION_TIMEOUT, interval=AUTH_PROPAGATION_INTERVAL)
+        if not deleted:
+            continue  # toujours listée chez Nuki : nouvel essai plus tard (backoff), aucun événement « supprimé »
         if d.key:
             main._stored["codes"].pop(f"{pid}:{d.key}", None)
             main._stored.setdefault("pending", {}).pop(main._pending_key(lock, managed_name(main.prefix, d.key, KIND)), None)
@@ -224,7 +226,8 @@ async def _execute(
         await asyncio.sleep(API_PAUSE)
     for u in plan.updates:
         await main.api.async_update_auth_dates(
-            lock, u.auth_id, allowed_from=to_nuki_date(u.allowed_from), allowed_until=to_nuki_date(u.allowed_until))
+            lock, u.auth_id, allowed_from=to_nuki_date(u.allowed_from), allowed_until=to_nuki_date(u.allowed_until),
+            current=find_auth(auths or [], auth_id=u.auth_id))
         main._cleaner_changes.append(dt_util.utcnow())
         _event(main, prop, "updated", stay_key=getattr(stay_by_key.get(u.key), "stay_key", None),
                valid_from=u.allowed_from.isoformat(), valid_until=u.allowed_until.isoformat())

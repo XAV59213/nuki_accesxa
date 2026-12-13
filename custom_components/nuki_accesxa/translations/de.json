@@ -190,7 +190,8 @@
           "door_open_minutes": "Alarm, wenn die Tür geöffnet bleibt für (Minuten)",
           "enable_opener_actions": "Opener-Aktionen erlauben (Ring to Open, Dauermodus, Türöffner)",
           "webhook_enabled": "Echtzeit über Nuki-Webhooks (Nuki Advanced API erforderlich)",
-          "webhook_secret": "Webhook-Geheimnis (manueller Modus, optional)"
+          "webhook_secret": "Webhook-Geheimnis (manueller Modus, optional)",
+          "missing_syncs_before_delete": "Synchronisierungen ohne Reservierung vor dem Löschen eines Codes"
         },
         "description": "Die Intervalle beachten die Ratenbegrenzungen von Nuki (Backoff bei HTTP 429). Die Schloss-Entität ist standardmäßig deaktiviert: Dein Schloss wird möglicherweise bereits über Matter gesteuert.",
         "data_description": {
@@ -203,7 +204,8 @@
           "door_open_minutes": "Löst nuki_accesxa_door_left_open einmal pro Öffnungsphase aus, nachdem so viele Minuten vergangen sind (Standard 5). Solange die Tür offen ist, wird die Abfrage auf das Ankunftsintervall beschleunigt. Der ungewöhnliche Zustand „Tür offen, während das Schloss verriegelt ist“ löst sofort nuki_accesxa_door_locked_open aus.",
           "enable_opener_actions": "Standardmäßig aus. Erstellt Schalter und eine Schaltfläche für Opener und erlaubt die Aktion opener_action.",
           "webhook_enabled": "Standardmäßig aus. Für die Registrierung eines dezentralen Webhooks ist eine Nuki-Advanced-API-Integration nötig (OAuth-Scope webhook.decentral): Ein einfaches API-Token wird abgelehnt und die Integration fragt weiter per Polling ab. Verwendet Nabu Casa (Cloudhook), falls aktiv, andernfalls die externe HTTPS-URL.",
-          "webhook_secret": "Nur wenn dein Webhook außerhalb dieser Integration registriert wurde: Füge das von Nuki zurückgegebene Geheimnis ein. Nachrichten werden immer geprüft (HMAC-SHA256)."
+          "webhook_secret": "Nur wenn dein Webhook außerhalb dieser Integration registriert wurde: Füge das von Nuki zurückgegebene Geheimnis ein. Nachrichten werden immer geprüft (HMAC-SHA256).",
+          "missing_syncs_before_delete": "Verschwindet eine Reservierung aus dem Kalender-Feed (Störung bei Airbnb/Booking, leerer oder abgeschnittener Feed), wird ihr Code erst nach so vielen aufeinanderfolgenden erfolgreichen Synchronisierungen ohne sie gelöscht (Standard 3). Ein Aufenthalt, der begonnen hat oder innerhalb von 24 Stunden beginnt, wird aus diesem Grund nie gelöscht: Stattdessen erscheint ein Problem unter Reparaturen."
         }
       },
       "add_property_form": {
@@ -1625,7 +1627,7 @@
     },
     "code_limit_near": {
       "title": "Limit der Keypad-Codes rückt näher ({property})",
-      "description": "Das Schloss …{lock} enthält {count}/{limit} Keypad-Codes. Nuki lehnt neue Codes ab 200 ab: Lösche nicht mehr benötigte Codes, bevor neue Aufenthalte blockiert werden."
+      "description": "Das Schloss …{lock} enthält {count}/{limit} Keypad-Codes. Nuki lehnt neue Codes ab {limit} ab: Lösche nicht mehr benötigte Codes, bevor neue Aufenthalte blockiert werden."
     },
     "invalid_code": {
       "title": "Abgelehnte Keypad-Eingaben am Schloss …{lock}",
@@ -1658,6 +1660,14 @@
     "temp_code_not_synced": {
       "title": "Temporärer Code bei Nuki fehlt — {property}",
       "description": "Ein in Home Assistant angezeigter temporärer Code existiert am Nuki-Schloss nicht (Erstellung fehlgeschlagen oder der Code wurde in der Nuki-App entfernt). Er öffnet die Tür nicht. Öffne die Karte, um es erneut zu versuchen oder ihn zu löschen."
+    },
+    "reservation_missing_active": {
+      "title": "Reservierung während eines Aufenthalts aus dem Kalender verschwunden ({property})",
+      "description": "{count} Code(s), deren Reservierung aus dem Kalender-Feed verschwunden ist, gehören zu einem Aufenthalt, der begonnen hat oder innerhalb von 24 Stunden beginnt: {codes}. Sie wurden behalten (nie allein wegen des Verschwindens gelöscht) und laufen zum geplanten Ende ab. Ist die Stornierung echt, lösche den Code im Tab Berechtigungen der Karte oder mit der Aktion delete_authorization."
+    },
+    "delete_not_applied": {
+      "title": "Löschen eines Codes von Nuki nicht übernommen ({property})",
+      "description": "Am Schloss …{lock} sind {count} Berechtigung(en) nach {attempts} Löschversuchen noch aufgeführt (Nuki antwortete mit 204, hat sie aber behalten). Die Integration versucht es mit wachsenden Abständen (bis 24 h) erneut; dieses Problem verschwindet, sobald Nuki sie entfernt hat. Dauert es an, starte die Aktion sync_lock oder prüfe die Nuki-App."
     }
   },
   "exceptions": {

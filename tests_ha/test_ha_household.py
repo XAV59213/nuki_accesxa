@@ -384,7 +384,7 @@ async def test_primary_mode_exposes_no_rental_entities_or_vocabulary(hass: HomeA
     hass.states.async_set("person.alice", "home", {"friendly_name": "Alice"})
     entry = make_entry([home(profiles=[FAMILY, NURSE])])
     await _load(hass, entry)
-    ent_reg, dev_reg = er.async_get(hass), dr.async_get(hass)
+    ent_reg = er.async_get(hass)
     device = device_by_identifier(hass, (DOMAIN, "maison"), entry)
     assert device.model == ("Maison principale" if language == "fr" else "Primary home")
     names = [device.model]

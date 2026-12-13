@@ -19,7 +19,7 @@ from . import (
     vacation_ha, welcome_ha,
 )
 from .const import (
-    CONF_LOCKS, CONF_PROP_ID, CONF_PROP_NAME, CONF_RETURN_SCHEDULE, CONF_VACATION_KEEP, DOMAIN, KEYPAD_CODE_LIMIT,
+    CONF_LOCKS, CONF_PROP_ID, CONF_PROP_NAME, CONF_RETURN_SCHEDULE, CONF_VACATION_KEEP, DOMAIN,
     PROFILE_HISTORY_MAX, RESIDENCE_PRIMARY, RESIDENCE_RENTAL, TEMP_DURATIONS,
 )
 from .data import NukiConfigEntry
@@ -204,7 +204,7 @@ def ws_overview(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
                 "battery": battery_ha.lock_view(main, lock_id, st.snapshot if st else {}),
                 "auths": ({"total": summary["total"], "by_type": summary["by_type"], "managed": summary["managed"],
                            "by_category": summary["by_category"], "existing": summary["existing"],
-                           "keypad_codes": summary["keypad_codes"], "limit": KEYPAD_CODE_LIMIT} if summary else None),
+                           "keypad_codes": summary["keypad_codes"], "limit": main.code_limits(lock_id).limit} if summary else None),
                 "lock_entity_enabled": bool(entry.options.get("enable_lock_entity")),
                 "opener_actions_enabled": bool(entry.options.get("enable_opener_actions")),
             }
@@ -341,7 +341,7 @@ def ws_authorizations(hass: HomeAssistant, connection: websocket_api.ActiveConne
                 items.append(row)
             out[lock_id] = {
                 "total": summary["total"], "by_category": summary["by_category"], "by_type": summary["by_type"],
-                "managed": summary["managed"], "existing": summary["existing"], "limit": KEYPAD_CODE_LIMIT,
+                "managed": summary["managed"], "existing": summary["existing"], "limit": main.code_limits(lock_id).limit,
                 "items": items, "users": users, "users_error": main.users_error,
             }
     connection.send_result(msg["id"], {"locks": out, "can_manage_existing": manage, "names_visible": names,
@@ -430,7 +430,9 @@ def ws_status(hass: HomeAssistant, connection: websocket_api.ActiveConnection, m
             summaries = [s.auth_summaries[lock_id] for s in (main.data or {}).values() if lock_id in s.auth_summaries]
             total = summaries[0]["keypad_codes"] if summaries else (max(counts) if counts else 0)
             managed = summaries[0]["managed"] if summaries else None
+            lim = main.code_limits(lock_id)
             locks.append({"id": lock_id, "codes": int(total or 0), "managed": managed,
+                          "limit": lim.limit, "soft_limit": lim.soft, "warn": lim.warn,
                           "properties": [p[CONF_PROP_NAME] for p in main.properties_of_lock(lock_id)]})
         errors = [{"property_id": pid, "property_name": st.name, "kind": error_kind(st.last_error)}
                   for pid, st in (main.data or {}).items() if st.last_error]

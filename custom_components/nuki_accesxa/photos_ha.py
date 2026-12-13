@@ -12,7 +12,6 @@ Confidentialité (option désactivée par défaut) :
 
 from __future__ import annotations
 
-import asyncio
 from datetime import datetime, timedelta
 import logging
 from pathlib import Path
@@ -53,7 +52,7 @@ def can_show_image(hass: HomeAssistant, service: str) -> bool:
     return is_companion(hass, service)
 
 
-def photo_warnings(hass: HomeAssistant, main: "NukiLocationCoordinator", prop: dict[str, Any]) -> list[str]:
+def photo_warnings(hass: HomeAssistant, main: NukiLocationCoordinator, prop: dict[str, Any]) -> list[str]:
     """Avertissements à afficher : photo sans caméra, cibles notify incapables d'afficher une image."""
     from .notify_ha import targets_of
     out: list[str] = []
@@ -128,7 +127,7 @@ async def _from_frigate(hass: HomeAssistant, camera_entity: str) -> bytes | None
             continue
         try:
             got = await image.async_get_image(hass, entity_id, timeout=10)
-        except (HomeAssistantError, asyncio.TimeoutError, KeyError):
+        except (TimeoutError, HomeAssistantError, KeyError):
             continue
         if got.content:
             return got.content
@@ -140,7 +139,7 @@ async def _from_camera(hass: HomeAssistant, camera_entity: str) -> bytes | None:
 
     try:
         got = await camera.async_get_image(hass, camera_entity, timeout=10)
-    except (HomeAssistantError, asyncio.TimeoutError):
+    except (TimeoutError, HomeAssistantError):
         return None
     return got.content or None
 
@@ -245,7 +244,7 @@ def _list_names(path: Path) -> list[str]:
 async def async_sweep(main: NukiLocationCoordinator, now: datetime | None = None, *, force: bool = False) -> int:
     """Supprime les photos expirées (selon la durée de leur maison) puis les fichiers orphelins. Retourne le nombre supprimé."""
     now = now or dt_util.utcnow()
-    last = parse_dt((main._stored.get("photo_sweep")))
+    last = parse_dt(main._stored.get("photo_sweep"))
     if not force and last is not None and now - last < SWEEP_EVERY:
         return 0
     main._stored["photo_sweep"] = now.isoformat()

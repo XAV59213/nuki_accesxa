@@ -203,6 +203,16 @@ KEYPAD_CODE_LIMIT: Final = 200
 KEYPAD_CODE_SOFT_LIMIT: Final = 190
 # Problème « limite proche » dans Réparations dès ce nombre de codes Keypad
 KEYPAD_CODE_WARN: Final = 180
+# Limites par appareil (Smart Lock 1.0/2.0 et Opener : 100 codes) : voir keypad_limits.py
+
+# Réservation disparue du flux : synchronisations réussies consécutives avant de supprimer son code (option)
+CONF_MISSING_SYNCS: Final = "missing_syncs_before_delete"
+DEFAULT_MISSING_SYNCS: Final = 3
+# Suppression acceptée (204) mais l'autorisation reste listée chez Nuki : nouvel essai après
+# 15 min, 30 min, 1 h… (plafond 24 h) ; problème dans Réparations à partir du 3e échec
+DELETE_RETRY_BASE_SECONDS: Final = 15 * 60
+DELETE_RETRY_MAX_SECONDS: Final = 24 * 3600
+DELETE_FAILS_FOR_ISSUE: Final = 3
 NUKI_NAME_MAX: Final = 32
 CODE_LENGTH: Final = 6
 

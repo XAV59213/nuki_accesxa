@@ -16,7 +16,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_capture_events, async_mock_service
 
-from custom_components.nuki_accesxa import doorwatch_ha, housekeeping_ha
+from custom_components.nuki_accesxa import housekeeping_ha
 from custom_components.nuki_accesxa.const import DOMAIN
 from custom_components.nuki_accesxa.diagnostics import async_get_config_entry_diagnostics
 

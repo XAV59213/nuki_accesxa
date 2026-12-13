@@ -628,7 +628,7 @@ betreffende autorisatie (`actor_name`, leeg voor iemand die geen beheerder is).
 | `switch` *\<profiel\>* | profiel | inschakelen / onderbreken |
 | `switch` Automatisch vergrendelen wanneer iedereen weg is; `switch` Vakantiemodus | **hoofdwoning** | één paar per huis (zie *Functies van de hoofdwoning*) |
 | `binary_sensor` *\<kind\>* vandaag thuis; `sensor` Laatste thuiskomst van *\<kind\>*; `sensor` Tijdelijke codes | **hoofdwoning** | thuiskomst van de kinderen en aantal actieve tijdelijke codes (nooit een code) |
-| `sensor` Keypad-codes | accommodatie / slot | aantal gebruikte codes (limiet 200) |
+| `sensor` Keypad-codes | accommodatie / slot | aantal gebruikte codes (limiet 200, of 100 op Smart Lock 1.0 / 2.0 en Opener) |
 | `sensor` Autorisaties (totaal); App-accounts, Keypad-codes (alle), Vingerafdrukken, Fobs, NFC-tags | slot | aantal per categorie; het attribuut `items` somt elke autorisatie op (type, herkomst, status, laatste gebruik, schema, aantal vingerafdrukken) — **nooit de code** |
 | `sensor` Bestaande toegang *\<label\>* | slot | **geïmporteerd profiel**: een Keypad-code (met vingerafdrukken), een app-account of een NFC-tag die al bij Nuki bestaat; status `active`, `disabled`, `scheduled`, `expired`; attributen: vingerafdrukken, schema, laatste doorgang, overgenomen profieltype / persoon — **nooit de code** |
 | `sensor` Fob *\<label\>* | slot | laatste gebruik van een Fob; attributen: ingeschakeld, aantal openingen, gekoppeld profiel (lokale koppeling) |
@@ -852,7 +852,17 @@ afspraak met een eenvoudige titel toe. Maak dan in *Opties → Toegangsprofiel t
 Tijdens een vakantie kan de vakantiemodus de andere toegangen onderbreken en deze behouden (de lijst „actief houden”). Een **Keypad zonder NFC** werkt ook: de integratie maakt alleen
 Keypad-codes (type 13) aan, beschikbaar op het Keypad, Keypad 2 en Keypad 2 NFC; alleen vingerafdrukken zijn voorbehouden aan de Keypad 2.
 
-**Hoeveel codes?** Het Keypad accepteert 200 codes; de integratie stopt bij **190** om een marge te houden.
+**Hoeveel codes?** Op een Smart Lock 3.0, 4e of 5e generatie accepteert het Keypad 200 codes; de integratie stopt bij **190**
+om een marge te houden (waarschuwing bij 180). Op een Smart Lock 1.0 / 2.0 en op de Opener is de Nuki-limiet **100** codes: stop
+bij **95**, waarschuwing bij 90. De limiet wordt per slot gekozen op basis van het apparaattype dat Nuki meldt
+([bron: Nuki-help, tabel “Maximum number of users”](https://help.nuki.io/hc/en-001/articles/5543038254353)).
+
+**En als Airbnb of Booking een lege kalender teruggeeft?** Een gastcode wordt pas verwijderd als de reservering
+**3 geslaagde synchronisaties op rij** ontbreekt (instelbaar van 1 tot 10 in *Configureren → Instellingen*). Een verblijf dat
+**bezig is of binnen 24 uur begint**, wordt daarom alleen nooit verwijderd: er verschijnt een reparatie “Reservering verdwenen
+uit de agenda tijdens een verblijf” en de code verloopt vanzelf op de geplande datum. Als Nuki een verwijdering accepteert zonder ze uit te
+voeren, controleert de integratie dat bij de volgende cyclus, probeert opnieuw met een groeiende tussentijd (15 min, 30 min… tot
+24 uur) en opent na 3 mislukkingen een reparatie.
 
 **Waarom verschijnt de code niet meteen?** De Nuki API is asynchroon: een aangemaakte code wordt ongeveer 15 tot 20 s
 later zichtbaar. De integratie wacht en voorkomt dubbele codes.

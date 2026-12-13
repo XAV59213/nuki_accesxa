@@ -20,10 +20,13 @@ LOCK_ID = 1111111111
 FAKE_TOKEN = "fake-test-token"
 
 
-def smartlock(state: int = 1, door: int = 2) -> dict[str, Any]:
-    """Une Smart Lock Pro avec Keypad 2 (données fictives). ``state`` : 1 verrouillée, 3 déverrouillée ; ``door`` : 2 fermée, 3 ouverte."""
+def smartlock(state: int = 1, door: int = 2, device_type: int = 4) -> dict[str, Any]:
+    """Une Smart Lock Pro avec Keypad 2 (données fictives). ``state`` : 1 verrouillée, 3 déverrouillée ; ``door`` : 2 fermée, 3 ouverte.
+
+    ``device_type`` : type Nuki (0 = Smart Lock 1.0/2.0, 2 = Opener, 4 = Smart Lock 3.0/4e gén., 5 = 5e gén.).
+    """
     return {
-        "smartlockId": LOCK_ID, "name": "Porte test", "type": 4, "authId": 1, "firmwareVersion": "5.0.0",
+        "smartlockId": LOCK_ID, "name": "Porte test", "type": device_type, "authId": 1, "firmwareVersion": "5.0.0",
         "config": {"name": "Porte test", "keypad2Paired": True},
         "state": {"state": state, "batteryCritical": False, "batteryCharge": 90, "doorState": door, "keypad2BatteryCritical": False},
     }
@@ -47,6 +50,8 @@ class FakeNuki:
         self.held: list[tuple[str, dict[str, Any]]] = []  # écritures en attente de ``deliver()``
         self.update_log: list[dict[str, Any]] = []  # corps des POST /smartlock/{id}/auth/{authId}
         self.put_errors: list[tuple[int, int]] = []  # (code PIN refusé, statut) : le PUT échoue tant que ce code est envoyé
+        self.drop_deletes = False  # DELETE répond 204 mais l'autorisation reste listée (bug serveur Nuki signalé fin 2026)
+        self.device_type = 4  # type d'appareil renvoyé par GET /smartlock (limite de codes Keypad)
 
     def _apply_put(self, payload: dict[str, Any]) -> None:
         self.auths.append({
@@ -100,7 +105,8 @@ class FakeNuki:
                     return None
                 self._apply_put(payload)
             elif method == "DELETE":
-                self.auths = [a for a in self.auths if not path.endswith(f"/{a['id']}")]
+                if not self.drop_deletes:
+                    self.auths = [a for a in self.auths if not path.endswith(f"/{a['id']}")]
             elif method == "POST" and path.endswith("/action"):
                 self.actions.append((kwargs.get("payload") or {}).get("action"))
             elif method == "POST" and "/auth/" in path:  # mise à jour d'une autorisation (ex. enabled)
@@ -113,7 +119,7 @@ class FakeNuki:
                     self._apply_update(auth_id, body)
             return None
         if path == "/smartlock":
-            return [smartlock(self.lock_state, self.door_state)]
+            return [smartlock(self.lock_state, self.door_state, self.device_type)]
         if path.startswith(f"/smartlock/{LOCK_ID}/auth"):
             return list(self.auths)
         if path.startswith(f"/smartlock/{LOCK_ID}/log"):
@@ -133,7 +139,7 @@ class FakeNuki:
             limit = int(params.get("limit") or 50)
             return items[:limit]
         if path.startswith(f"/smartlock/{LOCK_ID}"):
-            return smartlock(self.lock_state, self.door_state)
+            return smartlock(self.lock_state, self.door_state, self.device_type)
         if path.startswith("/account"):
             return []
         return [] if path.endswith("s") else {}

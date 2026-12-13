@@ -242,7 +242,10 @@ async def test_async_204_never_duplicates_creation_nor_update(hass: HomeAssistan
 
     frozen.advance(timedelta(hours=5))  # fin de l'événement : la désactivation est acceptée (204) mais pas encore appliquée
     await cycle(hass, main)
-    assert fake_nuki.update_log[-1] == {"auth_id": auth["id"], "enabled": False} and one(fake_nuki, "AMI")["enabled"] is True
+    body = fake_nuki.update_log[-1]
+    assert body["auth_id"] == auth["id"] and body["enabled"] is False and one(fake_nuki, "AMI")["enabled"] is True
+    # Corps complet (recommandation Nuki) : les restrictions horaires accompagnent toujours la désactivation
+    assert {"allowedWeekDays", "allowedFromTime", "allowedUntilTime", "name"} <= body.keys() and "code" not in body
     await cycle(hass, main)  # Nuki n'a toujours rien appliqué : l'ordre est renvoyé (idempotent), jamais de création ni de suppression
     assert len(fake_nuki.puts) == 1 and not [c for c in fake_nuki.calls if c[0] == "DELETE"]
     fake_nuki.deliver()

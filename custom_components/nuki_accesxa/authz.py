@@ -32,7 +32,7 @@ STATUSES = ("active", "disabled", "scheduled", "expired")
 
 def category_of(auth: dict[str, Any]) -> str:
     """Catégorie d'une autorisation brute : app | keypad_code | fob | badge | other."""
-    return AUTH_CATEGORY.get(auth.get("type"), "other")
+    return AUTH_CATEGORY.get(auth.get("type", -1), "other")
 
 
 def weekdays_list(mask: Any) -> list[str] | None:
@@ -81,7 +81,7 @@ def summarize_auths(
     ``show_names`` (données locales à Home Assistant, jamais envoyées ailleurs).
     """
     by_type: dict[str, int] = {}
-    by_category = {c: 0 for c in CATEGORIES}
+    by_category = dict.fromkeys(CATEGORIES, 0)
     items: list[dict[str, Any]] = []
     for a in auths:
         tname = name_of(AUTH_TYPES, a.get("type"), f"type_{a.get('type')}")
@@ -175,6 +175,37 @@ def _check_date(name: str, value: Any) -> str:
     except ValueError as err:
         raise AuthzError(f"{name} must be an ISO 8601 date") from err
     return value
+
+
+# Champs de restriction d'une autorisation : Nuki recommande de les renvoyer TOUS à chaque mise à jour
+# (forum développeurs Nuki, réponse de l'équipe API du 01/06/2026 : une mise à jour partielle peut effacer
+# silencieusement les restrictions de date, de jour et d'heure).
+ALLOWED_FIELDS = ("allowedFromDate", "allowedUntilDate", "allowedWeekDays", "allowedFromTime", "allowedUntilTime")
+# Champs existants recopiés tels quels pour qu'une mise à jour ne change que ce qui est demandé
+PRESERVED_FIELDS = ("name", "enabled", "remoteAllowed")
+_ALLOWED_DEFAULTS: dict[str, int] = {"allowedWeekDays": 127, "allowedFromTime": 0, "allowedUntilTime": 0}
+
+
+def full_update_payload(current: dict[str, Any], changes: dict[str, Any]) -> dict[str, Any]:
+    """Corps complet d'un ``POST /smartlock/{id}/auth/{id}`` : valeurs actuelles + changements.
+
+    Les cinq champs ``allowed*`` sont toujours présents (valeurs actuelles, sinon 127 / 0 / 0 pour les
+    jours et heures ; une date absente reste absente, l'API ne sachant pas effacer une date). ``name``,
+    ``enabled`` et ``remoteAllowed`` actuels sont recopiés. Le code PIN n'est jamais renvoyé sauf s'il
+    fait partie des changements.
+    """
+    payload: dict[str, Any] = {}
+    for key in PRESERVED_FIELDS:
+        if current.get(key) is not None:
+            payload[key] = current[key]
+    for key in ALLOWED_FIELDS:
+        value = current.get(key)
+        if value is None:
+            value = _ALLOWED_DEFAULTS.get(key)
+        if value is not None:
+            payload[key] = value
+    payload.update({k: v for k, v in changes.items() if v is not None})
+    return payload
 
 
 def build_update_payload(changes: dict[str, Any]) -> dict[str, Any]:

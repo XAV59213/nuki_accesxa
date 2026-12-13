@@ -190,7 +190,8 @@
           "door_open_minutes": "Alerte « porte ouverte » après (minutes)",
           "enable_opener_actions": "Autoriser les actions Opener (Ring to Open, mode continu, gâche électrique)",
           "webhook_enabled": "Temps réel par webhooks Nuki (Nuki Advanced API requise)",
-          "webhook_secret": "Secret du webhook (mode manuel, facultatif)"
+          "webhook_secret": "Secret du webhook (mode manuel, facultatif)",
+          "missing_syncs_before_delete": "Synchronisations sans la réservation avant suppression du code"
         },
         "description": "Les intervalles respectent les limites de débit de Nuki (backoff sur HTTP 429). L'entité serrure est désactivée par défaut : votre serrure est peut-être déjà pilotée par Matter.",
         "data_description": {
@@ -203,7 +204,8 @@
           "door_open_minutes": "Émet nuki_accesxa_door_left_open une fois par période d'ouverture, après ce nombre de minutes (5 par défaut). Tant que la porte est ouverte, le sondage passe à l'intervalle d'arrivée. L'état inhabituel « porte ouverte alors que la serrure est verrouillée » émet nuki_accesxa_door_locked_open tout de suite.",
           "enable_opener_actions": "Désactivé par défaut. Crée des interrupteurs et un bouton pour les Opener et autorise l'action opener_action.",
           "webhook_enabled": "Désactivé par défaut. L'enregistrement d'un webhook décentralisé exige une intégration Nuki Advanced API (scope OAuth webhook.decentral) : un simple jeton d'API est refusé et l'intégration continue par sondage. Utilise Nabu Casa (cloudhook) s'il est actif, sinon l'URL externe HTTPS.",
-          "webhook_secret": "Seulement si votre webhook a été enregistré hors de l'intégration : collez le secret renvoyé par Nuki. Les messages sont toujours vérifiés (HMAC-SHA256)."
+          "webhook_secret": "Seulement si votre webhook a été enregistré hors de l'intégration : collez le secret renvoyé par Nuki. Les messages sont toujours vérifiés (HMAC-SHA256).",
+          "missing_syncs_before_delete": "Quand une réservation disparaît du flux du calendrier (panne Airbnb/Booking, flux vide ou tronqué), son code n'est supprimé qu'après ce nombre de synchronisations réussies consécutives sans elle (3 par défaut). Un séjour commencé ou qui commence dans moins de 24 heures n'est jamais supprimé pour cette raison : un problème est signalé dans Réparations à la place."
         }
       },
       "add_property_form": {
@@ -1625,7 +1627,7 @@
     },
     "code_limit_near": {
       "title": "Limite de codes Keypad bientôt atteinte ({property})",
-      "description": "La serrure …{lock} contient {count}/{limit} codes Keypad. Nuki refuse les nouveaux codes à 200 : supprimez les codes inutilisés avant que les prochains séjours soient bloqués."
+      "description": "La serrure …{lock} contient {count}/{limit} codes Keypad. Nuki refuse les nouveaux codes à {limit} : supprimez les codes inutilisés avant que les prochains séjours soient bloqués."
     },
     "invalid_code": {
       "title": "Tentatives Keypad refusées sur la serrure …{lock}",
@@ -1658,6 +1660,14 @@
     "temp_code_not_synced": {
       "title": "Code temporaire absent de Nuki — {property}",
       "description": "Un code temporaire affiché dans Home Assistant n'existe pas sur la serrure Nuki (création échouée ou code supprimé dans l'appli Nuki). Il n'ouvre pas la porte. Ouvrez la carte pour le recréer ou le supprimer."
+    },
+    "reservation_missing_active": {
+      "title": "Réservation disparue du calendrier pendant un séjour ({property})",
+      "description": "{count} code(s) dont la réservation a disparu du flux du calendrier concernent un séjour commencé ou qui commence dans moins de 24 heures : {codes}. Ils ont été conservés (jamais supprimés sur une simple disparition) et expireront à la fin prévue. Si l'annulation est réelle, supprimez le code depuis l'onglet Autorisations de la carte ou avec l'action delete_authorization."
+    },
+    "delete_not_applied": {
+      "title": "Suppression de code non appliquée par Nuki ({property})",
+      "description": "Sur la serrure …{lock}, {count} autorisation(s) restent listées après {attempts} tentatives de suppression (Nuki a répondu 204 mais les a gardées). L'intégration réessaie avec des délais croissants (jusqu'à 24 h) et ce problème disparaît dès que Nuki les a retirées. Si cela dure, lancez l'action sync_lock ou vérifiez dans l'appli Nuki."
     }
   },
   "exceptions": {

@@ -72,6 +72,5 @@ GENERIC = frozenset({
     "reserviert", "belegt", "gesperrt", "blockiert", "nicht", "verfügbar", "nichtverfügbar", "eigentümer", "vermieter", "gast",
     "aufenthalt", "kalender", "prenotato", "prenotazione", "riservato", "bloccato", "chiuso", "non", "disponibile",
     "indisponibile", "proprietario", "ospite", "soggiorno", "calendario",
-    "gereserveerd", "reservering", "geblokkeerd", "gesloten", "niet", "beschikbaar", "onbeschikbaar", "eigenaar", "gast",
-    "verblijf", "kalender",
+    "gereserveerd", "reservering", "geblokkeerd", "gesloten", "niet", "beschikbaar", "onbeschikbaar", "eigenaar", "verblijf",
 })

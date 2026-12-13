@@ -6,7 +6,8 @@ Ne montre que des dates et des nombres de nuits : ni nom de voyageur, ni titre d
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Iterable
+from typing import Any
+from collections.abc import Iterable
 
 from .messages import short_date, tr
 
