@@ -63,3 +63,24 @@ def test_repr_hides_personal_data():
 
 def test_garbage_input():
     assert parse_ics("n'importe quoi", default_tz=PARIS, checkin=time(16), checkout=time(10)) == []
+
+
+def test_edge_cases_local_times_unknown_zone_missing_end_and_bad_dates():
+    text = "\r\n".join([
+        "BEGIN:VCALENDAR",
+        "BEGIN:VEVENT", "DTSTART:20270201T150000", "DTEND:20270203T100000", "SUMMARY:Local", "UID:l1", "END:VEVENT",
+        "BEGIN:VEVENT", "DTSTART;TZID=Mars/Olympus:20270205T150000", "DTEND;TZID=Mars/Olympus:20270206T100000",
+        "SUMMARY:Unknown zone", "UID:z1", "END:VEVENT",
+        "BEGIN:VEVENT", "DTSTART:20270210T150000Z", "SUMMARY:No end", "END:VEVENT",
+        "BEGIN:VEVENT", "DTSTART:2027-02-12", "SUMMARY:Bad", "UID:b1", "END:VEVENT",
+        "BEGIN:VEVENT", "SUMMARY:No start", "UID:n1", "END:VEVENT",
+        "BEGIN:VEVENT", "DTSTART;VALUE=DATE:20270220", "STATUS:CANCELLED", "UID:c1", "END:VEVENT",
+        "END:VCALENDAR",
+    ])
+    res = parse_ics(text, default_tz=PARIS, checkin=time(16), checkout=time(10))
+    assert len(res) == 3
+    local = res[0]
+    assert local.start == datetime(2027, 2, 1, 15, tzinfo=PARIS)
+    assert res[1].start.tzinfo == PARIS  # fuseau inconnu : fuseau par défaut
+    no_end = res[2]
+    assert (no_end.end - no_end.start).total_seconds() == 3600 and no_end.uid  # fin absente : une heure, uid calculé

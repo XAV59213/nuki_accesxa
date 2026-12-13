@@ -200,3 +200,26 @@ async def test_get_code_and_reveal_rules(hass: HomeAssistant, fake_nuki) -> None
     with pytest.raises((HomeAssistantError, ServiceValidationError)) as err:
         await call(hass, "reveal_code", {"auth_id": "a" * 24}, response=True)
     assert err.value.translation_key == "admin_required"
+
+
+async def test_get_code_regenerate_adopt_and_history_services(hass: HomeAssistant, fake_nuki) -> None:
+    fake_nuki.auths.append({"id": "a" * 24, "authId": 5, "type": 0, "name": "Téléphone test", "enabled": True})
+    entry = make_entry()
+    await _load(hass, entry)
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "allow_code_reveal": False})
+    with pytest.raises(HomeAssistantError) as err:
+        await call(hass, "get_code", {"property_id": "maison", "reservation_key": "abcdef12"}, response=True)
+    assert err.value.translation_key == "reveal_disabled"
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "allow_code_reveal": True})
+    with pytest.raises(HomeAssistantError) as err:
+        await call(hass, "get_code", {"property_id": "maison", "reservation_key": "abcdef12"}, response=True)
+    assert err.value.translation_key == "no_code"
+
+    await call(hass, "regenerate_code", {"property_id": "maison", "reservation_key": "abcdef12"})
+    with pytest.raises(HomeAssistantError) as err:
+        await call(hass, "adopt_authorization", {"auth_id": "0" * 24, "kind": "friends"})
+    assert err.value.translation_key == "unknown_auth"
+    await call(hass, "adopt_authorization", {"auth_id": "a" * 24, "kind": "friends"})
+    assert entry.runtime_data.main.adoptions["a" * 24]["kind"] == "friends"
+    out = await call(hass, "get_profile_history", {"property_id": "maison", "limit": 5}, response=True)
+    assert out == {"events": []}
