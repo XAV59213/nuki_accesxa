@@ -1,0 +1,33 @@
+# Ruff (lint) — règles modérées, alignées sur l'esprit de Home Assistant sans imposer de reformatage massif.
+target-version = "py313"
+line-length = 160
+extend-exclude = ["tests/js_dump_i18n.js"]
+
+[lint]
+select = [
+  "E",    # pycodestyle (erreurs)
+  "W",    # pycodestyle (avertissements)
+  "F",    # pyflakes
+  "B",    # flake8-bugbear (pièges courants)
+  "UP",   # pyupgrade (syntaxe Python récente)
+  "C4",   # compréhensions
+  "SIM",  # simplifications
+  "LOG",  # journalisation
+  "ASYNC",# appels bloquants en asynchrone
+  "PIE",
+]
+ignore = [
+  "E501",   # longueur de ligne : gérée au cas par cas (chaînes traduites, schémas)
+  "E701", "E702", # instructions courtes sur une ligne, style assumé du projet
+  "SIM102", "SIM108", "SIM105", "SIM114", # préférences stylistiques, pas des bugs
+  "B904",   # raise … from : HA convertit déjà les exceptions
+  "B905",   # zip(strict=…) : longueurs garanties par construction
+  "C408",   # dict(a=…) : lisible pour les charges utiles
+  "SIM103", # return bool explicite : lisibilité
+  "UP017",  # datetime.UTC : migration à faire en une fois
+  "ASYNC109", # paramètre timeout de l'API : délai métier, pas un contournement d'asyncio.timeout
+]
+
+[lint.per-file-ignores]
+"tests*/**" = ["B011", "SIM", "PIE", "ASYNC", "E741"]
+"tests_ha/**" = ["F811"]  # fixtures pytest importées puis redéclarées en paramètre

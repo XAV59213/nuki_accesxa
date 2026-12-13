@@ -1,11 +1,12 @@
-# Auto-évaluation prudente (v0.14.3 — 2026-12-11). Intégration personnalisée : aucune certification officielle.
-# Mesures réelles de cette version : 477 tests (353 tests purs + 124 tests Home Assistant avec
-# pytest-homeassistant-custom-component, faux serveur Nuki en mémoire, aucun réseau ni jeton réel) ;
-# couverture de lignes combinée 84 % (pytest-cov, tests purs + tests HA) ; mypy 135 erreurs (mode par défaut, non strict) ;
+# Auto-évaluation prudente (version non publiée après la 0.14.3 — 2026-12-13). Intégration personnalisée : aucune certification officielle.
+# Mesures réelles : 772 tests (570 tests purs + 202 tests Home Assistant avec pytest-cov,
+# pytest-homeassistant-custom-component, faux serveur Nuki en mémoire, aucun réseau ni jeton réel) ; ils passent sur
+# Home Assistant 2026.2, 2026.8 (version minimale de hacs.json) et 2026.10 ; couverture de lignes combinée 87 % (tests purs + tests HA) ;
+# ruff propre ; mypy en mode strict (mypy.ini) : 190 erreurs (230 avant corrections), job CI non bloquant ;
 # hassfest et validation HACS passent en CI.
-# Silver n'est PAS atteint : seule la règle `test-coverage` (95 % exigés, 84 % mesurés) manque, avec
-# `config-flow-test-coverage` (100 % du flux exigés, ~63 % mesurés). Toutes les autres règles Bronze et Silver sont « done » ou « exempt ».
-# Gold : `stale-devices` est maintenant « done » ; restent `dynamic-devices` et `strict-typing`.
+# Silver n'est PAS atteint : seule la règle `test-coverage` (95 % exigés, 87 % mesurés) manque, avec
+# `config-flow-test-coverage` (100 % du flux exigés, 83 % mesurés pour `config_flow.py`). Toutes les autres règles Bronze et Silver sont « done » ou « exempt ».
+# Gold : `stale-devices` est « done » ; restent `dynamic-devices` et `strict-typing`.
 # Décompte : 44 done / 4 todo / 6 exempt (54 règles).
 rules:
   action-setup:
@@ -25,7 +26,7 @@ rules:
     comment: "`config_flow.py` : jeton → type de logement → logement (→ profils) ; options (logements, profils, réglages) ; reauth et reconfigure. Constat structurel, pas preuve de couverture."
   config-flow-test-coverage:
     status: todo
-    comment: "Tests HA (`tests_ha/test_ha_flows.py`, `test_ha_setup.py`) : étape jeton (invalid_auth, cannot_connect, aucune serrure puis reprise), entrée unique, source de calendrier obligatoire, réauthentification, reconfiguration, avertissement de serrure partagée, import guidé (aperçu, source illisible, doublon, retour, abandon). Couverture mesurée de `config_flow.py` : ~63 % ; les étapes de profils, ménage et réglages ne sont pas encore testées : la règle exige 100 %."
+    comment: "Tests HA (`tests_ha/test_ha_flows.py`, `test_ha_setup.py`) : étape jeton (invalid_auth, cannot_connect, aucune serrure puis reprise), entrée unique, source de calendrier obligatoire, réauthentification, reconfiguration, avertissement de serrure partagée, import guidé (aperçu, source illisible, doublon, retour, abandon). Couverture mesurée de `config_flow.py` : 83 % ; les étapes de profils, ménage et réglages ne sont pas encore testées : la règle exige 100 %."
   dependency-transparency:
     status: exempt
     comment: "`requirements: []` : aucune bibliothèque externe, le client Nuki (`api.py`) utilise l'`aiohttp` de Home Assistant."
@@ -97,7 +98,7 @@ rules:
     comment: "`async_step_reauth` / `reauth_confirm` ; déclenché par `ConfigEntryAuthFailed` et par un 401 sur un service. Couvert par un test HA (jeton refusé puis accepté, entrée mise à jour)."
   test-coverage:
     status: todo
-    comment: "302 tests (271 purs + 31 Home Assistant). Couverture de lignes combinée mesurée : 74 % (coordinator.py ~50 %, services.py ~43 %, realtime.py ~30 %). L'objectif Silver de 95 % n'est pas atteint : la règle reste à faire."
+    comment: "772 tests (570 purs + 202 Home Assistant). Couverture de lignes combinée mesurée : 87 % (coordinator.py 78 %, services.py 60 %, switch.py 62 %). L'objectif Silver de 95 % n'est pas atteint : la règle reste à faire."
   devices:
     status: done
     comment: "Un appareil par logement et un par serrure (`DeviceInfo` construit avec ses champs, sans accès de type dict)."
@@ -169,4 +170,4 @@ rules:
     comment: "`async_get_clientsession(hass)` est passé à `NukiApi`."
   strict-typing:
     status: todo
-    comment: "`mypy.ini` fourni ; mypy a été exécuté sur le paquet (Home Assistant installé dans l'environnement de test) : 113 erreurs en mode par défaut (nuki_map.py, coordinator.py, websocket.py…). Aucune revendication tant que mypy strict n'est pas propre et exécuté en CI."
+    comment: "`mypy.ini` fourni ; mypy a été exécuté sur le paquet (Home Assistant installé dans l'environnement de test) : 190 erreurs en mode strict (websocket.py, config_flow.py, coordinator.py, nuki_map.py…), surtout des `Any` issus du JSON Nuki. Un job CI mypy non bloquant publie le décompte ; aucune revendication tant que mypy strict n'est pas propre."

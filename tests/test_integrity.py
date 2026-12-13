@@ -120,7 +120,7 @@ def test_leaflet_loaded_with_integrity():
 def test_no_secrets_or_real_data_in_repo():
     # motifs assemblés pour que ce fichier ne contienne pas lui-même les valeurs recherchées
     patterns = [r"gh" r"p_[A-Za-z0-9]{10,}", r"Bea" r"rer [A-Za-z0-9._-]{20,}", "2284" + "5514111", "6b" + "12", "6b" + "13", "cui" + "sine"]
-    skip = {".git", "__pycache__", ".pytest_cache"}
+    skip = {".git", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "htmlcov"}
     for path in ROOT.rglob("*"):
         if not path.is_file() or skip & set(path.parts) or path.suffix in {".png", ".jpg", ".svg"}:
             continue

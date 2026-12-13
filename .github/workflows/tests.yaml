@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   pytest:
-    name: pytest + pyflakes + cartes JS
+    name: pytest + ruff + pyflakes + cartes JS
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -28,14 +28,46 @@ jobs:
         with:
           node-version: "22"
       - name: Dépendances de test
-        run: pip install -r requirements_test.txt pyflakes
+        run: pip install -r requirements_test.txt pyflakes ruff pytest-cov
+      - name: ruff
+        run: ruff check --output-format=github .
       - name: pyflakes
         run: python -m pyflakes custom_components tests
       - name: Syntaxe des cartes Lovelace
         run: |
           for f in custom_components/nuki_accesxa/frontend/*.js; do node --check "$f"; done
-      - name: pytest
-        run: python -m pytest -q
+      - name: pytest (+ couverture)
+        run: |
+          python -m pytest -q --cov=custom_components/nuki_accesxa --cov-report=term --cov-report=xml
+          {
+            echo "### Couverture (tests purs)"
+            echo '```'
+            python -m coverage report --format=total | sed 's/$/ %/'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  mypy:
+    name: mypy (strict, non bloquant)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Dépendances
+        run: pip install homeassistant mypy
+      - name: mypy
+        run: |
+          set -o pipefail
+          mypy custom_components/nuki_accesxa | tee mypy.txt || true
+          {
+            echo "### mypy"
+            echo '```'
+            tail -n 1 mypy.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
   ha-tests:
     name: Banc Home Assistant (${{ matrix.label }})
@@ -51,16 +83,29 @@ jobs:
             python: "3.13"
             pre: false
             experimental: false
+            pin: ""
+            cov: false
+          # Version minimale déclarée dans hacs.json (2026.8.0) : banc épinglé sur HA 2026.8.3.
+          - label: HA minimale 2026.8 (Python 3.14)
+            python: "3.14"
+            pre: false
+            experimental: false
+            pin: "pytest-homeassistant-custom-component==0.13.357"
+            cov: false
           # Python 3.14 : dernière Home Assistant stable.
           - label: HA stable (Python 3.14)
             python: "3.14"
             pre: false
             experimental: false
+            pin: ""
+            cov: true
           # Python 3.14 + préversions : bêta de Home Assistant, non bloquante.
           - label: HA bêta (Python 3.14, non bloquant)
             python: "3.14"
             pre: true
             experimental: true
+            pin: ""
+            cov: false
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -70,9 +115,24 @@ jobs:
         run: |
           if [ "${{ matrix.pre }}" = "true" ]; then
             pip install --pre -r requirements_test_ha.txt
+          elif [ -n "${{ matrix.pin }}" ]; then
+            pip install -r requirements_test_ha.txt "${{ matrix.pin }}"
           else
             pip install -r requirements_test_ha.txt
           fi
           pip list | grep -i -E "^(homeassistant|pytest-homeassistant-custom-component) "
       - name: pytest (vrai Home Assistant)
-        run: python -m pytest tests_ha -q -p no:cacheprovider
+        run: |
+          if [ "${{ matrix.cov }}" = "true" ]; then
+            # deux passes (le greffon HA perturbe les tests purs), couverture cumulée
+            python -m pytest tests -q -p no:cacheprovider -p no:homeassistant --cov=custom_components/nuki_accesxa --cov-report=
+            python -m pytest tests_ha -q -p no:cacheprovider --cov=custom_components/nuki_accesxa --cov-append --cov-report=term
+            {
+              echo "### Couverture (tests purs + banc Home Assistant)"
+              echo '```'
+              python -m coverage report --format=total | sed 's/$/ %/'
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            python -m pytest tests_ha -q -p no:cacheprovider
+          fi
