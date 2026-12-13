@@ -34,11 +34,13 @@ def parse_time(value: Any, default: str) -> time:
 def _event_time(raw: Any, default: time, tz: tzinfo) -> datetime | None:
     """Instant d'un événement de calendrier ; un jour entier prend l'heure par défaut (arrivée / départ)."""
     text = str(raw)
+    day = dt_util.parse_date(text)  # « 2026-12-16 » : événement sur la journée (Home Assistant ne renvoie alors qu'une date)
+    if day is not None:
+        return datetime.combine(day, default, tzinfo=tz)
     moment = dt_util.parse_datetime(text)
-    if moment is not None:
-        return moment
-    day = dt_util.parse_date(text)
-    return datetime.combine(day, default, tzinfo=tz) if day is not None else None
+    if moment is None:
+        return None
+    return moment if moment.tzinfo else moment.replace(tzinfo=tz)  # heure sans fuseau : celle du logement
 
 
 async def async_fetch_reservations(hass: HomeAssistant, prop: dict[str, Any]) -> list[Reservation]:

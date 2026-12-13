@@ -31,6 +31,7 @@ Les notes sont rédigées en français ; chaque version porte un **résumé en a
 
 ### Corrigé
 
+- **Calendrier Home Assistant : événements sur la journée entière.** Home Assistant renvoie alors une simple date (« 2026-12-16 ») : elle était lue comme minuit **sans fuseau horaire**, sans appliquer les heures d'arrivée et de départ du logement. Elle prend maintenant l'heure d'arrivée (début) ou de départ (fin) du logement, et une heure sans fuseau reçoit celui du logement. Test : `tests_ha/test_ha_cov_d.py`.
 - Utilisateurs du compte Nuki Web : quand le jeton n'a pas la portée « compte », l'état **« portée manquante »** (`users_error: forbidden`, affiché par la carte) n'est plus effacé juste après avoir été positionné.
 
 ## [0.14.3] — 2026-12-11
