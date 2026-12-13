@@ -422,10 +422,11 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
         """Utilisateurs du compte Nuki Web (au plus 1 appel/h) ; absence de portée = liste vide, sans erreur."""
         if self._users_at and now - self._users_at < timedelta(minutes=ACCOUNT_USERS_REFRESH_MINUTES):
             return
+        error: str | None = None
         try:
             users = await self.api.async_get_account_users()
         except NukiApiForbiddenError:
-            self.users_error = "forbidden"
+            error = "forbidden"  # jeton sans la portée « compte » : liste vide, signalée (et non effacée juste après)
             users = []
         except NukiApiAuthError:
             raise
@@ -433,7 +434,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
             self.users_error = f"nuki_{err.status}"
             return
         self._users_at = now
-        self.users_error = None
+        self.users_error = error
         self._users_raw = users
 
     def _arrivals_of(self, property_id: str) -> dict[str, str]:
