@@ -16,7 +16,6 @@ from pytest_homeassistant_custom_component.common import async_capture_events, a
 
 from custom_components.nuki_accesxa import autolock_ha, night_ha, realtime
 from custom_components.nuki_accesxa.api import NukiApiError
-from custom_components.nuki_accesxa.const import DOMAIN
 
 from .conftest import LOCK_ID
 from .test_ha_care import _autolock_home, _wait_and_tick, frozen, local_at, quick_lock_confirmation, sw  # noqa: F401
@@ -137,7 +136,7 @@ from homeassistant.util import dt as dt_util  # noqa: E402
 
 from custom_components.nuki_accesxa import housekeeping_ha, photos_ha  # noqa: E402
 
-from .test_ha_013 import _cleaner_setup, cleaner_auths, rental_with_cleaner  # noqa: E402
+from .test_ha_013 import _cleaner_setup, cleaner_auths  # noqa: E402
 from .test_ha_events import RENTAL, event  # noqa: E402
 from .test_ha_household import _load  # noqa: E402
 from .test_ha_setup import make_entry  # noqa: E402
