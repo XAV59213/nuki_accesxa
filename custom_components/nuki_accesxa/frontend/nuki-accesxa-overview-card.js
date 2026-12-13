@@ -247,11 +247,11 @@ const NOC_I18N = {
     title: "Nuki Accès XA",
     loading: "Laden…",
     error: "Fout",
-    no_property: "Geen accommodatie geconfigureerd.",
-    tab_homes: "Accommodaties",
+    no_property: "Geen woning geconfigureerd.",
+    tab_homes: "Woningen",
     tab_status: "Status",
     care: { vac: "Vakantie", vac_to: "tot {d}", late: "{n} nog niet thuis", home_all: "Kinderen thuis", expected: "{n} verwacht", autolock: "Automatisch vergrendelen", autolock_on: "aan", autolock_off: "uit", temp: "{n} tijdelijke code(s)", night: "Nachtmodus", night_on: "aan", photo: "Foto's", photo_days: "{n} d", bat: "Batterij ≈ {n} d", bat_keypad: "Keypad: batterij kritiek" },
-    hh: { home: "Thuis", nobody: "Niemand", unknown: "Onbekend", last_open: "Laatste opening", never: "nooit", missed: "bezoek niet gezien", family: "Familie", carers: "Zorgverleners", friends: "Vrienden", services: "Diensten", other: "Overig", n: "{n} personen", badge_primary: "Hoofdwoning", badge_rental: "Verhuur", sec_primary: "Hoofdwoning", sec_rental: "Verhuur" },
+    hh: { home: "Thuis", nobody: "Niemand", unknown: "Onbekend", last_open: "Laatste opening", never: "nooit", missed: "bezoek is niet gekomen", family: "Gezin", carers: "Zorgverleners", friends: "Vrienden", services: "Diensten", other: "Overig", n: "{n} personen", badge_primary: "Hoofdwoning", badge_rental: "Verhuur", sec_primary: "Hoofdwoning", sec_rental: "Verhuur" },
     occupied: "Bezet",
     free: "Vrij",
     primary: "Hoofdwoning",
@@ -307,24 +307,24 @@ const NOC_I18N = {
       kind: { rate_limited: "Verzoeklimiet van Nuki bereikt", calendar: "Kalender onbereikbaar of onleesbaar", api_error: "Nuki API-fout" },
       issues: "Openstaande herstellingen",
       issues_none: "Geen openstaande herstelling",
-      issue: { calendar_unreachable: "Kalender onbereikbaar", no_keypad: "Keypad niet gekoppeld", mass_delete_blocked: "Massale verwijdering geblokkeerd", code_limit: "Codelimiet bereikt", code_limit_near: "Codelimiet dichtbij", invalid_code: "Geweigerde codepogingen", unmanaged_auth_created: "Nieuwe externe autorisatie", door_left_open: "Deur open gelaten", door_locked_open: "Deur open terwijl vergrendeld", webhook_not_authorized: "Webhook niet geautoriseerd" },
+      issue: { calendar_unreachable: "Kalender onbereikbaar", no_keypad: "Keypad niet gekoppeld", mass_delete_blocked: "Massale verwijdering geblokkeerd", code_limit: "Codelimiet bereikt", code_limit_near: "Codelimiet dichtbij", invalid_code: "Geweigerde codepogingen", unmanaged_auth_created: "Nieuwe externe autorisatie", door_left_open: "Deur opengelaten", door_locked_open: "Deur open terwijl vergrendeld", webhook_not_authorized: "Webhook niet geautoriseerd" },
       sync_now: "Nu synchroniseren",
       syncing: "Synchroniseren…",
       admin_only: "Alleen beheerders"
     },
     dr: {
       open_for: "Deur al {n} min open",
-      left: "Deur open gelaten",
+      left: "Deur opengelaten",
       closed: "Deur gesloten",
       ack: "Begrepen",
       snooze: "Sluimeren {n} min",
       acked: "bevestigd",
       snoozed: "gesluimerd",
-      strong: "Sterkere melding",
+      strong: "Verscherpte melding",
       reminders: "{n} herinnering(en)",
       last: "Laatste opening",
       never: "nooit",
-      reasons: { night: "nachtmodus", away: "iedereen is weg", vacation: "vakantiemodus", vacant: "lege verhuur" }
+      reasons: { night: "nachtmodus", away: "iedereen is weg", vacation: "vakantiemodus", vacant: "geen gasten" }
     },
     cl: {
       title: "Schoonmaakcode",
@@ -335,7 +335,7 @@ const NOC_I18N = {
       guard: "Nuki-schrijfacties: {u}/{l} per uur",
       st: { waiting: "wacht op vertrek", pending: "aan te maken", scheduled: "gepland", active: "actief", ended: "beëindigd", blocked: "geblokkeerd (limiet)", skipped: "overgeslagen", too_short: "tijdvak te kort", overlap: "overlappend verblijf" }
     },
-    ed: { title: "Titel", view: "Weergave", homes: "Accommodaties", status: "Status", days: "Tijdlijnvenster", d7: "7 dagen", d14: "14 dagen", show_tabs: "Tabbladen tonen", show_locks: "Sloten tonen", accent: "Accentkleur", language: "Taal", auto: "Automatisch" }
+    ed: { title: "Titel", view: "Weergave", homes: "Woningen", status: "Status", days: "Tijdlijnvenster", d7: "7 dagen", d14: "14 dagen", show_tabs: "Tabbladen tonen", show_locks: "Sloten tonen", accent: "Accentkleur", language: "Taal", auto: "Automatisch" }
   },
 };
 const nocEsc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

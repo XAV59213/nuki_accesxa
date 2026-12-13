@@ -6,7 +6,7 @@ const NAM_ED = {
   en: { title: "Title", properties: "Properties (empty = all)", show_persons: "Family positions", show_links: "Google Maps / Waze / Apple Maps links", zoom: "Maximum zoom", height: "Height (px)", language: "Language", auto: "Automatic" },
   de: { title: "Titel", properties: "Unterkünfte (leer = alle)", show_persons: "Positionen der Familie", show_links: "Links zu Google Maps / Waze / Apple Karten", zoom: "Maximaler Zoom", height: "Höhe (px)", language: "Sprache", auto: "Automatisch" },
   it: { title: "Titolo", properties: "Alloggi (vuoto = tutti)", show_persons: "Posizioni della famiglia", show_links: "Link a Google Maps / Waze / Apple Maps", zoom: "Zoom massimo", height: "Altezza (px)", language: "Lingua", auto: "Automatico" },
-  nl: { title: "Titel", properties: "Accommodaties (leeg = alle)", show_persons: "Posities van de familie", show_links: "Links naar Google Maps / Waze / Apple Kaarten", zoom: "Maximale zoom", height: "Hoogte (px)", language: "Taal", auto: "Automatisch" },
+  nl: { title: "Titel", properties: "Woningen (leeg = alle)", show_persons: "Posities van het gezin", show_links: "Links naar Google Maps / Waze / Apple Kaarten", zoom: "Maximale zoom", height: "Hoogte (px)", language: "Taal", auto: "Automatisch" },
 };
 
 class NukiAccesXaMapCard extends HTMLElement {

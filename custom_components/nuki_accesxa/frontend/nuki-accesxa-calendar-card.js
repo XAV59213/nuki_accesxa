@@ -93,7 +93,7 @@ const NCC_I18N = {
     departure: "Vertrek",
     code_status: "Codestatus",
     code: "Code",
-    err: { no_code: "Geen code voor dit verblijf", not_found: "Accommodatie niet gevonden" },
+    err: { no_code: "Geen code voor dit verblijf", not_found: "Woning niet gevonden" },
     show_code: "Code tonen",
     hide_code: "Verbergen",
     not_yet: "nog niet",
@@ -106,10 +106,10 @@ const NCC_I18N = {
     turnover: "Schoonmaak tussen verblijven",
     cleaner: "Schoonmaakcode",
     cst: { waiting: "Wacht op vertrek", pending: "Aan te maken", scheduled: "Gepland", active: "Actief", ended: "Beëindigd", blocked: "Geblokkeerd (limiet)", skipped: "Overgeslagen", too_short: "Tijdvak te kort", overlap: "Overlappend verblijf" },
-    kind: { stay_cleaning: "Schoonmaakcode", cleaning: "Schoonmaak", doctor: "Arts", nurse: "Verpleegkundige", guardian: "Conciërge", friends: "Vrienden", family: "Familie", custom: "Aangepast" },
+    kind: { stay_cleaning: "Schoonmaakcode", cleaning: "Schoonmaak", doctor: "Arts", nurse: "Verpleegkundige", guardian: "Huisoppas", friends: "Vrienden", family: "Gezin", custom: "Aangepast" },
     st: { planned: "Gepland", active: "Actief", deleted: "Verwijderd", pending: "In afwachting", none: "Geen" },
-    plan: { title: "Toegangsschema", month: "Maand", week: "Week", prev_w: "Vorige week", next_w: "Volgende week", planned: "Gepland tijdvak", visit: "Bezoek", missed: "Gemist bezoek", outside: "Buiten tijdvak", none: "Geen tijdvak gepland in deze periode.", more: "meer", family: "Familie", carers: "Zorgverleners", friends: "Vrienden", services: "Diensten", other: "Overig", badge: "Hoofdwoning" },
-    ed: { property: "Huis (optioneel)", mode: "Weergave", mode_auto: "Automatisch", mode_stays: "Verblijven (verhuur)", mode_plan: "Toegangsschema (hoofdwoning)", title: "Titel", entities: "Kalenders", show_occupancy: "Bezettingsoverzicht", show_legend: "Legenda", show_profiles: "Tijdvakken van toegangsprofielen", language: "Taal", auto: "Automatisch", name: "Naam", color: "Kleur", property_id: "ID van de accommodatie (optioneel)" }
+    plan: { title: "Toegangsschema", month: "Maand", week: "Week", prev_w: "Vorige week", next_w: "Volgende week", planned: "Gepland tijdvak", visit: "Bezoek", missed: "Gemist bezoek", outside: "Buiten tijdvak", none: "Geen tijdvak gepland in deze periode.", more: "meer", family: "Gezin", carers: "Zorgverleners", friends: "Vrienden", services: "Diensten", other: "Overig", badge: "Hoofdwoning" },
+    ed: { property: "Huis (optioneel)", mode: "Weergave", mode_auto: "Automatisch", mode_stays: "Verblijven (verhuur)", mode_plan: "Toegangsschema (hoofdwoning)", title: "Titel", entities: "Kalenders", show_occupancy: "Bezettingsoverzicht", show_legend: "Legenda", show_profiles: "Tijdvakken van toegangsprofielen", language: "Taal", auto: "Automatisch", name: "Naam", color: "Kleur", property_id: "ID van de woning (optioneel)" }
   },
 };
 const NCC_GROUP_COLORS = { family: "#43a047", carers: "#e53935", friends: "#fb8c00", services: "#1e88e5", other: "#8e24aa" };

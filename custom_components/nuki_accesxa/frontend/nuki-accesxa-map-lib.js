@@ -14,7 +14,7 @@
     en: { map: "Map", no_location: "No location configured", google: "Google Maps", waze: "Waze", apple: "Apple Maps", offline: "Map unavailable: coordinates and links below", people: "Family", property: "Property" },
     de: { map: "Karte", no_location: "Kein Standort eingerichtet", google: "Google Maps", waze: "Waze", apple: "Apple Karten", offline: "Karte nicht verfügbar: Koordinaten und Links unten", people: "Familie", property: "Unterkunft" },
     it: { map: "Mappa", no_location: "Nessuna posizione configurata", google: "Google Maps", waze: "Waze", apple: "Apple Maps", offline: "Mappa non disponibile: coordinate e link qui sotto", people: "Famiglia", property: "Alloggio" },
-    nl: { map: "Kaart", no_location: "Geen locatie geconfigureerd", google: "Google Maps", waze: "Waze", apple: "Apple Kaarten", offline: "Kaart niet beschikbaar: coördinaten en links hieronder", people: "Familie", property: "Accommodatie" },
+    nl: { map: "Landkaart", no_location: "Geen locatie geconfigureerd", google: "Google Maps", waze: "Waze", apple: "Apple Kaarten", offline: "Landkaart niet beschikbaar: coördinaten en links hieronder", people: "Gezin", property: "Woning" },
   };
   let loading = null;
   function ensureLeaflet() {

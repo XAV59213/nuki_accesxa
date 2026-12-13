@@ -79,7 +79,7 @@ const NAH_I18N = {
     title: "Toegangsgeschiedenis",
     loading: "Laden…",
     error: "Fout",
-    empty: "Geen doorgang vastgelegd.",
+    empty: "Geen binnenkomst vastgelegd.",
     all_profiles: "Alle profielen",
     all_methods: "Alle methoden",
     all_period: "Alle datums",
@@ -87,17 +87,17 @@ const NAH_I18N = {
     week: "Laatste 7 dagen",
     month: "Laatste 30 dagen",
     method: { keypad_code: "Keypad-code", fingerprint: "Vingerafdruk", app: "App", tap_to_unlock: "Tap to Unlock", fob: "Fob", badge: "NFC-tag", door: "Deur", button: "Knop", unknown: "Onbekend" },
-    kind: { cleaning: "Schoonmaak", doctor: "Arts", nurse: "Verpleegkundige", guardian: "Conciërge", friends: "Vrienden", family: "Familie", custom: "Aangepast" },
+    kind: { cleaning: "Schoonmaak", doctor: "Arts", nurse: "Verpleegkundige", guardian: "Huisoppas", friends: "Vrienden", family: "Gezin", custom: "Aangepast" },
     actor: { profile_code: "code van een toegangsprofiel", fingerprint: "vingerafdruk", keypad_code: "Keypad-code", app: "app", fob: "fob", button: "knop" },
-    door_action: { door_opened: "Deur geopend", door_closed: "Deur gesloten", door_ajar: "Deur open gelaten", door_status_mismatch: "Afwijkende deurstatus", fob_used: "Fob", ring: "Deurbel (Opener)" },
+    door_action: { door_opened: "Deur geopend", door_closed: "Deur gesloten", door_ajar: "Deur opengelaten", door_status_mismatch: "Afwijkende deurstatus", fob_used: "Fob", ring: "Deurbel (Opener)" },
     ring_suppressed: "deurbel gedempt",
     turnover: "Schoonmaak tussen verblijven",
     photo: "Foto van binnenkomst",
     close: "Sluiten",
     no_member: "Bezoeker",
-    passages: "doorgang(en)",
+    passages: "binnenkomst(en)",
     filter: "Filters",
-    ed: { title: "Titel", property: "Accommodatie", profile: "Profiel", language: "Taal", auto: "Automatisch", limit: "Aantal doorgangen", all: "Alle" }
+    ed: { title: "Titel", property: "Woning", profile: "Profiel", language: "Taal", auto: "Automatisch", limit: "Aantal binnenkomsten", all: "Alle" }
   },
 };
 const nahEsc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
