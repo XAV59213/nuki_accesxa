@@ -52,6 +52,8 @@ class FakeNuki:
         self.puts: list[dict[str, Any]] = []  # corps des PUT /smartlock/auth
         self.drop_puts = False  # le serveur répond 204 mais ne crée rien (panne observée en réel)
         self.put_error: int | None = None  # statut HTTP renvoyé par le PUT /smartlock/auth
+        self.put_ambiguous: int | None = None  # PUT /smartlock/auth : statut 5xx renvoyé APRÈS avoir accepté l'écriture (une fois)
+        self.put_ambiguous_visible = False  # l'écriture « ambiguë » est déjà listée à la relecture (sinon : en attente de ``deliver()``)
         self.hold: bool = False  # 204 asynchrone : PUT / POST acceptés (204) mais appliqués seulement par ``deliver()`` (≈ 16 s en réel)
         self.held: list[tuple[str, dict[str, Any]]] = []  # écritures en attente de ``deliver()``
         self.update_log: list[dict[str, Any]] = []  # corps des POST /smartlock/{id}/auth/{authId}
@@ -112,6 +114,14 @@ class FakeNuki:
                 if self.put_error:
                     from custom_components.nuki_accesxa.api import NukiApiError
                     raise NukiApiError(self.put_error, "boom")
+                if self.put_ambiguous:
+                    from custom_components.nuki_accesxa.api import NukiApiError
+                    status, self.put_ambiguous = self.put_ambiguous, None
+                    if self.put_ambiguous_visible:
+                        self._apply_put(payload)
+                    else:
+                        self.held.append(("put", dict(payload)))
+                    raise NukiApiError(status, "gateway timeout")
                 for refused, status in self.put_errors:
                     if payload.get("code") == refused:
                         from custom_components.nuki_accesxa.api import NukiApiError

@@ -178,3 +178,55 @@ def test_authorization_validation_errors() -> None:
             build_update_payload(bad)
     with pytest.raises(AuthzError):
         weekdays_mask(["mon", "someday"])
+
+
+# ------------------------------------------------- M1 : création jamais rejouée à l'aveugle
+async def test_creation_is_never_retried_and_reread_after_an_ambiguous_error(scripted, monkeypatch) -> None:
+    from custom_components.nuki_accesxa.api import NukiApiCreateUncertainError
+
+    base, replies, seen = scripted
+
+    async def no_sleep(seconds: float) -> None:
+        return None
+
+    monkeypatch.setattr(api_mod.asyncio, "sleep", no_sleep)
+    listed = json.dumps([{"id": "a1", "type": 13, "name": "NA-VOY-1a2b3c4d"}]).encode()
+    replies[("PUT", "/smartlock/auth")] = [(503, b""), (204, b"")]
+    replies[("GET", "/smartlock/7/auth")] = [(200, listed)]
+    async with aiohttp.ClientSession() as s:
+        api = NukiApi(s, TOKEN, base)
+        await api.async_create_keypad_code(7, name="NA-VOY-1a2b3c4d", code=135791, allowed_from=None, allowed_until=None)
+        assert [m for m, _, _ in seen] == ["PUT", "GET"]  # un seul PUT, puis relecture : déjà listé, pas de doublon
+        seen.clear()
+        replies[("PUT", "/smartlock/auth")] = [(502, b""), (204, b"")]
+        with pytest.raises(NukiApiCreateUncertainError) as err:
+            await api.async_create_keypad_code(7, name="NA-VOY-99999999", code=135791, allowed_from=None, allowed_until=None)
+        assert err.value.status == 502 and [m for m, _, _ in seen] == ["PUT", "GET"]
+        seen.clear()
+        replies[("PUT", "/smartlock/auth")] = [(400, b'{"message": "bad code"}')]
+        with pytest.raises(NukiApiError) as err:
+            await api.async_create_keypad_code(7, name="NA-VOY-99999999", code=135791, allowed_from=None, allowed_until=None)
+        assert type(err.value) is NukiApiError and [m for m, _, _ in seen] == ["PUT"]  # refus clair : ni relecture ni rejeu
+        seen.clear()
+        replies[("DELETE", "/smartlock/7/auth/a1")] = [(503, b""), (204, b"")]
+        await api.async_delete_auth(7, "a1")
+        assert [m for m, _, _ in seen] == ["DELETE", "DELETE"]  # DELETE (idempotent) : rejoué
+
+
+async def test_creation_timeout_rereads_and_a_failed_reread_is_uncertain(monkeypatch) -> None:
+    from custom_components.nuki_accesxa.api import NukiApiConnectionError, NukiApiCreateUncertainError
+
+    calls: list[tuple[str, str]] = []
+
+    async def fake_request(self, method, path, **kwargs):
+        calls.append((method, path))
+        if method == "PUT":
+            assert kwargs.get("retry") is False
+            raise NukiApiConnectionError(None, "timeout")
+        raise NukiApiConnectionError(None, "still offline")
+
+    monkeypatch.setattr(NukiApi, "_request", fake_request)
+    api = NukiApi(None, TOKEN)  # type: ignore[arg-type]
+    with pytest.raises(NukiApiCreateUncertainError) as err:
+        await api.async_create_keypad_code(7, name="NA-VOY-1a2b3c4d", code=135791, allowed_from=None, allowed_until=None)
+    assert err.value.status is None and calls == [("PUT", "/smartlock/auth"), ("GET", "/smartlock/7/auth")]

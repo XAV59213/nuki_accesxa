@@ -6,6 +6,7 @@ import asyncio
 from dataclasses import dataclass, field, replace
 from datetime import datetime, time, timedelta
 import logging
+from collections.abc import Awaitable
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -17,7 +18,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .api import find_auth, NukiApi, NukiApiAuthError, NukiApiConnectionError, NukiApiError, NukiApiForbiddenError, NukiApiRateLimitError, is_keypad_paired
+from .api import find_auth, NukiApi, NukiApiAuthError, NukiApiConnectionError, NukiApiCreateUncertainError, NukiApiError, NukiApiForbiddenError, NukiApiRateLimitError, is_keypad_paired
 from .activity import code_status
 from .alerts import ATTEMPT_KEEP, count_in_window, crossed_threshold, invalid_method, last_method, merge_attempts, new_unmanaged_auths, unmanaged_event_payload
 from .authz import AuthzError, UnmanagedAuthError, build_update_payload, is_managed, require_confirmation, summarize_auths, summarize_users
@@ -489,6 +490,23 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
     def _pending_key(self, lock: str, name: str) -> str:
         return f"{lock}:{name}"
 
+    async def async_create_or_pending(self, lock: str, name: str, create: Awaitable[None]) -> bool:
+        """Envoie une création de code ; ``False`` si son issue est inconnue (jamais rejouée à l'aveugle).
+
+        Après une erreur ambiguë (délai, réseau, 5xx) introuvable à la relecture, le code est marqué « en attente »
+        (``pending``, 10 min) : les cycles suivants ne le recréent pas tant qu'il peut encore apparaître chez Nuki ;
+        s'il apparaît, il est retrouvé par son nom ; sinon il est recréé une fois le délai passé.
+        """
+        try:
+            await create
+        except NukiApiCreateUncertainError as err:
+            self._stored.setdefault("pending", {})[self._pending_key(lock, name)] = dt_util.utcnow().timestamp()
+            await self._save()
+            _LOGGER.warning("Keypad code creation on lock …%s: outcome unknown (%s); not sent again, checked at the next sync",
+                            str(lock)[-4:], err.status or "timeout")
+            return False
+        return True
+
     def _prune_pending(self, now: datetime) -> None:
         pending = self._stored.setdefault("pending", {})
         cutoff = now.timestamp() - PENDING_TTL_SECONDS
@@ -580,6 +598,8 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
         """Résumés sans PIN, index des types et état du code de chaque séjour."""
         pending = self._stored.setdefault("pending", {})
         for lock, auths in auths_by_lock.items():
+            for listed in {str(a.get("name")) for a in auths if a.get("name")}:
+                pending.pop(self._pending_key(lock, listed), None)  # création en attente désormais visible chez Nuki
             state.auth_summaries[lock] = summarize_auths(auths, settings.prefix, show_names=self.show_auth_names, now=now)
             self.auth_index[lock] = {
                 str(a["id"]): {"type": a.get("type"), "name": a.get("name"),
@@ -630,10 +650,11 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
                 self._stored["codes"][skey] = code  # persistant AVANT l'appel API
                 await self._save()
             used.add(code)
-            await self.api.async_create_keypad_code(
+            if not await self.async_create_or_pending(lock, c.name, self.api.async_create_keypad_code(
                 lock, name=c.name, code=code,
                 allowed_from=to_nuki_date(c.allowed_from), allowed_until=to_nuki_date(c.allowed_until),
-            )
+            )):
+                continue
             appeared = await self.api.async_wait_for_auth(
                 lock, name=c.name, present=True,
                 timeout=AUTH_PROPAGATION_TIMEOUT, interval=AUTH_PROPAGATION_INTERVAL,
@@ -741,14 +762,14 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
             taken |= used_keypad_codes([a for a in keypad_auths(auths) if a.get("name") != name])
         return taken
 
-    async def _put_profile_code(self, lock: str, c: Any, code: int) -> None:
+    async def _put_profile_code(self, lock: str, c: Any, code: int) -> bool:
         w = c.want
-        await self.api.async_create_keypad_code(
+        return await self.async_create_or_pending(lock, w.name, self.api.async_create_keypad_code(
             lock, name=w.name, code=code,
             allowed_from=to_nuki_date(w.frm) if w.frm else None,
             allowed_until=to_nuki_date(w.until) if w.until else None,
             allowed_weekdays=w.weekdays, allowed_from_time=w.time_from, allowed_until_time=w.time_until,
-        )
+        ))
 
     async def _execute_profiles(
         self, lock: str, prop: dict[str, Any], state: PropertyState, plan: Any, used: set[Any],
@@ -788,7 +809,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
                 await self._save()
             used.add(code)
             try:
-                await self._put_profile_code(lock, c, code)
+                sent = await self._put_profile_code(lock, c, code)
             except NukiApiError as err:
                 if not reused or err.status not in (400, 409, 422):
                     raise
@@ -798,10 +819,12 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
                 self._stored["codes"][skey] = code
                 await self._save()
                 used.add(code)
-                await self._put_profile_code(lock, c, code)
+                sent = await self._put_profile_code(lock, c, code)
             else:
-                if reused:
+                if reused and sent:
                     _LOGGER.info("Profile %s: Keypad code created with its kept code (same code as before)", c.profile_id or c.key)
+            if not sent:
+                continue  # issue inconnue : en attente, vérifiée au prochain cycle (jamais renvoyée à l'aveugle)
             appeared = await self.api.async_wait_for_auth(
                 lock, name=w.name, present=True, timeout=AUTH_PROPAGATION_TIMEOUT, interval=AUTH_PROPAGATION_INTERVAL)
             pending = self._stored.setdefault("pending", {})

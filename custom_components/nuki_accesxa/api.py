@@ -39,6 +39,14 @@ class NukiApiConnectionError(NukiApiError):
     """Réseau / délai dépassé."""
 
 
+class NukiApiCreateUncertainError(NukiApiError):
+    """Création (``PUT``) sans réponse claire (5xx ou délai) et code introuvable à la relecture : issue inconnue.
+
+    Nuki applique les créations en asynchrone (≈ 11 à 17 s) : le code peut encore apparaître. L'appelant ne doit
+    pas recréer à l'aveugle (doublon) ; il marque la création « en attente » et vérifie au cycle suivant.
+    """
+
+
 class NukiApiAuthError(NukiApiError):
     """401 : jeton invalide ou expiré."""
 
@@ -62,6 +70,11 @@ class NukiApiUpgradeRequiredError(NukiApiError):
 class NukiApiLockedError(NukiApiError):
     """423 : autorisation verrouillée par une opération en cours."""
 
+
+
+def _ambiguous(err: NukiApiError) -> bool:
+    """Délai, réseau ou 5xx : le serveur a pu appliquer l'écriture sans le dire."""
+    return isinstance(err, NukiApiConnectionError) or (type(err) is NukiApiError and err.status in RETRY_STATUSES)
 
 
 def _safe_error_detail(body: bytes) -> str:
@@ -126,9 +139,12 @@ class NukiApi:
         *,
         params: dict[str, Any] | None = None,
         payload: Any | None = None,
+        retry: bool | None = None,
     ) -> Any:
+        """Appel brut. Les 5xx sont rejoués (2 fois) sauf pour ``PUT`` (création non idempotente : jamais rejouée)."""
         headers = {"Authorization": f"Bearer {self._token}", "Accept": "application/json"}
-        for attempt in range(MAX_RETRIES + 1):
+        retries = MAX_RETRIES if (method != "PUT" if retry is None else retry) else 0
+        for attempt in range(retries + 1):
             try:
                 async with asyncio.timeout(REQUEST_TIMEOUT):
                     async with self._session.request(
@@ -143,7 +159,7 @@ class NukiApi:
                 self.stats.record(datetime.now(timezone.utc), None, error=type(err).__name__)
                 raise NukiApiConnectionError(None, f"{method} {path}: {type(err).__name__}") from err
 
-            if status in RETRY_STATUSES and attempt < MAX_RETRIES:
+            if status in RETRY_STATUSES and attempt < retries:
                 await asyncio.sleep(2 * (attempt + 1))
                 continue
             break
@@ -194,7 +210,11 @@ class NukiApi:
         allowed_from_time: int | None = None,
         allowed_until_time: int | None = None,
     ) -> None:
-        """PUT /smartlock/auth, type 13 (appliqué en asynchrone, réponse 204)."""
+        """PUT /smartlock/auth, type 13 (appliqué en asynchrone, réponse 204).
+
+        Jamais rejoué automatiquement : après un délai, une erreur réseau ou un 5xx, la liste est relue ; si le code
+        (même nom ``NA-…``) y figure, la création est considérée faite, sinon ``NukiApiCreateUncertainError``.
+        """
         payload: dict[str, Any] = {
             "name": name,
             "type": AUTH_TYPE_KEYPAD_CODE,
@@ -211,7 +231,19 @@ class NukiApi:
             payload["allowedFromTime"] = allowed_from_time
         if allowed_until_time is not None:
             payload["allowedUntilTime"] = allowed_until_time
-        await self._request("PUT", "/smartlock/auth", payload=payload)
+        try:
+            await self._request("PUT", "/smartlock/auth", payload=payload, retry=False)
+        except NukiApiError as err:
+            if not _ambiguous(err):
+                raise
+            # Erreur ambiguë : la création a peut-être été appliquée. On relit avant toute nouvelle tentative.
+            try:
+                found = await self.async_find_auth(smartlock_id, name=name)
+            except NukiApiError:
+                found = None
+            if found is None:
+                raise NukiApiCreateUncertainError(err.status, "creation outcome unknown") from err
+            _LOGGER.info("Keypad code creation answered %s but the code is listed: not created again", err.status or "timeout")
 
     async def async_update_auth_dates(
         self, smartlock_id: int | str, auth_id: str, *, allowed_from: str, allowed_until: str,

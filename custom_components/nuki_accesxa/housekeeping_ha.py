@@ -240,9 +240,11 @@ async def _execute(
             main._stored["codes"][skey] = code  # persistant AVANT l'appel API
             await main.async_save()
         used.add(code)
-        await main.api.async_create_keypad_code(
-            lock, name=c.name, code=code, allowed_from=to_nuki_date(c.allowed_from), allowed_until=to_nuki_date(c.allowed_until))
+        sent = await main.async_create_or_pending(lock, c.name, main.api.async_create_keypad_code(
+            lock, name=c.name, code=code, allowed_from=to_nuki_date(c.allowed_from), allowed_until=to_nuki_date(c.allowed_until)))
         main._cleaner_changes.append(dt_util.utcnow())
+        if not sent:
+            continue  # issue inconnue : en attente, jamais renvoyée à l'aveugle
         appeared = await main.api.async_wait_for_auth(
             lock, name=c.name, present=True, timeout=AUTH_PROPAGATION_TIMEOUT, interval=AUTH_PROPAGATION_INTERVAL)
         pending = main._stored.setdefault("pending", {})
