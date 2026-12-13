@@ -1,13 +1,13 @@
 # Auto-évaluation prudente (version non publiée après la 0.14.3 — 2026-12-13). Intégration personnalisée : aucune certification officielle.
-# Mesures réelles du 13/12/2026 : 835 tests (572 tests purs + 263 tests Home Assistant avec pytest-cov,
+# Mesures réelles du 13/12/2026 : 885 tests (581 tests purs + 304 tests Home Assistant avec pytest-cov,
 # pytest-homeassistant-custom-component, faux serveur Nuki en mémoire, aucun réseau ni jeton réel) ; ils passent sur
-# Home Assistant 2026.2, 2026.8 (version minimale de hacs.json) et 2026.10 ; couverture de lignes combinée 95,2 %
-# (453 lignes non couvertes sur 9 461) ; `config_flow.py` 100 % ; ruff propre ; mypy strict (mypy.ini) : 0 erreur (190 avant),
-# job CI mypy bloquant ; hassfest et validation HACS passent en CI.
-# Niveau atteint : Bronze (toutes les règles Bronze done / exempt). Silver n'est PAS atteint : seule `test-coverage` manque,
-# car la règle exige plus de 95 % pour CHAQUE module et 21 modules sont encore entre 83 et 94 %.
-# Gold : toutes les règles sont done / exempt sauf `dynamic-devices` (todo, voir commentaire). Platinum : `strict-typing` est done.
-# Décompte : 46 done / 2 todo / 6 exempt (54 règles).
+# Home Assistant 2026.2, 2026.8 (version minimale de hacs.json) et 2026.10 ; couverture de lignes combinée 98 %
+# (192 lignes non couvertes sur 9 501), CHAQUE module au-dessus de 95 % (le plus bas : children_ha 95,4 %) ; `config_flow.py` 100 % ;
+# ruff propre ; mypy strict (mypy.ini) : 0 erreur (190 avant), job CI mypy bloquant ; hassfest et validation HACS passent en CI.
+# Niveau atteint : Silver (toutes les règles Bronze et Silver sont done / exempt, `test-coverage` comprise).
+# Gold : toutes les règles sont done / exempt, `dynamic-devices` comprise (serrures et Opener du compte Nuki créés automatiquement).
+# Platinum : `strict-typing` est done.
+# Décompte : 48 done / 0 todo / 6 exempt (54 règles).
 rules:
   action-setup:
     status: done
@@ -97,8 +97,8 @@ rules:
     status: done
     comment: "`async_step_reauth` / `reauth_confirm` ; déclenché par `ConfigEntryAuthFailed` (cycle du coordinateur) et par un 401 sur une action. Tests HA : jeton refusé puis accepté, entrée mise à jour ; 401 pendant un cycle → flux de réauthentification démarré."
   test-coverage:
-    status: todo
-    comment: "835 tests (572 purs + 263 Home Assistant). Couverture de lignes combinée mesurée : 95,2 % (453 lignes manquantes sur 9 461). La règle exige plus de 95 % pour chaque module : 21 modules restent en dessous (autolock_ha 83 %, realtime 86 %, photos_ha 88 %, housekeeping_ha 89 %, night_ha 89 %, api 90 %, lockcfg 90 %, vacation_ha 90 %, notify_ha 91 %, frontend 92 %, lock_coordinator 92 %, tempcodes_ha 92 %, calendar 93 %, coordinator 93 %, activity / alerts / authz / battery_ha / entries_ha / reservations / websocket 94 %). La règle reste donc à faire."
+    status: done
+    comment: "885 tests (581 purs + 304 Home Assistant). Couverture de lignes combinée mesurée le 13/12/2026 : 98 % (192 lignes manquantes sur 9 501) ; chaque module dépasse 95 % (le plus bas : children_ha 95,4 %, coordinator 95,5 %, housekeeping 95,7 %). Mesure : `pytest tests` puis `pytest tests_ha --cov-append` sur Home Assistant 2026.10, rapport `coverage report --skip-covered`."
   devices:
     status: done
     comment: "Un appareil par logement et un par serrure (`DeviceInfo` construit avec ses champs, sans accès de type dict)."
