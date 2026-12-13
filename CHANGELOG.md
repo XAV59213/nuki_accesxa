@@ -4,9 +4,9 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Les notes sont rédigées en français ; chaque version porte un **résumé en anglais** (`> 🇬🇧`).
 *Notes are written in French; every version carries an English summary (`> 🇬🇧`).*
 
-## [Non publié]
+## [0.16.0] — 2026-12-13
 
-> 🇬🇧 **Unreleased.** Margins between two consecutive stays are now bounded so the outgoing and incoming guest codes are never valid at the same time (the gap is split in the middle; with no gap or overlapping source stays, margins are dropped but booked hours are never shortened). Keypad code creation (`PUT /smartlock/auth`) is never retried blindly: after a timeout, network error or 5xx the authorization list is re-read and the code is looked up by its `NA-…` name; if it is not there yet it is marked pending and checked at the next sync, so no duplicate code is created. New `early_checkout` action (and card button) ends the current guest's code now, marks the stay as checked out, fires the departure event once and is remembered across restarts so the next calendar sync never recreates the code; new per-rental **Stay state** sensor (`no_reservation`, `awaiting_checkin`, `checked_in`, `checked_out`) with a `source` attribute (`automatic`, `door_code`, `early_checkout`) and no guest name or email.
+> 🇬🇧 **Released 2026-12-13.** Margins between two consecutive stays are now bounded so the outgoing and incoming guest codes are never valid at the same time (the gap is split in the middle; with no gap or overlapping source stays, margins are dropped but booked hours are never shortened). Keypad code creation (`PUT /smartlock/auth`) is never retried blindly: after a timeout, network error or 5xx the authorization list is re-read and the code is looked up by its `NA-…` name; if it is not there yet it is marked pending and checked at the next sync, so no duplicate code is created. New `early_checkout` action (and card button) ends the current guest's code now, marks the stay as checked out, fires the departure event once and is remembered across restarts so the next calendar sync never recreates the code; new per-rental **Stay state** sensor (`no_reservation`, `awaiting_checkin`, `checked_in`, `checked_out`) with a `source` attribute (`automatic`, `door_code`, `early_checkout`) and no guest name or email.
 
 ### Ajouté
 
