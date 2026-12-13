@@ -166,7 +166,7 @@ caretaker) and **Other** (custom). The two types are clearly distinct:
 | | 🏠 Primary home | 🧳 Rental |
 |---|---|---|
 | Card badge, device model | house with heart, green, “Primary home” | suitcase, orange, “Rental” |
-| Property entities | Family presence, Someone home, Last opened by / at, one presence per member, Access plan | Occupancy, Next arrival, Actual arrival, Current stay, Occupied, Reservations |
+| Property entities | Family presence, Someone home, Last opened by / at, one presence per member, Access plan | Occupancy, Next arrival, Actual arrival, Current stay, Stay state, Occupied, Reservations |
 | Main card | groups (Family, Carers, Friends, Services), visits planned today, existing accesses to attach | current or next stay, stay code |
 | Calendar | **Access plan** (month and week) | **Stays** as bands |
 | Optional notifications | member arrives / leaves, passage outside the slot, missed visit | arrivals, departures, cleaning |
@@ -620,6 +620,7 @@ authorization concerned (`actor_name`, empty for a non-administrator).
 |---|---|---|
 | `calendar` Reservations | **rental** property | stays (and profile slots) |
 | `sensor` Occupancy, Next arrival, Actual arrival, Current stay | **rental** property | rental state |
+| `sensor` Stay state | **rental** property | `no_reservation`, `awaiting_checkin`, `checked_in`, `checked_out`; `source` attribute (`automatic`, `door_code`, `early_checkout`), no name or email |
 | `calendar` Access plan | **primary home** | recurring slots of the attached profiles (never stays) |
 | `sensor` Family presence; `binary_sensor` Someone home, one presence per member | **primary home** | number and list of people at home (`person` entities) |
 | `sensor` Last opened by, Last opened at | **primary home** | profile or person (never a code) and time of the last passage |
@@ -652,7 +653,7 @@ authorization concerned (`actor_name`, empty for a non-administrator).
 | Event | When | Main content |
 |---|---|---|
 | `nuki_accesxa_arrival` | start of a stay | property, dates, nights, `location` |
-| `nuki_accesxa_departure` | end of a stay | same |
+| `nuki_accesxa_departure` | end of a stay | same; after an early checkout: `early_checkout: true` and `checked_out` |
 | `nuki_accesxa_guest_arrived` | first opening with a stay's code | `arrived`, dates, `location` |
 | `nuki_accesxa_profile_access` | passage of a profile | type, label, member, time, action, `location` |
 | `nuki_accesxa_code_created` | code created at Nuki | type, validity, `location`, `turnover` (cleaning between stays) |
@@ -684,6 +685,7 @@ contain the code.
 | `refresh` / `sync_lock` | restart the synchronization |
 | `cleanup_orphans` | delete orphan guest codes |
 | `get_code` / `regenerate_code` | read / regenerate a stay's code (administrator) |
+| `early_checkout` | early checkout: ends the current stay's code now, marks the stay checked out (departure event), never recreated afterwards; also a card button (administrator) |
 | `reveal_code` | read a Keypad authorization's code on demand (administrator user, option on) |
 | `get_access_info` | code, address and links for a welcome message (administrator) |
 | `create_profile` / `update_profile` / `delete_profile` | manage profiles (`calendar_entity`, `keep_code`, `title_filter` for a calendar-driven code) |

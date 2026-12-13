@@ -166,7 +166,7 @@ custode) e **Altro** (personalizzato). I due tipi sono chiaramente distinti:
 | | 🏠 Residenza principale | 🧳 Affitto |
 |---|---|---|
 | Badge della card, modello del dispositivo | casa con cuore, verde, « Residenza principale » | valigia, arancione, « Affitto » |
-| Entità dell'alloggio | Persone in casa, Qualcuno in casa, Ultima apertura di / Ultima apertura, una presenza per membro, Piano di accesso | Occupazione, Prossimo arrivo, Arrivo effettivo, Soggiorno in corso, Occupato, Prenotazioni |
+| Entità dell'alloggio | Persone in casa, Qualcuno in casa, Ultima apertura di / Ultima apertura, una presenza per membro, Piano di accesso | Occupazione, Prossimo arrivo, Arrivo effettivo, Soggiorno in corso, Stato del soggiorno, Occupato, Prenotazioni |
 | Card principale | gruppi (Famiglia, Assistenti, Amici, Servizi), visite previste oggi, accessi esistenti da collegare | soggiorno in corso o prossimo, codice del soggiorno |
 | Calendario | **Piano di accesso** (mese e settimana) | **Soggiorni** a fasce |
 | Notifiche facoltative | membro arriva / esce, passaggio fuori fascia, visita mancata | arrivi, partenze, pulizia |
@@ -622,6 +622,7 @@ autorizzazione interessata (`actor_name`, vuoto per un non amministratore).
 |---|---|---|
 | `calendar` Prenotazioni | alloggio **in affitto** | soggiorni (e fasce dei profili) |
 | `sensor` Occupazione, Prossimo arrivo, Arrivo effettivo, Soggiorno in corso | alloggio **in affitto** | stato dell'affitto |
+| `sensor` Stato del soggiorno | alloggio **in affitto** | `no_reservation`, `awaiting_checkin`, `checked_in`, `checked_out`; attributo `source` (`automatic`, `door_code`, `early_checkout`), senza nome né e-mail |
 | `calendar` Piano di accesso | **residenza principale** | fasce ricorrenti dei profili collegati (mai soggiorni) |
 | `sensor` Persone in casa; `binary_sensor` Qualcuno in casa, una presenza per membro | **residenza principale** | numero ed elenco delle persone in casa (entità `person`) |
 | `sensor` Ultima apertura di, Ultima apertura | **residenza principale** | profilo o persona (mai un codice) e ora dell'ultimo passaggio |
@@ -654,7 +655,7 @@ autorizzazione interessata (`actor_name`, vuoto per un non amministratore).
 | Evento | Quando | Contenuto principale |
 |---|---|---|
 | `nuki_accesxa_arrival` | inizio di un soggiorno | alloggio, date, notti, `location` |
-| `nuki_accesxa_departure` | fine di un soggiorno | uguale |
+| `nuki_accesxa_departure` | fine di un soggiorno | uguale; dopo una partenza anticipata: `early_checkout: true` e `checked_out` |
 | `nuki_accesxa_guest_arrived` | prima apertura con il codice di un soggiorno | `arrived`, date, `location` |
 | `nuki_accesxa_profile_access` | passaggio di un profilo | tipo, etichetta, membro, ora, azione, `location` |
 | `nuki_accesxa_code_created` | codice creato su Nuki | tipo, validità, `location`, `turnover` (pulizia tra i soggiorni) |
@@ -686,6 +687,7 @@ contengono mai il codice.
 | `refresh` / `sync_lock` | riavviare la sincronizzazione |
 | `cleanup_orphans` | eliminare i codici ospite orfani |
 | `get_code` / `regenerate_code` | leggere / rigenerare il codice di un soggiorno (amministratore) |
+| `early_checkout` | partenza anticipata: termina subito il codice del soggiorno in corso, segna il soggiorno come concluso (evento di partenza), mai ricreato in seguito; anche come pulsante della scheda (amministratore) |
 | `reveal_code` | leggere su richiesta il codice di un'autorizzazione Keypad (utente amministratore, opzione attiva) |
 | `get_access_info` | codice, indirizzo e link per un messaggio di benvenuto (amministratore) |
 | `create_profile` / `update_profile` / `delete_profile` | gestire i profili (`calendar_entity`, `keep_code`, `title_filter` per un codice guidato da un calendario) |

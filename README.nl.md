@@ -166,7 +166,7 @@ beheerder) en **Overig** (aangepast). De twee typen zijn duidelijk verschillend:
 | | 🏠 Hoofdwoning | 🧳 Verhuur |
 |---|---|---|
 | Badge op de kaart, apparaatmodel | huis met hart, groen, „Hoofdwoning” | koffer, oranje, „Verhuur” |
-| Entiteiten van de accommodatie | Personen thuis, Iemand thuis, Laatst geopend door / Laatste opening, één aanwezigheid per lid, Toegangsschema | Bezetting, Volgende aankomst, Werkelijke aankomst, Huidig verblijf, Bezet, Reserveringen |
+| Entiteiten van de accommodatie | Personen thuis, Iemand thuis, Laatst geopend door / Laatste opening, één aanwezigheid per lid, Toegangsschema | Bezetting, Volgende aankomst, Werkelijke aankomst, Huidig verblijf, Verblijfsstatus, Bezet, Reserveringen |
 | Hoofdkaart | groepen (Familie, Zorgverleners, Vrienden, Diensten), vandaag geplande bezoeken, bestaande toegangen om te koppelen | huidig of volgend verblijf, code van het verblijf |
 | Kalender | **Toegangsschema** (maand en week) | **Verblijven** als balken |
 | Optionele meldingen | lid komt thuis / vertrekt, doorgang buiten het tijdvak, gemist bezoek | aankomsten, vertrekken, schoonmaak |
@@ -622,6 +622,7 @@ betreffende autorisatie (`actor_name`, leeg voor iemand die geen beheerder is).
 |---|---|---|
 | `calendar` Reserveringen | accommodatie **verhuur** | verblijven (en tijdvakken van profielen) |
 | `sensor` Bezetting, Volgende aankomst, Werkelijke aankomst, Huidig verblijf | accommodatie **verhuur** | status van de verhuur |
+| `sensor` Verblijfsstatus | accommodatie **verhuur** | `no_reservation`, `awaiting_checkin`, `checked_in`, `checked_out`; attribuut `source` (`automatic`, `door_code`, `early_checkout`), zonder naam of e-mail |
 | `calendar` Toegangsschema | **hoofdwoning** | terugkerende tijdvakken van de gekoppelde profielen (nooit verblijven) |
 | `sensor` Personen thuis; `binary_sensor` Iemand thuis, één aanwezigheid per lid | **hoofdwoning** | aantal en lijst van personen thuis (`person`-entiteiten) |
 | `sensor` Laatst geopend door, Laatste opening | **hoofdwoning** | profiel of persoon (nooit een code) en tijd van de laatste doorgang |
@@ -654,7 +655,7 @@ betreffende autorisatie (`actor_name`, leeg voor iemand die geen beheerder is).
 | Gebeurtenis | Wanneer | Belangrijkste inhoud |
 |---|---|---|
 | `nuki_accesxa_arrival` | begin van een verblijf | accommodatie, datums, nachten, `location` |
-| `nuki_accesxa_departure` | einde van een verblijf | hetzelfde |
+| `nuki_accesxa_departure` | einde van een verblijf | hetzelfde; na vroegtijdig vertrek: `early_checkout: true` en `checked_out` |
 | `nuki_accesxa_guest_arrived` | eerste opening met de code van een verblijf | `arrived`, datums, `location` |
 | `nuki_accesxa_profile_access` | doorgang van een profiel | type, label, lid, tijd, actie, `location` |
 | `nuki_accesxa_code_created` | code aangemaakt bij Nuki | type, geldigheid, `location`, `turnover` (schoonmaak tussen verblijven) |
@@ -686,6 +687,7 @@ de code.
 | `refresh` / `sync_lock` | de synchronisatie opnieuw starten |
 | `cleanup_orphans` | verweesde gastcodes verwijderen |
 | `get_code` / `regenerate_code` | de code van een verblijf lezen / opnieuw genereren (beheerder) |
+| `early_checkout` | vroegtijdig vertrek: beëindigt de code van het huidige verblijf nu, markeert het verblijf als vertrokken (vertrekgebeurtenis), daarna nooit opnieuw aangemaakt; ook als knop op de kaart (beheerder) |
 | `reveal_code` | de code van een Keypad-autorisatie op aanvraag lezen (beheerder, optie aan) |
 | `get_access_info` | code, adres en links voor een welkomstbericht (beheerder) |
 | `create_profile` / `update_profile` / `delete_profile` | profielen beheren (`calendar_entity`, `keep_code`, `title_filter` voor een door een kalender gestuurde code) |

@@ -37,6 +37,7 @@ const NAC_I18N = {
       with_code: "Inclure le code d'accès (administrateur)", code_note: "Le code apparaît uniquement ici, jamais dans la notification ni les journaux.", make: "Préparer", copy: "Copier", copied: "Copié",
       unknown: "Marqueur(s) inconnu(s) : {n}", no_reveal: "L'affichage des codes est désactivé dans les options.", notify: "Aussi en notification persistante (sans le code)",
       door_open: "Porte ouverte depuis {n} min", door_left: "Porte restée ouverte", door_ack: "Pris en compte", door_snooze: "Reporter {n} min", door_acked: "pris en compte", door_snoozed: "reporté", door_strong: "Alerte renforcée",
+      checkout: "Départ anticipé", checkout_q: "Terminer le séjour maintenant ? Le code du voyageur est supprimé et ne sera pas recréé.",
       reasons: { night: "mode nuit", away: "tout le monde est parti", vacation: "mode vacances", vacant: "location vide" }, door_never: "jamais", door_last: "Dernière ouverture", reminders: "{n} rappel(s)",
     },
     kind: { stay_cleaning: "Code ménage", cleaning: "Ménage", doctor: "Médecin", nurse: "Infirmière", guardian: "Gardien", friends: "Amis", family: "Famille", custom: "Personnalisé", temp: "Code temporaire" },
@@ -146,6 +147,7 @@ const NAC_I18N = {
       with_code: "Include the access code (administrator)", code_note: "The code only appears here, never in the notification or the logs.", make: "Prepare", copy: "Copy", copied: "Copied",
       unknown: "Unknown field(s): {n}", no_reveal: "Code display is disabled in the options.", notify: "Also as a persistent notification (without the code)",
       door_open: "Door open for {n} min", door_left: "Door left open", door_ack: "Got it", door_snooze: "Snooze {n} min", door_acked: "acknowledged", door_snoozed: "snoozed", door_strong: "Stronger alert",
+      checkout: "Early checkout", checkout_q: "End the stay now? The guest code is deleted and will not be recreated.",
       reasons: { night: "night mode", away: "everyone is away", vacation: "vacation mode", vacant: "vacant rental" }, door_never: "never", door_last: "Last opening", reminders: "{n} reminder(s)",
     },
     kind: { stay_cleaning: "Cleaning code", cleaning: "Cleaning", doctor: "Doctor", nurse: "Nurse", guardian: "Caretaker", friends: "Friends", family: "Family", custom: "Custom", temp: "Temporary code" },
@@ -370,6 +372,7 @@ const NAC_I18N = {
       door_acked: "bestätigt",
       door_snoozed: "zurückgestellt",
       door_strong: "Stärkerer Alarm",
+      checkout: "Vorzeitige Abreise", checkout_q: "Aufenthalt jetzt beenden? Der Gastcode wird gelöscht und nicht neu erstellt.",
       reasons: {
         night: "Nachtmodus",
         away: "alle sind abwesend",
@@ -933,6 +936,7 @@ const NAC_I18N = {
       door_acked: "confermato",
       door_snoozed: "posticipato",
       door_strong: "Allarme più forte",
+      checkout: "Partenza anticipata", checkout_q: "Terminare ora il soggiorno? Il codice dell'ospite viene eliminato e non sarà ricreato.",
       reasons: {
         night: "modalità notte",
         away: "tutti sono fuori",
@@ -1496,6 +1500,7 @@ const NAC_I18N = {
       door_acked: "bevestigd",
       door_snoozed: "gesluimerd",
       door_strong: "Sterkere melding",
+      checkout: "Vroegtijdig vertrek", checkout_q: "Het verblijf nu beëindigen? De gastcode wordt verwijderd en niet opnieuw aangemaakt.",
       reasons: {
         night: "nachtmodus",
         away: "iedereen is weg",
@@ -2329,6 +2334,13 @@ class NukiAccesXaCard extends HTMLElement {
         else await this._careCall("regenerate_cleaner_code", { property_id: prop.id, reservation_key: b.dataset.key });
       } catch (e) { this._error = e?.message || String(e); }
       this._busy = false; this._load(); later();
+    } else if (a === "care_checkout" || a === "care_checkout_no") {
+      this._checkout = a === "care_checkout" ? b.dataset.key : null; this._render();
+    } else if (a === "care_checkout_yes") {
+      if (this._busy) return;
+      this._busy = true; this._checkout = null; this._render();
+      try { await this._careCall("early_checkout", { property_id: prop.id, reservation_key: b.dataset.key }); } catch (e) { this._error = e?.message || String(e); }
+      this._busy = false; this._load(); later();
     } else if (a === "care_welcome") this._care = { dlg: "welcome", key: b.dataset.key, include_code: false, notify: false }, this._render();
     else if (a === "care_wgo") {
       if (await this._careRun(() => this._careCall("render_welcome_message", { property_id: prop.id, reservation_key: d.key, include_code: !!d.include_code, notify: !!d.notify }, true).then((r) => { d.result = r; }))) { if (d.result && d.result.code_included) { clearTimeout(this._careTimer); this._careTimer = setTimeout(() => this._careClose(), 60000); } this._render(); }
@@ -2660,7 +2672,8 @@ class NukiAccesXaCard extends HTMLElement {
           <div class="row"><span>${t.code_status}</span><span class="chip ${st.code_status === "active" ? "ok" : st.code_status === "pending" ? "warn" : ""}">${nacEsc(t.st[st.code_status] || st.code_status)}</span></div>
           ${this._canReveal(admin, this._data?.reveal_allowed) ? `<div class="row"><span>${t.code}</span>${this._eyeHtml(t, "stay", st.key, prop.id)}</div>` : ""}
           ${this._cleanerRow(t, prop, st, admin)}
-          ${admin ? `<div class="pbtn"><button class="sec" data-act="care_welcome" data-key="${nacEsc(st.key)}"><ha-icon icon="mdi:message-text-outline"></ha-icon> ${nacEsc(t.wm.welcome)}</button></div>` : ""}
+          ${admin ? `<div class="pbtn"><button class="sec" data-act="care_welcome" data-key="${nacEsc(st.key)}"><ha-icon icon="mdi:message-text-outline"></ha-icon> ${nacEsc(t.wm.welcome)}</button>${prop.current ? `<button class="sec" data-act="care_checkout" data-key="${nacEsc(st.key)}" ${this._busy ? "disabled" : ""}><ha-icon icon="mdi:exit-run"></ha-icon> ${nacEsc(t.wm.checkout)}</button>` : ""}</div>` : ""}
+          ${admin && prop.current && this._checkout === st.key ? `<div class="confirm"><span>${nacEsc(t.wm.checkout_q)}</span><button data-act="care_checkout_yes" data-key="${nacEsc(st.key)}">${t.yes}</button><button class="sec" data-act="care_checkout_no">${t.cancel}</button></div>` : ""}
         </div>${this._welcomeDialog(t, prop)}`;
       }
     }

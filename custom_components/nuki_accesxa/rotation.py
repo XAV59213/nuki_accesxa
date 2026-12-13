@@ -143,11 +143,13 @@ def build_plan(
     reservations: list[Reservation],
     auths: list[dict[str, Any]],
     s: Settings,
+    checked_out: set[str] | frozenset[str] = frozenset(),
 ) -> Plan:
     """Calcule les actions à mener pour une serrure.
 
     - Fenêtre du code : séjour élargi des marges, bornées entre deux séjours consécutifs (``code_windows``).
     - Création à J-``create_days_before`` de l'arrivée, tant que le séjour n'est pas fini.
+    - Départ anticipé (``checked_out``) : le code n'est jamais (re)créé et un code encore présent est supprimé.
     - Mise à jour si les dates de la réservation ont changé (±2 min).
     - Suppression au départ (fin de fenêtre dépassée) ou si la réservation a disparu
       (annulation) ; suppression des orphelins (code préfixé sans réservation connue).
@@ -162,7 +164,7 @@ def build_plan(
     for res in sorted(reservations, key=lambda r: r.start):
         key = reservation_key(s.property_id, res.uid)
         frm, until = windows[key]
-        if now >= until:
+        if now >= until or key in checked_out:
             continue
         if now >= frm - timedelta(days=s.create_days_before):
             desired[key] = (res, frm, until)
@@ -178,6 +180,10 @@ def build_plan(
         auth_id = str(auth.get("id"))
         if key in existing:  # doublon : on supprime le surplus
             plan.deletes.append(Delete(auth_id, key, "orphan"))
+            deleted_ids.add(auth_id)
+            continue
+        if key in checked_out:  # départ anticipé : le code du séjour s'arrête maintenant
+            plan.deletes.append(Delete(auth_id, key, "ended"))
             deleted_ids.add(auth_id)
             continue
         if key in desired:

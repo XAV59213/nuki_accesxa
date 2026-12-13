@@ -166,7 +166,7 @@ Hausmeister) und **Andere** (benutzerdefiniert). Die beiden Typen sind klar unte
 | | 🏠 Hauptwohnsitz | 🧳 Vermietung |
 |---|---|---|
 | Kartenabzeichen, Gerätemodell | Haus mit Herz, grün, „Hauptwohnsitz“ | Koffer, orange, „Vermietung“ |
-| Entitäten der Unterkunft | Personen zu Hause, Jemand zu Hause, Zuletzt geöffnet von / Letztes Öffnen, eine Anwesenheit pro Mitglied, Zugangsplan | Belegung, Nächste Anreise, Tatsächliche Anreise, Aktueller Aufenthalt, Belegt, Reservierungen |
+| Entitäten der Unterkunft | Personen zu Hause, Jemand zu Hause, Zuletzt geöffnet von / Letztes Öffnen, eine Anwesenheit pro Mitglied, Zugangsplan | Belegung, Nächste Anreise, Tatsächliche Anreise, Aktueller Aufenthalt, Aufenthaltsstatus, Belegt, Reservierungen |
 | Hauptkarte | Gruppen (Familie, Pflegekräfte, Freunde, Dienstleister), heute geplante Besuche, zu verknüpfende bestehende Zugänge | aktueller oder nächster Aufenthalt, Code des Aufenthalts |
 | Kalender | **Zugangsplan** (Monat und Woche) | **Aufenthalte** als Bänder |
 | Optionale Benachrichtigungen | Mitglied kommt / geht, Durchgang außerhalb des Zeitfensters, verpasster Besuch | Anreisen, Abreisen, Reinigung |
@@ -622,6 +622,7 @@ betreffenden Berechtigung zu (`actor_name`, leer für einen Nicht-Administrator)
 |---|---|---|
 | `calendar` Reservierungen | Unterkunft **Vermietung** | Aufenthalte (und Profil-Zeitfenster) |
 | `sensor` Belegung, Nächste Anreise, Tatsächliche Anreise, Aktueller Aufenthalt | Unterkunft **Vermietung** | Zustand der Vermietung |
+| `sensor` Aufenthaltsstatus | Unterkunft **Vermietung** | `no_reservation`, `awaiting_checkin`, `checked_in`, `checked_out`; Attribut `source` (`automatic`, `door_code`, `early_checkout`), ohne Name oder E-Mail |
 | `calendar` Zugangsplan | **Hauptwohnsitz** | wiederkehrende Zeitfenster der verknüpften Profile (nie Aufenthalte) |
 | `sensor` Personen zu Hause; `binary_sensor` Jemand zu Hause, eine Anwesenheit pro Mitglied | **Hauptwohnsitz** | Anzahl und Liste der Personen zu Hause (`person`-Entitäten) |
 | `sensor` Zuletzt geöffnet von, Letztes Öffnen | **Hauptwohnsitz** | Profil oder Person (nie ein Code) und Uhrzeit des letzten Durchgangs |
@@ -654,7 +655,7 @@ betreffenden Berechtigung zu (`actor_name`, leer für einen Nicht-Administrator)
 | Ereignis | Wann | Hauptinhalt |
 |---|---|---|
 | `nuki_accesxa_arrival` | Beginn eines Aufenthalts | Unterkunft, Daten, Nächte, `location` |
-| `nuki_accesxa_departure` | Ende eines Aufenthalts | dasselbe |
+| `nuki_accesxa_departure` | Ende eines Aufenthalts | dasselbe; nach vorzeitiger Abreise: `early_checkout: true` und `checked_out` |
 | `nuki_accesxa_guest_arrived` | erstes Öffnen mit dem Code eines Aufenthalts | `arrived`, Daten, `location` |
 | `nuki_accesxa_profile_access` | Durchgang eines Profils | Typ, Bezeichnung, Mitglied, Uhrzeit, Aktion, `location` |
 | `nuki_accesxa_code_created` | Code bei Nuki erstellt | Typ, Gültigkeit, `location`, `turnover` (Reinigung zwischen Aufenthalten) |
@@ -686,6 +687,7 @@ den Code.
 | `refresh` / `sync_lock` | die Synchronisierung neu starten |
 | `cleanup_orphans` | verwaiste Gästecodes löschen |
 | `get_code` / `regenerate_code` | den Code eines Aufenthalts lesen / neu erzeugen (Administrator) |
+| `early_checkout` | vorzeitige Abreise: beendet den Code des aktuellen Aufenthalts sofort, markiert ihn als abgereist (Abreise-Ereignis), danach nie neu erstellt; auch als Kartenschaltfläche (Administrator) |
 | `reveal_code` | den Code einer Keypad-Berechtigung bei Bedarf lesen (Administrator, Option aktiv) |
 | `get_access_info` | Code, Adresse und Links für eine Willkommensnachricht (Administrator) |
 | `create_profile` / `update_profile` / `delete_profile` | Profile verwalten (`calendar_entity`, `keep_code`, `title_filter` für einen vom Kalender gesteuerten Code) |

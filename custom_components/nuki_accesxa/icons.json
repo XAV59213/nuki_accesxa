@@ -104,6 +104,9 @@
     },
     "retry_temporary_code": {
       "service": "mdi:key-refresh"
+    },
+    "early_checkout": {
+      "service": "mdi:exit-run"
     }
   },
   "entity": {
@@ -252,6 +255,15 @@
       },
       "next_cleaning": {
         "default": "mdi:broom"
+      },
+      "stay_state": {
+        "default": "mdi:bed",
+        "state": {
+          "no_reservation": "mdi:calendar-blank-outline",
+          "awaiting_checkin": "mdi:account-clock",
+          "checked_in": "mdi:bed",
+          "checked_out": "mdi:exit-run"
+        }
       }
     },
     "binary_sensor": {

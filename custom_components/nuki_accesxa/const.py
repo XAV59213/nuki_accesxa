@@ -247,6 +247,7 @@ ACTION_PREFIX: Final = "NAX|"  # identifiants d'actions des notifications intera
 SERVICE_REFRESH: Final = "refresh"
 SERVICE_CLEANUP: Final = "cleanup_orphans"
 SERVICE_REGENERATE: Final = "regenerate_code"
+SERVICE_EARLY_CHECKOUT: Final = "early_checkout"
 SERVICE_GET_CODE: Final = "get_code"
 SERVICE_REVEAL_CODE: Final = "reveal_code"
 SERVICE_LOCK_ACTION: Final = "lock_action"

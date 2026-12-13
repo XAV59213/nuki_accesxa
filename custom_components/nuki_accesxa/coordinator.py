@@ -66,6 +66,7 @@ from .profiles import (
 )
 from .repairs import async_clear_issue, async_raise_issue
 from .reservations import async_fetch_reservations, parse_time
+from .stay_state import stay_state
 from .rotation import (
     Plan, Settings, build_plan, code_windows, hold_missing, keypad_auths, limit_destructive, occupancy, rebalance_creates, to_nuki_date,
     used_keypad_codes,
@@ -479,6 +480,21 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
         result: str | None = self._stored.get("real_arrivals", {}).get(f"{property_id}:{key}")
         return result
 
+    def checked_out_of(self, property_id: str) -> dict[str, str]:
+        """Départs anticipés d'un logement : clé de réservation -> date ISO (mémorisés, survivent au redémarrage)."""
+        prefix = f"{property_id}:"
+        return {k[len(prefix):]: str(v.get("at")) for k, v in self._stored.get("checked_out", {}).items()
+                if k.startswith(prefix) and isinstance(v, dict)}
+
+    def stay_state_of(self, property_id: str) -> dict[str, Any]:
+        """État du séjour (capteur) : aucun nom, aucun e-mail, aucun code."""
+        prop = self.prop_by_id(property_id)
+        state = (self.data or {}).get(property_id)
+        reservations = state.reservations if state else []
+        windows = code_windows(reservations, self._settings(prop)) if prop else {}
+        return stay_state(dt_util.utcnow(), reservations, property_id, windows=windows,
+                          arrivals=self._arrivals_of(property_id), checked_out=self.checked_out_of(property_id))
+
     def get_cursor(self, lock_id: str) -> dict[str, Any] | None:
         result: dict[str, Any] | None = self._stored.setdefault("log_cursors", {}).get(lock_id)
         return result
@@ -542,7 +558,8 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
             if lock_info and not is_keypad_paired(lock_info):
                 self._raise_issue(f"nokeypad_{lock}", "no_keypad", {"property": state.name, "lock": lock[-4:]})
             lim = self.code_limits(lock)
-            plan = build_plan(now, state.reservations, auths, replace(settings, soft_limit=lim.soft))
+            plan = build_plan(now, state.reservations, auths, replace(settings, soft_limit=lim.soft),
+                              checked_out=set(self.checked_out_of(state.property_id)))
             plan.deletes = drop_protected(plan.deletes, protected_ids(self.adoptions))  # une autorisation adoptée n'est jamais supprimée
             # Réservation disparue du flux : suppression seulement après N synchronisations réussies consécutives,
             # jamais pendant un séjour en cours ou imminent (problème dans Réparations à la place).
@@ -612,8 +629,12 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
             self._track_fobs(lock, auths)
             self._track_imported(lock, auths)
         windows = code_windows(state.reservations, settings)
+        checked = self.checked_out_of(settings.property_id)
         for res in state.reservations:
             key = reservation_key(settings.property_id, res.uid)
+            if key in checked:  # départ anticipé : le code est supprimé, jamais recréé
+                state.code_status[key] = "deleted"
+                continue
             name = managed_name(settings.prefix, key)
             found = []
             for lock, auths in auths_by_lock.items():
@@ -1367,6 +1388,10 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
         keys = {f"{p.property_id}:{reservation_key(p.property_id, r.uid)}" for p in data.values() for r in p.reservations}
         for k in ("arrived", "departed"):
             self._stored[k] = [x for x in self._stored[k] if x in keys]
+        cutoff = dt_util.utcnow() - timedelta(days=2)
+        checked = self._stored.setdefault("checked_out", {})
+        for k in [k for k, v in checked.items() if k not in keys and _ended_before(v, cutoff)]:
+            checked.pop(k, None)  # séjour terminé et sorti du calendrier : plus rien à empêcher
 
     async def _async_tick(self, _now: datetime | None = None) -> None:
         if not self.data:
@@ -1389,13 +1414,9 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
         for state in self.data.values():
             for res in state.reservations:
                 key = f"{state.property_id}:{reservation_key(state.property_id, res.uid)}"
-                payload = {
-                    "property_id": state.property_id, "property_name": state.name,
-                    "reservation_key": key.split(":")[1],
-                    "start": res.start.isoformat(), "end": res.end.isoformat(),
-                    "nights": max(1, (res.end.date() - res.start.date()).days),
-                    "location": self.location_of(self.prop_by_id(state.property_id)),
-                }
+                if key in self._stored.get("checked_out", {}):  # départ anticipé : déjà annoncé, une seule fois
+                    continue
+                payload = self._stay_payload(state, res)
                 if res.start <= now < res.end and key not in self._stored["arrived"]:
                     self._stored["arrived"].append(key)
                     changed = True
@@ -1411,6 +1432,73 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
         if changed:
             await self._save()
             self.async_update_listeners()
+
+    def _stay_payload(self, state: PropertyState, res: Reservation) -> dict[str, Any]:
+        """Données des événements d'arrivée / de départ : clé, dates, lieu ; jamais de nom ni de code."""
+        return {
+            "property_id": state.property_id, "property_name": state.name,
+            "reservation_key": reservation_key(state.property_id, res.uid),
+            "start": res.start.isoformat(), "end": res.end.isoformat(),
+            "nights": max(1, (res.end.date() - res.start.date()).days),
+            "location": self.location_of(self.prop_by_id(state.property_id)),
+        }
+
+    async def async_early_checkout(self, property_id: str, key: str | None = None) -> dict[str, Any]:
+        """Départ anticipé : le code du séjour s'arrête maintenant et le séjour est marqué parti.
+
+        Le départ est mémorisé AVANT les appels à Nuki : le code n'est jamais recréé (même après un redémarrage
+        ou une nouvelle lecture du calendrier) et, si la suppression échoue ou n'est pas appliquée, la
+        synchronisation suivante la reprend (suppression vérifiée, backoff, réparation). L'événement
+        ``nuki_accesxa_departure`` part une seule fois (``early_checkout: true``).
+        """
+        prop = self.prop_by_id(property_id)
+        if prop is None:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="unknown_property")
+        if self.residence_type(prop) != RESIDENCE_RENTAL:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="checkout_not_rental")
+        state = (self.data or {}).get(property_id)
+        now = dt_util.utcnow()
+        stays = {reservation_key(property_id, r.uid): r for r in (state.reservations if state else [])}
+        checked = self._stored.setdefault("checked_out", {})
+        if key is None:
+            key = next((k for k, r in sorted(stays.items(), key=lambda kv: kv[1].start)
+                        if r.start <= now < r.end and f"{property_id}:{k}" not in checked), None)
+        res = stays.get(key) if key else None
+        if state is None or key is None or res is None or not res.start <= now < res.end:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="checkout_no_stay")
+        skey = f"{property_id}:{key}"
+        if skey in checked:  # déjà parti : rien de plus (idempotent)
+            return {"reservation_key": key, "checked_out_at": checked[skey].get("at"), "codes_deleted": 0, "codes_pending": 0,
+                    "already": True}
+        checked[skey] = {"at": now.isoformat(), "end": res.end.isoformat()}
+        for lst in ("arrived", "departed"):  # l'arrivée et le départ ne seront plus annoncés par la minuterie
+            if skey not in self._stored[lst]:
+                self._stored[lst].append(skey)
+        await self._save()
+        name = managed_name(self.prefix, key)
+        deleted = pending = 0
+        for lock in [str(x) for x in prop.get(CONF_LOCKS, [])]:
+            self._stored.setdefault("pending", {}).pop(self._pending_key(lock, name), None)
+            try:
+                for a in keypad_auths(await self.api.async_get_auths(lock)):
+                    if a.get("name") != name or not a.get("id"):
+                        continue
+                    if await self.async_delete_verified(lock, str(a["id"])):
+                        deleted += 1
+                    else:
+                        pending += 1
+            except NukiApiError as err:
+                pending += 1  # repris à la prochaine synchronisation (le code n'est plus attendu)
+                _LOGGER.warning("Early checkout on lock …%s: Nuki error %s; the code is removed at the next sync", lock[-4:], err.status)
+        self._stored["codes"].pop(skey, None)
+        await self._save()
+        state.code_status[key] = "deleted"
+        self.hass.bus.async_fire(EVENT_DEPARTURE, {**self._stay_payload(state, res), "early_checkout": True,
+                                                   "checked_out": now.isoformat()})
+        self._notify(tr(self.lang, "departure", name=state.name))
+        self.async_update_listeners()
+        return {"reservation_key": key, "checked_out_at": now.isoformat(), "codes_deleted": deleted, "codes_pending": pending,
+                "already": False}
 
     # ------------------------------------------------------------ services
     async def async_cleanup_orphans(self) -> None:
@@ -1647,8 +1735,19 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
 
     def current_occupancy(self, property_id: str) -> dict[str, Any]:
         state = (self.data or {}).get(property_id)
-        info = occupancy(dt_util.utcnow(), state.reservations if state else [])
+        checked = self.checked_out_of(property_id)
+        info = occupancy(dt_util.utcnow(), [r for r in (state.reservations if state else [])
+                                            if reservation_key(property_id, r.uid) not in checked])
         cur = info["current"]
         info["current_key"] = reservation_key(property_id, cur.uid) if cur else None
         info["next_key"] = reservation_key(property_id, info["next"].uid) if info["next"] else None
         return info
+
+
+def _ended_before(entry: Any, cutoff: datetime) -> bool:
+    """Départ anticipé mémorisé dont le séjour s'est terminé avant ``cutoff`` (entrée illisible : oubliée)."""
+    try:
+        end = datetime.fromisoformat(str((entry or {}).get("end")))
+    except (AttributeError, ValueError):
+        return True
+    return end < cutoff

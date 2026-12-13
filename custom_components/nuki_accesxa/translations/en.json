@@ -836,6 +836,40 @@
       },
       "next_cleaning": {
         "name": "Next cleaning"
+      },
+      "stay_state": {
+        "name": "Stay state",
+        "state": {
+          "no_reservation": "No reservation",
+          "awaiting_checkin": "Awaiting check-in",
+          "checked_in": "Checked in",
+          "checked_out": "Checked out"
+        },
+        "state_attributes": {
+          "source": {
+            "name": "Source",
+            "state": {
+              "automatic": "Automatic",
+              "door_code": "Door code",
+              "early_checkout": "Early checkout"
+            }
+          },
+          "reservation_key": {
+            "name": "Stay key"
+          },
+          "arrival": {
+            "name": "Arrival"
+          },
+          "departure": {
+            "name": "Departure"
+          },
+          "checked_in_at": {
+            "name": "Checked in at"
+          },
+          "checked_out_at": {
+            "name": "Checked out at"
+          }
+        }
       }
     },
     "switch": {
@@ -1584,6 +1618,20 @@
           "description": "8-character key of the temporary code (as shown in the card)."
         }
       }
+    },
+    "early_checkout": {
+      "name": "Early checkout",
+      "description": "Ends the current stay's code now and marks the stay as checked out (departure event); the code is not recreated.",
+      "fields": {
+        "property_id": {
+          "name": "Property",
+          "description": "Property identifier."
+        },
+        "reservation_key": {
+          "name": "Stay key",
+          "description": "8-character key (optional: current stay by default)."
+        }
+      }
     }
   },
   "issues": {
@@ -1826,6 +1874,12 @@
     },
     "temp_retry_expired": {
       "message": "This temporary code expires in less than 5 minutes: create a new one instead."
+    },
+    "checkout_not_rental": {
+      "message": "Early checkout only exists for rentals."
+    },
+    "checkout_no_stay": {
+      "message": "No current stay to end."
     }
   },
   "selector": {

@@ -836,6 +836,40 @@
       },
       "next_cleaning": {
         "name": "Prochain ménage"
+      },
+      "stay_state": {
+        "name": "État du séjour",
+        "state": {
+          "no_reservation": "Aucune réservation",
+          "awaiting_checkin": "En attente d'arrivée",
+          "checked_in": "Arrivé",
+          "checked_out": "Parti"
+        },
+        "state_attributes": {
+          "source": {
+            "name": "Source",
+            "state": {
+              "automatic": "Automatique",
+              "door_code": "Code de la porte",
+              "early_checkout": "Départ anticipé"
+            }
+          },
+          "reservation_key": {
+            "name": "Clé du séjour"
+          },
+          "arrival": {
+            "name": "Arrivée"
+          },
+          "departure": {
+            "name": "Départ"
+          },
+          "checked_in_at": {
+            "name": "Arrivé le"
+          },
+          "checked_out_at": {
+            "name": "Parti le"
+          }
+        }
       }
     },
     "switch": {
@@ -1584,6 +1618,20 @@
           "description": "Clé à 8 caractères du code temporaire (visible dans la carte)."
         }
       }
+    },
+    "early_checkout": {
+      "name": "Départ anticipé",
+      "description": "Met fin maintenant au code du séjour en cours, marque le séjour comme parti (événement de départ) ; le code n'est pas recréé.",
+      "fields": {
+        "property_id": {
+          "name": "Logement",
+          "description": "Identifiant du logement."
+        },
+        "reservation_key": {
+          "name": "Clé du séjour",
+          "description": "Clé de 8 caractères (facultatif : séjour en cours par défaut)."
+        }
+      }
     }
   },
   "issues": {
@@ -1826,6 +1874,12 @@
     },
     "temp_retry_expired": {
       "message": "Ce code temporaire expire dans moins de 5 minutes : créez-en un nouveau."
+    },
+    "checkout_not_rental": {
+      "message": "Le départ anticipé n'existe que pour les locations."
+    },
+    "checkout_no_stay": {
+      "message": "Aucun séjour en cours à terminer."
     }
   },
   "selector": {

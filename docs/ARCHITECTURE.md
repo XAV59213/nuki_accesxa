@@ -146,6 +146,7 @@ Store HA (.storage/nuki_accesxa.<entry_id>)
    pending          : { "<serrure>:<nom>": horodatage }   ← créations non encore visibles (anti-doublon, TTL 10 min)
    arrived/departed : [ "<logement>:<clé>" ]              ← anti-doublon d'événements
    real_arrivals    : { "<logement>:<clé>": date }        ← première ouverture par le code du séjour
+   checked_out      : { "<logement>:<clé>": {at, end} } ← départs anticipés (code jamais recréé)
    log_cursors      : { "<serrure>": curseur }            ← journal Nuki
    profile_last     : { "<logement>:<clé>": date }        ← dernier passage
    profile_history  : [ {date, property_id, profile_id, key, kind, member, action} ]  ← 200 max
@@ -203,7 +204,7 @@ une location sans emplacement n'en expose pas. Le bloc est présent dans `get_ac
 
 ## 7. Entités et services
 
-- Par logement : `calendar`, `sensor` (occupation, prochaine arrivée, arrivée réelle, séjour en cours, codes Keypad),
+- Par logement : `calendar`, `sensor` (occupation, prochaine arrivée, arrivée réelle, séjour en cours, état du séjour (`stay_state.py`), codes Keypad),
   `binary_sensor` (occupé), et pour chaque profil un `sensor` de statut et un `switch` d'activation.
 - Par serrure : capteurs d'état (serrure, porte, batterie, mode, serveur, firmware, matériel, dernière activité,
   configuration, autorisations), capteurs binaires (en ligne, batterie, Keypad, charge, porte), `lock` optionnel.

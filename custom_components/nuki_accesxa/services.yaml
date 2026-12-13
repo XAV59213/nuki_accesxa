@@ -10,6 +10,16 @@ regenerate_code:
       required: true
       selector:
         text:
+early_checkout:
+  fields:
+    property_id:
+      required: true
+      selector:
+        text:
+    reservation_key:
+      required: false
+      selector:
+        text:
 get_code:
   fields:
     property_id:

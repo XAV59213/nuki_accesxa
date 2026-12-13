@@ -27,6 +27,7 @@ from .household_ha import household as household_view
 from .lock_coordinator import LockState, NukiLockCoordinator
 from .messages import norm_lang
 from .nuki_map import DOOR_STATES, LOCK_STATES, MODES, OPENER_STATES, SERVER_STATES
+from .stay_state import STAY_STATES
 from .summary import lock_sentence
 from .webhook import STATUSES as WEBHOOK_STATUSES
 
@@ -51,7 +52,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: NukiConfigEntry, async_a
         else:
             entities += [
                 OccupancySensor(main, pid, name), NextArrivalSensor(main, pid, name),
-                ActualArrivalSensor(main, pid, name), CurrentStaySensor(main, pid, name),
+                ActualArrivalSensor(main, pid, name), CurrentStaySensor(main, pid, name), StayStateSensor(main, pid, name),
             ]
             entities.append(NextCleaningSensor(main, pid, name))
         entities.append(LastDoorOpeningSensor(main, pid, name))
@@ -418,6 +419,27 @@ class OccupancySensor(PropertyEntity, SensorEntity):
         if nxt is not None and nxt.start.astimezone(tz).date() == today:
             return "arrival_today"
         return "vacant"
+
+
+class StayStateSensor(PropertyEntity, SensorEntity):
+    """État du séjour (sans réservation, en attente d'arrivée, arrivé, parti). Ni nom, ni e-mail, ni code."""
+
+    _attr_translation_key = "stay_state"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = STAY_STATES
+
+    def __init__(self, coordinator: Any, property_id: str, name: str) -> None:
+        super().__init__(coordinator, property_id, name)
+        self._attr_unique_id = f"{property_id}_stay_state"
+
+    @property
+    def native_value(self) -> str:
+        return str(self.coordinator.stay_state_of(self._property_id)["state"])
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        view = self.coordinator.stay_state_of(self._property_id)
+        return {k: view[k] for k in ("source", "reservation_key", "arrival", "departure", "checked_in_at", "checked_out_at")}
 
 
 class NextArrivalSensor(PropertyEntity, SensorEntity):

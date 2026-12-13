@@ -168,7 +168,7 @@ infirmier·ère), **Amis**, **Services** (ménage, gardien) et **Autres** (perso
 | | 🏠 Maison principale | 🧳 Location |
 |---|---|---|
 | Badge de la carte, modèle de l'appareil | maison avec cœur, vert, « Maison principale » | valise, orange, « Location » |
-| Entités du logement | Présence famille, Quelqu'un à la maison, Dernière ouverture par / à, une présence par membre, Planning des accès | Occupation, Prochaine arrivée, Arrivée réelle, Séjour en cours, Occupé, Réservations |
+| Entités du logement | Présence famille, Quelqu'un à la maison, Dernière ouverture par / à, une présence par membre, Planning des accès | Occupation, Prochaine arrivée, Arrivée réelle, Séjour en cours, État du séjour, Occupé, Réservations |
 | Carte principale | groupes (Famille, Soignants, Amis, Services), visites prévues aujourd'hui, accès existants à rattacher | séjour en cours ou prochain, code du séjour |
 | Calendrier | **Planning des accès** (mois et semaine) | **Séjours** en bandes |
 | Notifications facultatives | arrivée / départ d'un membre, passage hors créneau, visite manquée | arrivées, départs, ménage |
@@ -639,6 +639,7 @@ attribue à l'autorisation concernée (`actor_name`, vide pour un non-administra
 |---|---|---|
 | `calendar` Réservations | logement en **location** | séjours (et créneaux des profils) |
 | `sensor` Occupation, Prochaine arrivée, Arrivée réelle, Séjour en cours | logement en **location** | état de la location |
+| `sensor` État du séjour | logement en **location** | `no_reservation`, `awaiting_checkin`, `checked_in`, `checked_out` ; attribut `source` (`automatic`, `door_code`, `early_checkout`), sans nom ni e-mail |
 | `calendar` Planning des accès | **maison principale** | créneaux récurrents des profils rattachés (jamais de séjour) |
 | `sensor` Présence famille ; `binary_sensor` Quelqu'un à la maison, une présence par membre | **maison principale** | nombre et liste des personnes à la maison (entités `person`) |
 | `sensor` Dernière ouverture par, Dernière ouverture à | **maison principale** | profil ou personne (jamais un code) et heure du dernier passage |
@@ -671,7 +672,7 @@ attribue à l'autorisation concernée (`actor_name`, vide pour un non-administra
 | Événement | Moment | Contenu principal |
 |---|---|---|
 | `nuki_accesxa_arrival` | début d'un séjour | logement, dates, nuits, `location` |
-| `nuki_accesxa_departure` | fin d'un séjour | idem |
+| `nuki_accesxa_departure` | fin d'un séjour | idem ; après un départ anticipé : `early_checkout: true` et `checked_out` |
 | `nuki_accesxa_guest_arrived` | première ouverture avec le code d'un séjour | `arrived`, dates, `location` |
 | `nuki_accesxa_profile_access` | passage d'un profil | type, libellé, membre, heure, action, `location` |
 | `nuki_accesxa_code_created` | code créé chez Nuki | type, validité, `location`, `turnover` (ménage entre séjours) |
@@ -703,6 +704,7 @@ attribue à l'autorisation concernée (`actor_name`, vide pour un non-administra
 | `refresh` / `sync_lock` | relancer la synchronisation |
 | `cleanup_orphans` | supprimer les codes voyageurs orphelins |
 | `get_code` / `regenerate_code` | lire / régénérer le code d'un séjour (administrateur) |
+| `early_checkout` | départ anticipé : arrête maintenant le code du séjour en cours, marque le séjour parti (événement de départ), jamais recréé ensuite ; aussi en bouton sur la carte (administrateur) |
 | `reveal_code` | lire à la demande le code d'une autorisation Keypad (utilisateur administrateur, option activée) |
 | `get_access_info` | code, adresse et liens pour un message d'accueil (administrateur) |
 | `create_profile` / `update_profile` / `delete_profile` | gérer les profils (`calendar_entity`, `keep_code`, `title_filter` pour un code piloté par un calendrier) |

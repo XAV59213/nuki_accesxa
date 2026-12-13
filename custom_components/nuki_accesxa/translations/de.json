@@ -836,6 +836,40 @@
       },
       "next_cleaning": {
         "name": "Nächste Reinigung"
+      },
+      "stay_state": {
+        "name": "Aufenthaltsstatus",
+        "state": {
+          "no_reservation": "Keine Reservierung",
+          "awaiting_checkin": "Ankunft erwartet",
+          "checked_in": "Angekommen",
+          "checked_out": "Abgereist"
+        },
+        "state_attributes": {
+          "source": {
+            "name": "Quelle",
+            "state": {
+              "automatic": "Automatisch",
+              "door_code": "Türcode",
+              "early_checkout": "Vorzeitige Abreise"
+            }
+          },
+          "reservation_key": {
+            "name": "Aufenthaltsschlüssel"
+          },
+          "arrival": {
+            "name": "Ankunft"
+          },
+          "departure": {
+            "name": "Abreise"
+          },
+          "checked_in_at": {
+            "name": "Angekommen am"
+          },
+          "checked_out_at": {
+            "name": "Abgereist am"
+          }
+        }
       }
     },
     "switch": {
@@ -1584,6 +1618,20 @@
           "description": "Schlüssel des temporären Codes mit 8 Zeichen (wie in der Karte angezeigt)."
         }
       }
+    },
+    "early_checkout": {
+      "name": "Vorzeitige Abreise",
+      "description": "Beendet den Code des aktuellen Aufenthalts sofort und markiert den Aufenthalt als abgereist (Abreise-Ereignis); der Code wird nicht neu erstellt.",
+      "fields": {
+        "property_id": {
+          "name": "Unterkunft",
+          "description": "Kennung der Unterkunft."
+        },
+        "reservation_key": {
+          "name": "Aufenthaltsschlüssel",
+          "description": "8-stelliger Schlüssel (optional: standardmäßig der aktuelle Aufenthalt)."
+        }
+      }
     }
   },
   "issues": {
@@ -1826,6 +1874,12 @@
     },
     "temp_retry_expired": {
       "message": "Dieser temporäre Code läuft in weniger als 5 Minuten ab: Erstelle stattdessen einen neuen."
+    },
+    "checkout_not_rental": {
+      "message": "Die vorzeitige Abreise gibt es nur für Vermietungen."
+    },
+    "checkout_no_stay": {
+      "message": "Kein aktueller Aufenthalt zu beenden."
     }
   },
   "selector": {

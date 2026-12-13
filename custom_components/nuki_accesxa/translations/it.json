@@ -836,6 +836,40 @@
       },
       "next_cleaning": {
         "name": "Prossima pulizia"
+      },
+      "stay_state": {
+        "name": "Stato del soggiorno",
+        "state": {
+          "no_reservation": "Nessuna prenotazione",
+          "awaiting_checkin": "In attesa di arrivo",
+          "checked_in": "Arrivato",
+          "checked_out": "Partito"
+        },
+        "state_attributes": {
+          "source": {
+            "name": "Origine",
+            "state": {
+              "automatic": "Automatica",
+              "door_code": "Codice della porta",
+              "early_checkout": "Partenza anticipata"
+            }
+          },
+          "reservation_key": {
+            "name": "Chiave del soggiorno"
+          },
+          "arrival": {
+            "name": "Arrivo"
+          },
+          "departure": {
+            "name": "Partenza"
+          },
+          "checked_in_at": {
+            "name": "Arrivato il"
+          },
+          "checked_out_at": {
+            "name": "Partito il"
+          }
+        }
       }
     },
     "switch": {
@@ -1584,6 +1618,20 @@
           "description": "Chiave di 8 caratteri del codice temporaneo (come mostrata nella scheda)."
         }
       }
+    },
+    "early_checkout": {
+      "name": "Partenza anticipata",
+      "description": "Termina subito il codice del soggiorno in corso e segna il soggiorno come concluso (evento di partenza); il codice non viene ricreato.",
+      "fields": {
+        "property_id": {
+          "name": "Alloggio",
+          "description": "Identificativo dell'alloggio."
+        },
+        "reservation_key": {
+          "name": "Chiave del soggiorno",
+          "description": "Chiave di 8 caratteri (facoltativa: per impostazione predefinita il soggiorno in corso)."
+        }
+      }
     }
   },
   "issues": {
@@ -1826,6 +1874,12 @@
     },
     "temp_retry_expired": {
       "message": "Questo codice temporaneo scade tra meno di 5 minuti: creane uno nuovo."
+    },
+    "checkout_not_rental": {
+      "message": "La partenza anticipata esiste solo per gli affitti."
+    },
+    "checkout_no_stay": {
+      "message": "Nessun soggiorno in corso da terminare."
     }
   },
   "selector": {

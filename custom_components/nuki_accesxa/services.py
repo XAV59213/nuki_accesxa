@@ -35,7 +35,7 @@ from .codes import generate_code
 from .const import (
     AUTH_PROPAGATION_INTERVAL, AUTH_PROPAGATION_TIMEOUT, DOMAIN, RESIDENCE_PRIMARY,
     SERVICE_CLEANUP, SERVICE_CREATE_CODE, SERVICE_DELETE_AUTH, SERVICE_GET_CODE, SERVICE_GET_LOG,
-    SERVICE_LIST_AUTHS, SERVICE_LOCK_ACTION, SERVICE_REFRESH, SERVICE_REGENERATE, SERVICE_SET_CONFIG,
+    SERVICE_EARLY_CHECKOUT, SERVICE_LIST_AUTHS, SERVICE_LOCK_ACTION, SERVICE_REFRESH, SERVICE_REGENERATE, SERVICE_SET_CONFIG,
     SERVICE_SYNC, SERVICE_UPDATE_AUTH, SERVICE_ACCESS_INFO, SERVICE_CREATE_PROFILE, SERVICE_UPDATE_PROFILE,
     SERVICE_DELETE_PROFILE, SERVICE_EXTEND_PROFILE, SERVICE_SET_PROFILE_ENABLED, SERVICE_LIST_PROFILES, SERVICE_PROFILE_HISTORY,
     SERVICE_LINK_FOB, SERVICE_OPENER_ACTION, SERVICE_REVEAL_CODE, CONF_ENABLE_OPENER, SERVICE_ADOPT_AUTH,
@@ -55,6 +55,7 @@ AUTH_ID = vol.All(cv.string, vol.Match(r"^[0-9a-fA-F]{24}$"))
 WEEKDAYS = vol.All(cv.ensure_list, [vol.In(["mon", "tue", "wed", "thu", "fri", "sat", "sun"])])
 
 SCHEMA_RES = vol.Schema({vol.Required("property_id"): cv.string, vol.Required("reservation_key"): cv.string})
+SCHEMA_CHECKOUT = vol.Schema({vol.Required("property_id"): cv.string, vol.Optional("reservation_key"): cv.string})
 SCHEMA_ACTION = vol.Schema({
     vol.Required("smartlock_id"): LOCK_ID,
     vol.Required("action"): vol.In(sorted(ACTION_CODES)),
@@ -281,6 +282,12 @@ def async_setup_services(hass: HomeAssistant) -> None:
     async def regenerate(call: ServiceCall) -> None:
         entry = _entry_for_property(hass, call.data["property_id"])
         await _guard(hass, entry, entry.runtime_data.main.async_regenerate(call.data["property_id"], call.data["reservation_key"]))
+
+    async def early_checkout(call: ServiceCall) -> dict[str, Any]:
+        entry = _entry_for_property(hass, call.data["property_id"])
+        result: dict[str, Any] = await _guard(hass, entry, entry.runtime_data.main.async_early_checkout(
+            call.data["property_id"], call.data.get("reservation_key")))
+        return result
 
     async def get_code(call: ServiceCall) -> dict[str, Any]:
         entry = _entry_for_property(hass, call.data["property_id"])
@@ -597,6 +604,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
     reg(SERVICE_REFRESH, refresh)
     reg(SERVICE_CLEANUP, cleanup)
     reg(SERVICE_REGENERATE, regenerate, SCHEMA_RES)
+    reg(SERVICE_EARLY_CHECKOUT, early_checkout, SCHEMA_CHECKOUT, SupportsResponse.OPTIONAL)
     reg(SERVICE_GET_CODE, get_code, SCHEMA_RES, SupportsResponse.ONLY)
     hass.services.async_register(
         DOMAIN, SERVICE_REVEAL_CODE, reveal_code, vol.Schema({vol.Required("auth_id"): cv.string}),

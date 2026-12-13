@@ -836,6 +836,40 @@
       },
       "next_cleaning": {
         "name": "Volgende schoonmaak"
+      },
+      "stay_state": {
+        "name": "Verblijfsstatus",
+        "state": {
+          "no_reservation": "Geen reservering",
+          "awaiting_checkin": "Wacht op aankomst",
+          "checked_in": "Aangekomen",
+          "checked_out": "Vertrokken"
+        },
+        "state_attributes": {
+          "source": {
+            "name": "Bron",
+            "state": {
+              "automatic": "Automatisch",
+              "door_code": "Deurcode",
+              "early_checkout": "Vroegtijdig vertrek"
+            }
+          },
+          "reservation_key": {
+            "name": "Verblijfssleutel"
+          },
+          "arrival": {
+            "name": "Aankomst"
+          },
+          "departure": {
+            "name": "Vertrek"
+          },
+          "checked_in_at": {
+            "name": "Aangekomen op"
+          },
+          "checked_out_at": {
+            "name": "Vertrokken op"
+          }
+        }
       }
     },
     "switch": {
@@ -1584,6 +1618,20 @@
           "description": "Sleutel van 8 tekens van de tijdelijke code (zoals in de kaart getoond)."
         }
       }
+    },
+    "early_checkout": {
+      "name": "Vroegtijdig vertrek",
+      "description": "Beëindigt de code van het huidige verblijf nu en markeert het verblijf als vertrokken (vertrekgebeurtenis); de code wordt niet opnieuw aangemaakt.",
+      "fields": {
+        "property_id": {
+          "name": "Woning",
+          "description": "Identificatie van de woning."
+        },
+        "reservation_key": {
+          "name": "Verblijfssleutel",
+          "description": "Sleutel van 8 tekens (optioneel: standaard het huidige verblijf)."
+        }
+      }
     }
   },
   "issues": {
@@ -1826,6 +1874,12 @@
     },
     "temp_retry_expired": {
       "message": "Deze tijdelijke code verloopt over minder dan 5 minuten: maak in plaats daarvan een nieuwe aan."
+    },
+    "checkout_not_rental": {
+      "message": "Vroegtijdig vertrek bestaat alleen voor verhuur."
+    },
+    "checkout_no_stay": {
+      "message": "Geen huidig verblijf om te beëindigen."
     }
   },
   "selector": {
