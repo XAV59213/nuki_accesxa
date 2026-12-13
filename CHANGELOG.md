@@ -4,9 +4,9 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Les notes sont rédigées en français ; chaque version porte un **résumé en anglais** (`> 🇬🇧`).
 *Notes are written in French; every version carries an English summary (`> 🇬🇧`).*
 
-## [Non publié]
+## [0.16.1] — 2026-12-13
 
-> 🇬🇧 **Unreleased.** Dutch translation corrections proposed by Slimme-woning.nl (Sjoerd Brenninkmeijer), applied to the Dutch README, the Dutch interface translations, the Dutch blueprints and the Dutch texts of the Lovelace cards. Displayed text only: no key, entity ID, action name or state value changed.
+> 🇬🇧 **Released 2026-12-13.** Dutch translation corrections proposed by Slimme-woning.nl (Sjoerd Brenninkmeijer), applied to the Dutch README, the Dutch interface translations, the Dutch blueprints and the Dutch texts of the Lovelace cards. Displayed text only: no key, entity ID, action name or state value changed.
 
 ### Modifié
 

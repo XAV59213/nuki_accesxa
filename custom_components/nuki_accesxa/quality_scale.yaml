@@ -1,4 +1,4 @@
-# Auto-évaluation prudente (version 0.16.0 — 2026-12-13). Intégration personnalisée : aucune certification officielle.
+# Auto-évaluation prudente (version 0.16.1 — 2026-12-13). Intégration personnalisée : aucune certification officielle.
 # Mesures réelles du 13/12/2026 : 885 tests (581 tests purs + 304 tests Home Assistant avec pytest-cov,
 # pytest-homeassistant-custom-component, faux serveur Nuki en mémoire, aucun réseau ni jeton réel) ; ils passent sur
 # Home Assistant 2026.2, 2026.8 (version minimale de hacs.json) et 2026.10 ; couverture de lignes combinée 98 %
