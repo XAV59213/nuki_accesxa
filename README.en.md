@@ -149,6 +149,8 @@ You live in the property, no bookings: only **profiles** are used.
 
 1. Add the property as a *Rental* with its calendar, the default check-in/check-out times (16:00 / 10:00), the
    margins (30 min before/after) and the number of days before arrival to create the code (2).
+   Between two consecutive stays the margins are bounded: if they overlap, the gap between departure and arrival is split
+   in the middle, so the old and the new code are never valid at the same time.
 2. Fill in the property's **address** and **coordinates** for the welcome message.
 3. Each stay generates a code; at arrival the `nuki_accesxa_arrival` event is fired, at the first opening with the code
    `nuki_accesxa_guest_arrived` (actual arrival), at departure `nuki_accesxa_departure`, and the code is deleted.

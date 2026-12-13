@@ -149,6 +149,8 @@ Du wohnst in der Unterkunft, keine Buchungen: Es werden nur **Profile** verwende
 
 1. Die Unterkunft als *Vermietung* mit ihrem Kalender hinzufügen, mit den Standardzeiten für An- und Abreise (16:00 / 10:00), den
    Puffern (30 min vorher/nachher) und der Anzahl der Tage vor der Anreise, zu denen der Code erstellt wird (2).
+   Zwischen zwei aufeinanderfolgenden Aufenthalten werden die Puffer begrenzt: Überschneiden sie sich, wird die Zeit zwischen Abreise und
+   Anreise in der Mitte geteilt, damit alter und neuer Code nie gleichzeitig gültig sind.
 2. **Adresse** und **Koordinaten** der Unterkunft für die Willkommensnachricht eintragen.
 3. Jeder Aufenthalt erzeugt einen Code; bei der Anreise wird das Ereignis `nuki_accesxa_arrival` ausgelöst, beim ersten Öffnen mit dem Code
    `nuki_accesxa_guest_arrived` (tatsächliche Anreise), bei der Abreise `nuki_accesxa_departure`, und der Code wird gelöscht.

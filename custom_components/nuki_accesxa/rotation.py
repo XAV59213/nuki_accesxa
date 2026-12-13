@@ -103,8 +103,39 @@ def keypad_auths(auths: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def compute_window(res: Reservation, s: Settings) -> tuple[datetime, datetime]:
-    """Fenêtre de validité du code = séjour élargi des marges."""
+    """Fenêtre de validité du code = séjour élargi des marges (sans tenir compte des séjours voisins)."""
     return res.start - s.margin_before, res.end + s.margin_after
+
+
+def code_windows(reservations: list[Reservation], s: Settings) -> dict[str, tuple[datetime, datetime]]:
+    """Fenêtres des codes d'un logement, marges bornées entre deux séjours consécutifs.
+
+    Règle (rotation le même jour) : pour deux séjours consécutifs A puis B, si la marge après A et la marge
+    avant B se chevauchent, on partage l'intervalle entre le départ de A et l'arrivée de B **en son milieu** :
+    le code de A expire au plus tard au milieu, celui de B commence au plus tôt au milieu. Les deux codes ne
+    sont donc jamais valables en même temps. Départ et arrivée à la même heure : le code de A s'arrête et
+    celui de B commence à cette heure. Séjours qui se chevauchent dans la source (double réservation,
+    modification) : les marges tombent (A s'arrête à son départ, B commence à son arrivée), mais les heures
+    réservées ne sont jamais raccourcies ; le chevauchement restant est celui de la source.
+    """
+    ordered = sorted(reservations, key=lambda r: (r.start, r.end, r.uid))
+    out: dict[str, tuple[datetime, datetime]] = {}
+    for res in ordered:
+        out[reservation_key(s.property_id, res.uid)] = compute_window(res, s)
+    for a, b in zip(ordered, ordered[1:], strict=False):
+        ka, kb = reservation_key(s.property_id, a.uid), reservation_key(s.property_id, b.uid)
+        a_from, a_until = out[ka]
+        b_from, b_until = out[kb]
+        if a_until <= b_from:
+            continue  # les marges tiennent dans l'intervalle
+        if b.start <= a.end:  # aucun intervalle (ou chevauchement dans la source) : pas de marge entre les deux
+            out[ka] = (a_from, min(a_until, max(a.end, a_from)))
+            out[kb] = (max(b_from, min(b.start, b_until)), b_until)
+            continue
+        middle = a.end + (b.start - a.end) / 2
+        out[ka] = (a_from, min(a_until, middle))
+        out[kb] = (max(b_from, middle), b_until)
+    return out
 
 
 def build_plan(
@@ -115,6 +146,7 @@ def build_plan(
 ) -> Plan:
     """Calcule les actions à mener pour une serrure.
 
+    - Fenêtre du code : séjour élargi des marges, bornées entre deux séjours consécutifs (``code_windows``).
     - Création à J-``create_days_before`` de l'arrivée, tant que le séjour n'est pas fini.
     - Mise à jour si les dates de la réservation ont changé (±2 min).
     - Suppression au départ (fin de fenêtre dépassée) ou si la réservation a disparu
@@ -126,9 +158,10 @@ def build_plan(
     kp = keypad_auths(auths)
 
     desired: dict[str, tuple[Reservation, datetime, datetime]] = {}
+    windows = code_windows(reservations, s)
     for res in sorted(reservations, key=lambda r: r.start):
         key = reservation_key(s.property_id, res.uid)
-        frm, until = compute_window(res, s)
+        frm, until = windows[key]
         if now >= until:
             continue
         if now >= frm - timedelta(days=s.create_days_before):

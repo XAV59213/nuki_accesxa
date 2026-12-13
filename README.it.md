@@ -149,6 +149,8 @@ Vivi nell'alloggio, nessuna prenotazione: si usano solo i **profili**.
 
 1. Aggiungi l'alloggio come *Affitto* con il suo calendario, gli orari predefiniti di arrivo/partenza (16:00 / 10:00), i
    margini (30 min prima/dopo) e il numero di giorni prima dell'arrivo in cui creare il codice (2).
+   Tra due soggiorni consecutivi i margini sono limitati: se si sovrappongono, l'intervallo tra partenza e arrivo viene diviso
+   a metà, così il vecchio e il nuovo codice non sono mai validi contemporaneamente.
 2. Inserisci l'**indirizzo** e le **coordinate** dell'alloggio per il messaggio di benvenuto.
 3. Ogni soggiorno genera un codice; all'arrivo viene emesso l'evento `nuki_accesxa_arrival`, alla prima apertura con il codice
    `nuki_accesxa_guest_arrived` (arrivo effettivo), alla partenza `nuki_accesxa_departure`, e il codice viene eliminato.

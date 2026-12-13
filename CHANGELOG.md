@@ -4,6 +4,14 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Les notes sont rédigées en français ; chaque version porte un **résumé en anglais** (`> 🇬🇧`).
 *Notes are written in French; every version carries an English summary (`> 🇬🇧`).*
 
+## [Non publié]
+
+> 🇬🇧 **Unreleased.** Margins between two consecutive stays are now bounded so the outgoing and incoming guest codes are never valid at the same time (the gap is split in the middle; with no gap or overlapping source stays, margins are dropped but booked hours are never shortened).
+
+### Modifié
+
+- **Marges bornées entre deux séjours consécutifs** (rotation le même jour, `rotation.code_windows`) : si la marge après le séjour A et la marge avant le séjour B se chevauchent, l'intervalle entre le départ de A et l'arrivée de B est **partagé en son milieu** ; le code de A expire au plus tard au milieu, celui de B commence au plus tôt au milieu. Départ et arrivée à la même heure : A s'arrête et B commence à cette heure. Séjours qui se chevauchent dans la source : plus de marge entre les deux, mais les heures réservées ne sont jamais raccourcies. Un code existant créé avec les anciennes marges est **raccourci par une mise à jour** au cycle suivant (pas de recréation). L'état des codes et la détection d'arrivée réelle utilisent la même fenêtre. Tests : `tests/test_turnover.py`.
+
 ## [0.15.0] — 2026-12-13
 
 > 🇬🇧 **Released 2026-12-13.** Reliability fixes from the 13 December 2026 audit. An empty or truncated iCal feed no longer deletes guest codes: a code goes only after its reservation has been missing for N successful syncs in a row (new option, default 3, 1–10), and never during a stay in progress or starting within 24 h (a repair is raised instead). Authorization updates always send the five `allowed*` fields plus name / enabled / remoteAllowed, as Nuki recommends. The Keypad code limit now depends on the device: 200 on Smart Lock 3.0 / 4th / 5th gen, 100 on Smart Lock 1.0 / 2.0 and Opener. Deletions Nuki accepts but does not apply are verified, retried with exponential backoff and reported as a repair after 3 failures. CI gains a Home Assistant 2026.8 job (minimum version), ruff and a coverage report. Quality scale work: strict mypy now reports 0 errors and the CI mypy job is blocking; the config flow is fully covered by tests (100 %) and overall line coverage reaches 95 %; the account-users "missing scope" status is no longer cleared right after being set; lock sensors, the lock entity and Opener entities are added as soon as Nuki returns the lock; a calendar event with an unreadable date is skipped instead of interrupting the whole calendar.

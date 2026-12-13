@@ -66,7 +66,7 @@ from .profiles import (
 from .repairs import async_clear_issue, async_raise_issue
 from .reservations import async_fetch_reservations, parse_time
 from .rotation import (
-    Plan, Settings, build_plan, hold_missing, keypad_auths, limit_destructive, occupancy, rebalance_creates, to_nuki_date,
+    Plan, Settings, build_plan, code_windows, hold_missing, keypad_auths, limit_destructive, occupancy, rebalance_creates, to_nuki_date,
     used_keypad_codes,
 )
 
@@ -591,6 +591,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
             self._track_unmanaged(lock, auths)
             self._track_fobs(lock, auths)
             self._track_imported(lock, auths)
+        windows = code_windows(state.reservations, settings)
         for res in state.reservations:
             key = reservation_key(settings.property_id, res.uid)
             name = managed_name(settings.prefix, key)
@@ -598,7 +599,7 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
             for lock, auths in auths_by_lock.items():
                 present = {str(a.get("name")) for a in keypad_auths(auths)}
                 pend = {k.split(":", 1)[1] for k in pending if k.startswith(f"{lock}:")}
-                found.append(code_status(now, res, settings, present, pend, name))
+                found.append(code_status(now, res, settings, present, pend, name, windows.get(key)))
             for wanted in ("pending", "active", "planned", "deleted"):
                 if wanted in found:
                     state.code_status[key] = wanted

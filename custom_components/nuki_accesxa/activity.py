@@ -19,7 +19,7 @@ from .nuki_map import (
     AUTH_TYPES, DOOR_ACTION_CODES, LOCK_ACTION_CODES, LOG_ACTIONS, LOG_SOURCES, LOG_STATES,
     LOG_TRIGGERS, OPENER_LOG_ACTIONS, OPENER_SOURCES, OPENER_TYPE, UNLOCKING_ACTIONS, name_of,
 )
-from .rotation import Settings, compute_window, parse_nuki_date
+from .rotation import Settings, code_windows, compute_window, parse_nuki_date
 
 KEYPAD_TRIGGER = 255
 SEEN_IDS_MAX = 200
@@ -206,9 +206,7 @@ def find_arrivals(
     enregistrée (``already`` contient des clés). Le code (ou l'empreinte liée au
     code) doit être celui du séjour, et l'ouverture dans la fenêtre du code.
     """
-    windows = {
-        reservation_key(settings.property_id, r.uid): compute_window(r, settings) for r in reservations
-    }
+    windows = code_windows(reservations, settings)
     found: dict[str, datetime] = {}
     for ev in events:  # ordre chronologique
         key = ev.reservation_key
@@ -257,9 +255,10 @@ def code_status(
     present_names: set[str],
     pending_names: set[str],
     name: str,
+    window: tuple[datetime, datetime] | None = None,
 ) -> str:
-    """État du code d'un séjour : planned | active | pending | deleted."""
-    frm, until = compute_window(res, settings)
+    """État du code d'un séjour : planned | active | pending | deleted (``window`` : fenêtre bornée par ``code_windows``)."""
+    frm, until = window or compute_window(res, settings)
     present = name in present_names
     pending = name in pending_names
     if now >= until:

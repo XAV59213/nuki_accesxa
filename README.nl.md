@@ -149,6 +149,8 @@ Je woont in de accommodatie, geen boekingen: alleen **profielen** worden gebruik
 
 1. Voeg de accommodatie toe als *Verhuur* met haar kalender, de standaardtijden voor aankomst/vertrek (16:00 / 10:00), de
    marges (30 min voor/na) en het aantal dagen vóór aankomst waarop de code wordt aangemaakt (2).
+   Tussen twee opeenvolgende verblijven worden de marges begrensd: overlappen ze, dan wordt de tijd tussen vertrek en aankomst
+   in het midden gedeeld, zodat de oude en de nieuwe code nooit tegelijk geldig zijn.
 2. Vul het **adres** en de **coördinaten** van de accommodatie in voor het welkomstbericht.
 3. Elk verblijf genereert een code; bij aankomst wordt de gebeurtenis `nuki_accesxa_arrival` afgevuurd, bij de eerste opening met de code
    `nuki_accesxa_guest_arrived` (werkelijke aankomst), bij vertrek `nuki_accesxa_departure`, en de code wordt verwijderd.

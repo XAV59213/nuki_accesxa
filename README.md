@@ -151,6 +151,8 @@ Vous habitez le logement, aucune réservation : seuls les **profils** servent.
 
 1. Ajoutez le logement en *Location* avec son calendrier, les heures d'arrivée/départ par défaut (16:00 / 10:00),
    les marges (30 min avant/après) et le nombre de jours avant l'arrivée pour créer le code (2).
+   Entre deux séjours consécutifs, les marges sont bornées : si elles se chevauchent, l'intervalle entre le départ et l'arrivée
+   est partagé en son milieu, pour que l'ancien et le nouveau code ne soient jamais valables en même temps.
 2. Renseignez l'**adresse** et les **coordonnées** du logement pour le message d'accueil.
 3. Chaque séjour génère un code ; à l'arrivée l'événement `nuki_accesxa_arrival` part, à la première ouverture avec le code
    `nuki_accesxa_guest_arrived` (arrivée réelle), au départ `nuki_accesxa_departure`, et le code est supprimé.
