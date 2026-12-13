@@ -20,6 +20,12 @@ LOCK_ID = 1111111111
 FAKE_TOKEN = "fake-test-token"
 
 
+def other_smartlock(lock_id: int, name: str = "Garage test", device_type: int = 4) -> dict[str, Any]:
+    """Un second appareil du compte (données fictives), non rattaché à un logement par défaut."""
+    return {**smartlock(device_type=device_type), "smartlockId": lock_id, "name": name,
+            "config": {"name": name, "keypad2Paired": False}}
+
+
 def smartlock(state: int = 1, door: int = 2, device_type: int = 4) -> dict[str, Any]:
     """Une Smart Lock Pro avec Keypad 2 (données fictives). ``state`` : 1 verrouillée, 3 déverrouillée ; ``door`` : 2 fermée, 3 ouverte.
 
@@ -56,6 +62,7 @@ class FakeNuki:
         self.webhook_reply: dict[str, Any] | None = None  # réponse de PUT /api/decentralWebhook
         self.webhook_error: Exception | None = None  # exception levée par PUT /api/decentralWebhook
         self.offline = False  # GET /smartlock… : Nuki injoignable (NukiApiConnectionError)
+        self.other_locks: list[dict[str, Any]] = []  # autres appareils du compte Nuki (dict complets, ``smartlockId`` obligatoire)
         self.extra: dict[str, Any] = {}  # champs ajoutés à la serrure (ex. {"serverState": 0, "advancedConfig": {...}})
 
     def _apply_put(self, payload: dict[str, Any]) -> None:
@@ -137,7 +144,10 @@ class FakeNuki:
                     self._apply_update(auth_id, body)
             return None
         if path == "/smartlock":
-            return [self._lock()]
+            return [self._lock(), *self.other_locks]
+        for other in self.other_locks:
+            if path == f"/smartlock/{other['smartlockId']}":
+                return other
         if path.startswith(f"/smartlock/{LOCK_ID}/auth"):
             return list(self.auths)
         if path.startswith(f"/smartlock/{LOCK_ID}/log"):

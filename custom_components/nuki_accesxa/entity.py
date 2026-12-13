@@ -24,8 +24,9 @@ def async_add_lock_entities(
 ) -> None:
     """Ajoute les entités d'une serrure dès que Nuki l'a renvoyée (``dynamic-devices``).
 
-    Une serrure configurée mais absente au démarrage (Nuki injoignable, serrure pas encore appairée)
-    reçoit ses entités au premier rafraîchissement qui la renvoie, sans recharger l'intégration.
+    Toute serrure ou Opener du compte Nuki reçoit ses entités au premier rafraîchissement qui la renvoie, qu'elle soit
+    déjà rattachée à un logement ou non, sans recharger l'intégration. Rattacher plus tard une serrure à un logement
+    garde les mêmes identifiants uniques : aucun doublon.
     """
     main, locks = entry.runtime_data.main, entry.runtime_data.locks
     known: set[str] = set()
@@ -33,7 +34,7 @@ def async_add_lock_entities(
     @callback
     def _discover() -> None:
         new: list[Entity] = []
-        for lock_id in main.lock_ids():
+        for lock_id in main.all_lock_ids():
             state = (locks.data or {}).get(lock_id)
             if lock_id in known or state is None:
                 continue

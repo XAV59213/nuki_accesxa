@@ -824,6 +824,8 @@ location:
 
 ## FAQ
 
+**Mijn slot is niet aan een woning gekoppeld: verschijnt het?** Ja. Elk slimme slot of elke Opener van je Nuki-account wordt bij de volgende verversing automatisch aangemaakt (apparaat, status, batterij, sensoren, slot-/Opener-entiteit volgens je opties); je kunt het later in de opties aan een woning koppelen, zonder dubbele entiteiten. Autorisatie-entiteiten bestaan alleen voor een gekoppeld slot.
+
 **Heb ik een Bridge nodig?** Niet voor een Smart Lock Pro (ingebouwde wifi). Voor een ouder model zonder wifi heb je er wel een nodig.
 
 **Worden mijn bestaande codes aangeraakt?** Nee. Alleen codes van het type Keypad waarvan de naam met `NA-` begint (instelbaar voorvoegsel) worden

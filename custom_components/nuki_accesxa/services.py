@@ -215,7 +215,7 @@ def _entry_for_property(hass: HomeAssistant, property_id: str) -> NukiConfigEntr
 
 def _entry_for_lock(hass: HomeAssistant, lock_id: str) -> NukiConfigEntry:
     for entry in _entries(hass):
-        if lock_id in entry.runtime_data.main.lock_ids():
+        if lock_id in entry.runtime_data.main.all_lock_ids():
             return entry
     raise _error("unknown_lock")
 

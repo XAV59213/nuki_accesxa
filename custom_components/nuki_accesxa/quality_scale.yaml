@@ -133,8 +133,8 @@ rules:
     status: done
     comment: "README : un scénario par type de logement."
   dynamic-devices:
-    status: todo
-    comment: "Les appareils sont les logements et les serrures choisis par l'utilisateur dans les options : une serrure n'existe dans l'intégration qu'une fois rattachée à un logement, ce qui recharge l'entrée (création immédiate, sans redémarrage). À chaud : les entités de serrure (capteurs binaires, entité serrure, Opener) sont ajoutées dès que Nuki renvoie la serrure, et les interrupteurs d'autorisations existantes apparaissent au cycle suivant. Une serrure ajoutée au compte Nuki n'est pas créée automatiquement sans rattachement : l'exemption de la règle (un seul appareil statique par entrée) ne s'applique pas, la règle reste donc à faire par prudence."
+    status: done
+    comment: "Toute serrure ou tout Opener du compte Nuki est créé automatiquement comme appareil, avec ses entités (état, batterie, capteurs binaires, serrure, Opener), au rafraîchissement suivant, sans rattachement à un logement (`lock_coordinator.py` `_discover_unattached`, `entity.py` `async_add_lock_entities`). Rattacher la serrure plus tard (options) garde les mêmes identifiants uniques et le même appareil ; les entités qui dépendent d'un logement (autorisations, assistance, batterie à remplacer…) n'existent que pour une serrure rattachée. Tests : `tests_ha/test_ha_dynamic.py`."
   entity-category:
     status: done
     comment: "Capteurs de configuration, firmware et matériel en `diagnostic`."
@@ -161,7 +161,7 @@ rules:
     comment: "`ir.async_create_issue` (liées à l'entrée) : calendrier injoignable, aucun Keypad, suppression massive bloquée, limite de codes ; nettoyées à chaque cycle."
   stale-devices:
     status: done
-    comment: "`__init__.py` : au chargement, les appareils de logements, de serrures ou de comptes qui ne sont plus dans la configuration sont retirés du registre ; `async_remove_config_entry_device` n'autorise la suppression manuelle que d'un appareil devenu inutile (tests HA + test pur `device_is_current`)."
+    comment: "`__init__.py` : au chargement, les appareils de logements, de serrures ou de comptes qui ne sont plus dans la configuration sont retirés du registre ; une serrure disparue du compte Nuki est retirée à chaud (`_remove_device`, jamais sur une liste vide) et les entités réservées aux serrures rattachées sont retirées d'une serrure détachée (`detached_lock_unique_ids`). `async_remove_config_entry_device` n'autorise la suppression manuelle que d'un appareil devenu inutile (tests HA + test pur `device_is_current`)."
   async-dependency:
     status: done
     comment: "Aucune dépendance synchrone : client `aiohttp` asynchrone."

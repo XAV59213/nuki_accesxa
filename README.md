@@ -842,6 +842,8 @@ d'action (option activée), pastille « Temps réel » des webhooks.*
 
 ## FAQ
 
+**Ma serrure n'est rattachée à aucun logement : apparaît-elle ?** Oui. Toute serrure ou tout Opener de votre compte Nuki est créé automatiquement (appareil, état, batterie, capteurs, entité serrure/Opener selon vos options) au rafraîchissement suivant ; vous pouvez la rattacher à un logement plus tard dans les options, sans doublon. Les entités d'autorisations n'existent que pour une serrure rattachée.
+
 **Faut-il un Bridge ?** Non pour un Smart Lock Pro (Wi-Fi intégré). Il en faut un pour un modèle plus ancien sans Wi-Fi.
 
 **Mes codes existants sont-ils touchés ?** Non. Seuls les codes dont le nom commence par `NA-` (préfixe configurable) et de type

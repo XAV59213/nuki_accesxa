@@ -17,6 +17,7 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 try:  # HA ≥ 2026.12 : journalisé en info (appareil injoignable) plutôt qu'en erreur
@@ -78,6 +79,7 @@ class NukiLockCoordinator(DataUpdateCoordinator[dict[str, LockState]]):
         self.last_sync: datetime | None = None  # fin du dernier cycle réussi (page « Statut »)
         self._raw: dict[str, dict[str, Any]] = {}  # dernière lecture GET /smartlock/{id} (mémoire seule)
         self.bootstrap = True  # premier refresh : instantanés seulement, sans journaux ni compte
+        self.unattached: list[str] = []  # serrures du compte Nuki rattachées à aucun logement (créées automatiquement)
 
     # ---------------------------------------------------------------- cadence
     @staticmethod
@@ -110,7 +112,10 @@ class NukiLockCoordinator(DataUpdateCoordinator[dict[str, LockState]]):
             if near_arrival(now, state.reservations, arrived, state.property_id, p):
                 near = True
                 break
-        for st in (data if data is not None else (self.data or {})).values():
+        attached = set(self.main.lock_ids())
+        for lock_id, st in (data if data is not None else (self.data or {})).items():
+            if lock_id not in attached:
+                continue  # une serrure non rattachée ne déclenche pas de sondage rapproché
             snap = st.snapshot or {}
             if snap.get("door_sensor_paired") and snap.get("door_state") == "opened":
                 near = True
@@ -133,6 +138,7 @@ class NukiLockCoordinator(DataUpdateCoordinator[dict[str, LockState]]):
                 if isinstance(result, BaseException):
                     raise result
                 data[lock_id] = result
+            await self._discover_unattached(data, set(lock_ids))
             if not self.bootstrap:
                 await self._maybe_account()
         except NukiApiAuthError as err:
@@ -152,6 +158,34 @@ class NukiLockCoordinator(DataUpdateCoordinator[dict[str, LockState]]):
         self.last_sync = dt_util.utcnow()
         return data
 
+    async def _discover_unattached(self, data: dict[str, LockState], attached: set[str]) -> None:
+        """Serrures et Opener du compte Nuki qui ne sont dans aucun logement : état seul, entités créées automatiquement.
+
+        Un seul ``GET /smartlock`` par cycle (la liste contient déjà l'état de chaque appareil). Une serrure qui
+        disparaît du compte est retirée (appareil et entités) ; une liste vide n'est jamais prise pour une suppression.
+        """
+        listing = [s for s in await self.api.async_get_smartlocks() if isinstance(s, dict) and s.get("smartlockId") is not None]
+        current: list[str] = []
+        for raw in listing:
+            lock_id = str(raw["smartlockId"])
+            if lock_id in attached:
+                continue
+            current.append(lock_id)
+            data[lock_id] = self._state_of(lock_id, raw, data.get(lock_id))
+        if listing:
+            for gone in [x for x in self.unattached if x not in current and x not in attached]:
+                data.pop(gone, None)
+                self._raw.pop(gone, None)
+                self._remove_device(gone)
+        self.unattached = current
+
+    def _remove_device(self, lock_id: str) -> None:
+        """Serrure retirée du compte Nuki : son appareil et ses entités quittent le registre (``stale-devices``)."""
+        registry = dr.async_get(self.hass)
+        for dev in dr.async_entries_for_config_entry(registry, self.entry.entry_id):
+            if (DOMAIN, f"lock_{lock_id}") in dev.identifiers:
+                registry.async_remove_device(dev.id)
+
     async def _maybe_account(self) -> None:
         now = dt_util.utcnow()
         if self._account_at and now - self._account_at < ACCOUNT_REFRESH:
@@ -165,7 +199,9 @@ class NukiLockCoordinator(DataUpdateCoordinator[dict[str, LockState]]):
 
     async def _snapshot_lock(self, lock_id: str, previous: LockState | None) -> LockState:
         """État et batterie, sans journal (assez pour créer les entités au démarrage)."""
-        raw = await self.api.async_get_smartlock(lock_id)
+        return self._state_of(lock_id, await self.api.async_get_smartlock(lock_id), previous)
+
+    def _state_of(self, lock_id: str, raw: dict[str, Any], previous: LockState | None) -> LockState:
         self._raw[lock_id] = raw
         st = LockState(
             snapshot=lock_snapshot(raw),

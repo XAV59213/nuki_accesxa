@@ -52,6 +52,22 @@ def stale_unique_ids(
     return stale
 
 
+# Entités d'une serrure qui n'existent que si la serrure est rattachée à un logement (autorisations, prévisions de batterie).
+_ATTACHED_ONLY = re.compile(
+    r"^lock_(?P<lock>\d+)_(?:authorizations|auth_.+|assist_summary|door_opened_at|battery_days_left|battery_replace_date"
+    r"|imported_.+|fob_.+)$")
+
+
+def detached_lock_unique_ids(unique_ids: Iterable[str], attached: set[str]) -> list[str]:
+    """Entités d'une serrure qui ne dépendent d'un logement et dont la serrure n'est (ou n'est plus) dans aucun logement."""
+    stale: list[str] = []
+    for uid in unique_ids:
+        match = _ATTACHED_ONLY.match(uid or "")
+        if match and match.group("lock") not in attached:
+            stale.append(uid)
+    return stale
+
+
 # Entités propres au type de logement : ``<id_logement>_<suffixe>`` (location) ou ``<id_logement>_<suffixe>`` (principale).
 RENTAL_ONLY: tuple[str, ...] = (
     "occupied", "calendar", "occupancy", "next_arrival", "actual_arrival", "current_stay", "cleaning_code_active", "next_cleaning",

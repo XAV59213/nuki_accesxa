@@ -823,6 +823,8 @@ location:
 
 ## FAQ
 
+**My lock is not attached to any home: does it show up?** Yes. Every smart lock or Opener on your Nuki account is created automatically (device, state, battery, sensors, lock/Opener entity depending on your options) at the next refresh; you can attach it to a home later in the options, with no duplicates. Authorization entities only exist for an attached lock.
+
 **Do I need a Bridge?** Not for a Smart Lock Pro (built-in Wi-Fi). You need one for an older model without Wi-Fi.
 
 **Are my existing codes touched?** No. Only Keypad-type codes whose name starts with `NA-` (configurable prefix) are

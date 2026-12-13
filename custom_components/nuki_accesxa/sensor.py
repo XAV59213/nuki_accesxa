@@ -22,7 +22,7 @@ from .children_ha import child_entities, child_view, slug_of
 from .const import CONF_LOCKS, CONF_PROP_ID, CONF_PROP_NAME, DOMAIN, NAME, RESIDENCE_PRIMARY, RESIDENCE_RENTAL
 from .data import NukiConfigEntry
 from .devices import account_model
-from .entity import LockEntityBase, PropertyEntity
+from .entity import LockEntityBase, PropertyEntity, async_add_lock_entities
 from .household_ha import household as household_view
 from .lock_coordinator import LockState, NukiLockCoordinator
 from .messages import norm_lang
@@ -56,19 +56,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: NukiConfigEntry, async_a
             entities.append(NextCleaningSensor(main, pid, name))
         entities.append(LastDoorOpeningSensor(main, pid, name))
         entities += [KeypadCountSensor(main, pid, name, str(lock)) for lock in p.get(CONF_LOCKS, [])]
-    for lock_id in main.lock_ids():
-        entities += [LockSensor(locks, lock_id, d) for d in LOCK_SENSORS]
+    for lock_id in main.lock_ids():  # entités qui lisent les autorisations ou les logements : serrures rattachées seulement
         entities.append(AuthorizationsSensor(locks, main, lock_id))
         entities += [AuthCategorySensor(locks, main, lock_id, d) for d in AUTH_CATEGORY_SENSORS]
         entities.append(AssistSummarySensor(locks, main, lock_id))
         entities.append(DoorOpenedAtSensor(locks, main, lock_id))
         entities += [BatteryDaysSensor(locks, main, lock_id), BatteryReplaceDateSensor(locks, main, lock_id)]
-        entities += [LockJsonSensor(locks, lock_id, d) for d in LOCK_JSON_SENSORS]
     for p in main.properties:
         entities += [ProfileStatusSensor(main, p[CONF_PROP_ID], p[CONF_PROP_NAME], prof.id, prof.label) for prof in main.profiles_of(p)]
     entities.append(AccountSensor(locks, entry.entry_id))
     entities.append(WebhookStatusSensor(locks, entry.entry_id))
     async_add_entities(entities)
+    async_add_lock_entities(  # état, batterie, firmware… de toute serrure du compte (rattachée ou non), ajoutés à chaud
+        entry, async_add_entities,
+        lambda lock_id, state: [*(LockSensor(locks, lock_id, d) for d in LOCK_SENSORS),
+                                *(LockJsonSensor(locks, lock_id, d) for d in LOCK_JSON_SENSORS)])
     _setup_child_sensors(entry, async_add_entities)
     _setup_fob_sensors(entry, locks, async_add_entities)
     _setup_imported_sensors(entry, locks, async_add_entities)

@@ -218,6 +218,11 @@ class NukiLocationCoordinator(DataUpdateCoordinator[dict[str, PropertyState]]):
     def show_imported(self) -> bool:
         return bool(self.entry.options.get(CONF_SHOW_IMPORTED, True))
 
+    def all_lock_ids(self) -> list[str]:
+        """Serrures rattachées à un logement, puis celles du compte Nuki qui ne le sont pas encore (créées automatiquement)."""
+        ids = self.lock_ids()
+        return ids + [x for x in (self.locks.unattached if self.locks is not None else []) if x not in ids]
+
     def lock_ids(self) -> list[str]:
         """Serrures configurées (uniques, dans l'ordre)."""
         seen: list[str] = []

@@ -824,6 +824,8 @@ location:
 
 ## FAQ
 
+**Mein Schloss ist keinem Zuhause zugeordnet: erscheint es?** Ja. Jedes Smart Lock und jeder Opener Ihres Nuki-Kontos wird beim nächsten Aktualisieren automatisch angelegt (Gerät, Status, Batterie, Sensoren, Schloss-/Opener-Entität je nach Optionen); Sie können es später in den Optionen einem Zuhause zuordnen, ohne Duplikate. Berechtigungs-Entitäten gibt es nur für ein zugeordnetes Schloss.
+
 **Brauche ich eine Bridge?** Nicht für ein Smart Lock Pro (integriertes WLAN). Für ein älteres Modell ohne WLAN brauchst du eine.
 
 **Werden meine bestehenden Codes angefasst?** Nein. Nur Codes vom Typ Keypad, deren Name mit `NA-` beginnt (einstellbares Präfix), werden

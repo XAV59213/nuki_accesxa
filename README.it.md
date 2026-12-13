@@ -824,6 +824,8 @@ location:
 
 ## FAQ
 
+**La mia serratura non è associata a nessuna casa: compare?** Sì. Ogni Smart Lock o Opener del tuo account Nuki viene creato automaticamente (dispositivo, stato, batteria, sensori, entità serratura/Opener secondo le opzioni) al prossimo aggiornamento; puoi associarla a una casa più tardi nelle opzioni, senza duplicati. Le entità delle autorizzazioni esistono solo per una serratura associata.
+
 **Serve un Bridge?** Non per una Smart Lock Pro (Wi-Fi integrato). Serve per un modello più vecchio senza Wi-Fi.
 
 **I miei codici esistenti vengono toccati?** No. Vengono gestiti solo i codici di tipo Keypad il cui nome inizia con `NA-` (prefisso
