@@ -61,7 +61,7 @@ DEFAULT_TEMPLATES = {
         "Welkom! Uw aankomst is gepland op {arrivee_date} vanaf {arrivee_heure} en uw vertrek op {depart_date} "
         "vóór {depart_heure}.\n\n"
         "Adres: {adresse}\n{instructions}\n\n"
-        "Uw toegangscode (toetsenbord van de deur): {code}\n\n"
+        "Uw deurcode: {code}\n\n"
         "Wi-Fi: {wifi}\n\n"
         "Een prettig verblijf!"),
 }

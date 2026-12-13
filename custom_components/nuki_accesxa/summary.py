@@ -47,7 +47,7 @@ _OCC = {
            "departure_today": "Abreise heute."},
     "it": {"occupied": "Alloggio occupato.", "vacant": "Alloggio libero.", "arrival_today": "Arrivo oggi.",
            "departure_today": "Partenza oggi."},
-    "nl": {"occupied": "Accommodatie bezet.", "vacant": "Accommodatie vrij.", "arrival_today": "Aankomst vandaag.",
+    "nl": {"occupied": "Woning bezet.", "vacant": "Woning vrij.", "arrival_today": "Aankomst vandaag.",
            "departure_today": "Vertrek vandaag."},
 }
 _COUNTS = {

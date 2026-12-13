@@ -14,6 +14,7 @@ Les notes sont rédigées en français ; chaque version porte un **résumé en a
   - Vocabulaire : *familie* → *gezin* (profil **Gezin**), *doorgang* → *binnenkomst*, *dienst* → *actie* pour les actions Home Assistant (sauf « Apparaten en diensten » et le groupe de profils **Diensten**), un seul nom **Huisoppas** pour le profil gardien, *Identificatie* → *ID*, *verschuiving* → *vertraging*, *accommodatie* → *woning* et *verhuur* → *verhuurwoning* quand il désigne le logement, *afstandsbediening* → *Fob*, *NFC-badge* → *NFC-tag*, *kaart* → *landkaart* pour la carte géographique, article unique « het Keypad », guillemets droits '…' au lieu de «…».
   - Verbes séparables écrits en un mot (*openstaat*, *aanstaat*, *opengelaten*) et une vingtaine de formulations corrigées dans l'interface, les blueprints et le manuel (par exemple « Uit te voeren acties », « Autorisaties opvragen », « vervroegd vertrek », « Verscherpte melding »).
   - Seul le texte affiché change : clés JSON, identifiants d'entités, noms d'actions et valeurs d'états inchangés.
+  - Même alignement dans les textes néerlandais du code Python : notifications et messages (`messages_extra.py`), résumé Assist (`summary.py` : « Woning bezet / vrij ») et modèle de message d'accueil (`welcome_texts.py` : « Uw deurcode » au lieu de « toetsenbord van de deur », comme dans le blueprint). La raison « lege accommodatie » devient « geen gasten », comme dans le blueprint, et l'option citée dans le message de vacances reprend son vrai libellé.
 
 ## [0.16.0] — 2026-12-13
 
