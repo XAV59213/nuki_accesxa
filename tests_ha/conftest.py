@@ -52,6 +52,11 @@ class FakeNuki:
         self.put_errors: list[tuple[int, int]] = []  # (code PIN refusé, statut) : le PUT échoue tant que ce code est envoyé
         self.drop_deletes = False  # DELETE répond 204 mais l'autorisation reste listée (bug serveur Nuki signalé fin 2026)
         self.device_type = 4  # type d'appareil renvoyé par GET /smartlock (limite de codes Keypad)
+        self.action_error: int | None = None  # statut HTTP renvoyé par POST /smartlock/{id}/action
+        self.webhook_reply: dict[str, Any] | None = None  # réponse de PUT /api/decentralWebhook
+        self.webhook_error: Exception | None = None  # exception levée par PUT /api/decentralWebhook
+        self.offline = False  # GET /smartlock… : Nuki injoignable (NukiApiConnectionError)
+        self.extra: dict[str, Any] = {}  # champs ajoutés à la serrure (ex. {"serverState": 0, "advancedConfig": {...}})
 
     def _apply_put(self, payload: dict[str, Any]) -> None:
         self.auths.append({
@@ -84,8 +89,14 @@ class FakeNuki:
     def auth_named(self, name: str) -> dict[str, Any] | None:
         return next((a for a in self.auths if a.get("name") == name), None)
 
+    def _lock(self) -> dict[str, Any]:
+        return {**smartlock(self.lock_state, self.door_state, self.device_type), **self.extra}
+
     async def request(self, method: str, path: str, *args: Any, **kwargs: Any) -> Any:
         self.calls.append((method, path))
+        if self.offline and path.startswith("/smartlock"):
+            from custom_components.nuki_accesxa.api import NukiApiConnectionError
+            raise NukiApiConnectionError(None, "offline")
         if method != "GET":
             self.writes.append((method, path))
             if method == "PUT" and path == "/smartlock/auth":  # le faux serveur applique tout de suite l'écriture
@@ -108,7 +119,14 @@ class FakeNuki:
                 if not self.drop_deletes:
                     self.auths = [a for a in self.auths if not path.endswith(f"/{a['id']}")]
             elif method == "POST" and path.endswith("/action"):
+                if self.action_error:
+                    from custom_components.nuki_accesxa.api import NukiApiError
+                    raise NukiApiError(self.action_error, "action refused")
                 self.actions.append((kwargs.get("payload") or {}).get("action"))
+            elif method == "PUT" and path == "/api/decentralWebhook":
+                if self.webhook_error is not None:
+                    raise self.webhook_error
+                return self.webhook_reply
             elif method == "POST" and "/auth/" in path:  # mise à jour d'une autorisation (ex. enabled)
                 auth_id = path.rsplit("/", 1)[-1]
                 body = dict(kwargs.get("payload") or {})
@@ -119,7 +137,7 @@ class FakeNuki:
                     self._apply_update(auth_id, body)
             return None
         if path == "/smartlock":
-            return [smartlock(self.lock_state, self.door_state, self.device_type)]
+            return [self._lock()]
         if path.startswith(f"/smartlock/{LOCK_ID}/auth"):
             return list(self.auths)
         if path.startswith(f"/smartlock/{LOCK_ID}/log"):
@@ -139,7 +157,7 @@ class FakeNuki:
             limit = int(params.get("limit") or 50)
             return items[:limit]
         if path.startswith(f"/smartlock/{LOCK_ID}"):
-            return smartlock(self.lock_state, self.door_state, self.device_type)
+            return self._lock()
         if path.startswith("/account"):
             return []
         return [] if path.endswith("s") else {}
