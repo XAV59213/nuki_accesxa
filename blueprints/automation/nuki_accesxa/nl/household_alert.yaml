@@ -1,7 +1,7 @@
 blueprint:
-  name: Nuki Accès XA – [🏠 Hoofdwoning] Gemist bezoek of doorgang buiten het tijdvak
+  name: Nuki Accès XA – [🏠 Hoofdwoning] Gemist bezoek of binnenkomst buiten het tijdvak
   description: >-
-    Waarschuwt je wanneer een verwacht bezoek (arts, verpleegkundige, schoonmaak, beheerder) niet heeft plaatsgevonden
+    Waarschuwt je wanneer een verwacht bezoek (arts, verpleegkundige, schoonmaak, huisoppas) niet heeft plaatsgevonden
     tijdens zijn tijdvak, of wanneer een toegang buiten zijn tijdvak wordt gebruikt. De gebeurtenis
     nuki_accesxa_household_alert bevat geen code en geen Nuki-naam.
   domain: automation
@@ -13,7 +13,7 @@ blueprint:
     notify_action:
       name: Te verzenden melding
       description: >-
-        Uitgevoerde acties (de variabele `message` bevat de tekst).
+        Uit te voeren acties (de variabele `message` bevat de tekst).
       selector:
         action: {}
     language:
@@ -54,7 +54,7 @@ actions:
         {% else %}{{ e.label }}: passaggio fuori dalla fascia prevista ({{ e.property_name }}).{% endif %}
         {% elif language == 'nl' %}
         {% if e.type == 'missed_visit' %}Geen bezoek vastgesteld: {{ e.label }} werd verwacht van {{ e.slot_from }} tot {{ e.slot_until }} ({{ e.property_name }}).
-        {% else %}{{ e.label }}: doorgang buiten het geplande tijdvak ({{ e.property_name }}).{% endif %}
+        {% else %}{{ e.label }}: binnenkomst buiten het geplande tijdvak ({{ e.property_name }}).{% endif %}
         {% elif language == 'en' %}
         {% if e.type == 'missed_visit' %}No visit seen: {{ e.label }} was expected from {{ e.slot_from }} to {{ e.slot_until }} ({{ e.property_name }}).
         {% else %}{{ e.label }}: passage outside the planned slot ({{ e.property_name }}).{% endif %}

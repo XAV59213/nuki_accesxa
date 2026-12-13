@@ -3,8 +3,8 @@ blueprint:
   description: >-
     Reageert op de gebeurtenis nuki_accesxa_night van de nachtmodus: binnenkomst tijdens de nacht (type entry: wie en
     wanneer), deur vergrendeld aan het begin van de nacht (start_locked), deur open aan het begin van de nacht
-    (start_door_open), vergrendelen mislukt (start_lock_failed) en deur te lang open gelaten (door_open_critical). Het
-    nachtvenster, de familie, de stille personen en de kritieke duur stel je in onder Opties → Functies van de
+    (start_door_open), vergrendelen mislukt (start_lock_failed) en deur te lang opengelaten (door_open_critical). Het
+    nachtvenster, het gezin, de stille personen en de kritieke duur stel je in onder Opties → Functies van de
     hoofdwoning → Nachtbeveiliging, en de modus zet je aan met de schakelaar „Nachtmodus” van het huis; de integratie
     ontgrendelt nooit. Variabelen: `message`, `kind` en `trigger.event.data` (nooit een code of de naam van een gast).
   domain: automation
@@ -34,7 +34,7 @@ blueprint:
               value: start_door_open
             - label: Vergrendelen mislukt
               value: start_lock_failed
-            - label: Deur te lang open gelaten
+            - label: Deur te lang opengelaten
               value: door_open_critical
     notify_action:
       name: Uit te voeren acties

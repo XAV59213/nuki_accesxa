@@ -1,7 +1,7 @@
 blueprint:
-  name: Nuki Accès XA – [🏠 Hoofdwoning] Familielid komt thuis of vertrekt
+  name: Nuki Accès XA – [🏠 Hoofdwoning] Gezinslid komt thuis of vertrekt
   description: >-
-    Waarschuwt je wanneer een familielid thuiskomt of vertrekt (status van zijn person-entiteit), en wanneer er
+    Waarschuwt je wanneer een gezinslid thuiskomt of vertrekt (status van zijn person-entiteit), en wanneer er
     niemand meer thuis is. De gebeurtenis nuki_accesxa_family_presence bevat geen code en geen Nuki-naam.
   domain: automation
   author: XAV59213
@@ -12,7 +12,7 @@ blueprint:
     notify_action:
       name: Te verzenden melding
       description: >-
-        Uitgevoerde acties (de variabele `message` bevat de tekst).
+        Uit te voeren acties (de variabele `message` bevat de tekst).
       selector:
         action: {}
     language:

@@ -14,13 +14,13 @@ blueprint:
   source_url: https://github.com/XAV59213/nuki_accesxa/blob/main/blueprints/automation/nuki_accesxa/nl/welcome_message.yaml
   input:
     property_id:
-      name: Identificatie van de accommodatie
+      name: ID van de woning
       description: >-
-        Zichtbaar in het attribuut `property_id` van de sensoren van de accommodatie of in de dienst get_access_info.
+        Zichtbaar in het attribuut `property_id` van de sensoren van de woning of in de actie get_access_info.
       selector:
         text: {}
     when:
-      name: Verzenden
+      name: Moment van verzenden
       default: code_created
       selector:
         select:
@@ -161,7 +161,7 @@ actions:
         tot {{ as_timestamp(trigger.event.data.valid_until) | timestamp_custom('%d/%m %H:%M') }}.
         {% endif %}
         {% if info.code %}
-        Code van het toetsenbord: {{ info.code }}
+        Deurcode: {{ info.code }}
         {% endif %}
         {% if info.location.address %}
         Adres: {{ info.location.address }}

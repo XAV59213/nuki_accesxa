@@ -1,8 +1,8 @@
 blueprint:
   name: Nuki Accès XA – [🏠 Hoofdwoning] Automatisch vergrendelen wanneer iedereen weg is
   description: >-
-    Reageert op de gebeurtenis nuki_accesxa_auto_lock: het slot is vergrendeld omdat de hele familie weg is (result =
-    locked), het vergrendelen is mislukt (failed), de deur is open gelaten (door_open) of er wordt vermoed dat een
+    Reageert op de gebeurtenis nuki_accesxa_auto_lock: het slot is vergrendeld omdat het hele gezin weg is (result =
+    locked), het vergrendelen is mislukt (failed), de deur is opengelaten (door_open) of er wordt vermoed dat een
     bezoeker binnen is (visitor). Het vergrendelen zelf stel je in onder Opties → Functies van de hoofdwoning en met
     de schakelaar „Automatisch vergrendelen” van het huis; de integratie ontgrendelt nooit. Variabelen: `message`,
     `result` en `trigger.event.data`.
@@ -27,7 +27,7 @@ blueprint:
               value: locked
             - label: Mislukt
               value: failed
-            - label: Deur open gelaten
+            - label: Deur opengelaten
               value: door_open
             - label: Bezoeker binnen
               value: visitor
@@ -88,8 +88,8 @@ actions:
         {% else %}Il blocco automatico di {{ home }} non è riuscito. Controlla la porta.{% endif %}
         {% elif language == 'nl' %}
         {% if r == 'locked' %}Iedereen is weg uit {{ home }}: de deur is vergrendeld.
-        {% elif r == 'door_open' %}De deur van {{ home }} is open gelaten: hij is niet vergrendeld.
-        {% elif r == 'visitor' %}De hele familie heeft {{ home }} verlaten, maar er lijkt een bezoeker binnen te zijn: de deur is niet vergrendeld.
+        {% elif r == 'door_open' %}De deur van {{ home }} is opengelaten: hij is niet vergrendeld.
+        {% elif r == 'visitor' %}Het hele gezin heeft {{ home }} verlaten, maar er lijkt een bezoeker binnen te zijn: de deur is niet vergrendeld.
         {% else %}Het automatisch vergrendelen van {{ home }} is mislukt. Controleer de deur.{% endif %}
         {% elif language == 'en' %}
         {% if r == 'locked' %}Everyone has left {{ home }}: the door was locked.

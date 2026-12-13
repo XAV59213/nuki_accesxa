@@ -3,7 +3,7 @@ blueprint:
   description: >-
     Waarschuwt je wanneer de schoonmaakcode van een verblijf wordt aangemaakt, bijgewerkt, verwijderd, overgeslagen of
     opnieuw gegenereerd (gebeurtenis nuki_accesxa_cleaner_code). De gebeurtenis bevat **nooit** de code of de naam van
-    een gast: alleen de geldigheidsdatums. Schakel eerst *Opties → Schoonmaakcode per verblijf* in voor de verhuur.
+    een gast: alleen de geldigheidsdatums. Schakel eerst *Opties → Schoonmaakcode per verblijf* in voor de verhuurwoning.
     Het bericht wordt doorgegeven aan de actie van je keuze (variabele `message`); er wordt niets naar een derde
     gestuurd tenzij je dat hebt ingesteld.
   domain: automation
@@ -13,9 +13,9 @@ blueprint:
   source_url: https://github.com/XAV59213/nuki_accesxa/blob/main/blueprints/automation/nuki_accesxa/nl/cleaner_code.yaml
   input:
     property_id:
-      name: Identificatie van de accommodatie (optioneel)
+      name: ID van de woning (optioneel)
       description: >-
-        Laat leeg voor alle verhuren. Zichtbaar in het attribuut `property_id` van de sensoren van de accommodatie.
+        Laat leeg voor alle verhuurwoningen. Zichtbaar in het attribuut `property_id` van de sensoren van de woning.
       default: ""
       selector:
         text: {}
@@ -41,7 +41,7 @@ blueprint:
     notify_action:
       name: Te verzenden melding
       description: >-
-        Uitgevoerde acties (de variabele `message` bevat de tekst, zonder code).
+        Uit te voeren acties (de variabele `message` bevat de tekst, zonder code).
       selector:
         action: {}
     language:
@@ -73,7 +73,7 @@ variables:
   event_types: !input event_types
 
 conditions:
-  - alias: Betreffende accommodatie
+  - alias: Betreffende woning
     condition: template
     value_template: >-
       {{ wanted_property | trim == '' or trigger.event.data.property_id == wanted_property | trim }}

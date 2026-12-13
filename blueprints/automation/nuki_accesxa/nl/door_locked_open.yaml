@@ -13,7 +13,7 @@ blueprint:
     notify_action:
       name: Te verzenden melding
       description: >-
-        Uitgevoerde acties (de variabele `message` bevat de tekst).
+        Uit te voeren acties (de variabele `message` bevat de tekst).
       selector:
         action: {}
     language:

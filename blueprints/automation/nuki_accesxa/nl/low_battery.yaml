@@ -1,7 +1,7 @@
 blueprint:
   name: Nuki Accès XA – [🔑 Alle typen] Batterij bijna leeg (slot en Keypad)
   description: >-
-    Stuurt een melding wanneer de batterij van het slot of de Keypad kritiek wordt, en herhaalt die daarna elke N
+    Stuurt een melding wanneer de batterij van het slot of het Keypad kritiek wordt, en herhaalt die daarna elke N
     dagen zolang het probleem aanhoudt. Er worden geen persoonlijke gegevens gebruikt: alleen de naam van de entiteit.
   domain: automation
   author: XAV59213
@@ -12,7 +12,7 @@ blueprint:
     battery_sensors:
       name: Sensoren „Batterij kritiek”
       description: >-
-        De binaire sensoren „Batterij kritiek” van het slot en de Keypad (Nuki Accès XA).
+        De binaire sensoren „Batterij kritiek” van het slot en het Keypad (Nuki Accès XA).
       selector:
         entity:
           filter:
@@ -23,7 +23,7 @@ blueprint:
     notify_action:
       name: Te verzenden melding
       description: >-
-        Uitgevoerde acties (de variabele `message` bevat de tekst), bijvoorbeeld notify.mobile_app_xxx.
+        Uit te voeren acties (de variabele `message` bevat de tekst), bijvoorbeeld notify.mobile_app_xxx.
       selector:
         action: {}
     repeat_days:

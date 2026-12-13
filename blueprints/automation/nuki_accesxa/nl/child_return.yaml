@@ -1,7 +1,7 @@
 blueprint:
   name: Nuki Accès XA – [🏠 Hoofdwoning] Thuiskomst van kinderen
   description: >-
-    Reageert op de thuiskomst van een kind (gebeurtenis nuki_accesxa_child_home: zijn Keypad-code, vingerafdruk, badge
+    Reageert op de thuiskomst van een kind (gebeurtenis nuki_accesxa_child_home: zijn Keypad-code, vingerafdruk, NFC-tag
     of app, anders zijn aanwezigheid) en op de melding „nog niet thuis” (gebeurtenis nuki_accesxa_child_late, na de
     verwachte tijd en de respijtperiode ingesteld onder Opties → Functies van de hoofdwoning). Variabelen: `message`,
     `kind` (home of late), `person_name`, `method` en `trigger.event.data`. Er wordt nooit een code doorgegeven.

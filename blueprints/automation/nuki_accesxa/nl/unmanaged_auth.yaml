@@ -1,7 +1,7 @@
 blueprint:
   name: Nuki Accès XA – [🔑 Alle typen] Nieuwe autorisatie buiten de integratie
   description: >-
-    Waarschuwt je wanneer een autorisatie (app-account, Keypad-code, afstandsbediening, badge) buiten Nuki Accès XA
+    Waarschuwt je wanneer een autorisatie (app-account, Keypad-code, Fob, NFC-tag) buiten Nuki Accès XA
     wordt aangemaakt — meestal via de Nuki-app. Er is geen code opgenomen. De naam verschijnt alleen als hij in de
     gebeurtenis staat (optie „Namen van autorisaties tonen”).
   domain: automation
@@ -13,7 +13,7 @@ blueprint:
     notify_action:
       name: Te verzenden melding
       description: >-
-        Uitgevoerde acties (de variabele `message` bevat de tekst).
+        Uit te voeren acties (de variabele `message` bevat de tekst).
       selector:
         action: {}
     language:

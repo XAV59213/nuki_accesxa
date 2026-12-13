@@ -1,7 +1,7 @@
 blueprint:
   name: Nuki Accès XA – [🔑 Alle typen] Geweigerde Keypad-pogingen
   description: >-
-    Waarschuwt je wanneer een aantal Keypad-codes, vingerafdrukken of NFC-badges binnen een tijdvenster wordt
+    Waarschuwt je wanneer een aantal Keypad-codes, vingerafdrukken of NFC-tags binnen een tijdvenster wordt
     geweigerd (mogelijke poging tot inbraak). De gebeurtenis nuki_accesxa_invalid_code bevat **nooit** de ingevoerde
     code. Een vertraging gelijk aan het venster voorkomt een melding bij elke volgende poging.
   domain: automation
@@ -29,7 +29,7 @@ blueprint:
     notify_action:
       name: Te verzenden melding
       description: >-
-        Uitgevoerde acties (de variabele `message` bevat de tekst). Er staat geen code in.
+        Uit te voeren acties (de variabele `message` bevat de tekst). Er staat geen code in.
       selector:
         action: {}
     language:

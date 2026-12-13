@@ -1,7 +1,7 @@
 blueprint:
   name: Nuki Accès XA – [🏠 Hoofdwoning] Herinnering voordat een toegang afloopt
   description: >-
-    Waarschuwt je N dagen vóór de einddatum van een toegangsprofiel (schoonmaak, verpleegkundige, familie…), zodat je
+    Waarschuwt je N dagen vóór de einddatum van een toegangsprofiel (schoonmaak, verpleegkundige, gezin…), zodat je
     de Keypad-code kunt verlengen of laten verlopen. Er wordt geen code en geen naam gebruikt.
   domain: automation
   author: XAV59213
@@ -32,7 +32,7 @@ blueprint:
     notify_action:
       name: Te verzenden melding
       description: >-
-        Uitgevoerde acties (de variabele `message` bevat de tekst).
+        Uit te voeren acties (de variabele `message` bevat de tekst).
       selector:
         action: {}
     language:

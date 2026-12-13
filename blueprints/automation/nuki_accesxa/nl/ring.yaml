@@ -1,8 +1,8 @@
 blueprint:
   name: Nuki Accès XA – [🔑 Alle typen] Deurbel (Nuki Opener)
   description: >-
-    Reageert op een bel die een Nuki Opener detecteert (gebeurtenis nuki_accesxa_ring, gelezen uit het Nuki
-    Web-logboek: bijna realtime met webhooks, anders in het ritme van de polling). Variabelen: `message`, `suppressed`
+    Reageert wanneer een Nuki Opener detecteert dat er wordt aangebeld (gebeurtenis nuki_accesxa_ring, gelezen uit het Nuki
+    Web-logboek: bijna realtime met webhooks, anders bij de eerstvolgende polling). Variabelen: `message`, `suppressed`
     (bel gedempt door de belonderdrukking van de Opener) en `trigger.event.data`.
   domain: automation
   author: XAV59213
@@ -20,7 +20,7 @@ blueprint:
     offer_code:
       name: Een tijdelijke code aanbieden
       description: >-
-        Stuurt een melding met de knop „Maak een code van 2 u” (alleen hoofdwoning). De code verschijnt nooit in de
+        Stuurt een melding met de knop „Code voor 2 uur aanmaken” (alleen hoofdwoning). De code verschijnt nooit in de
         melding: hij wordt in de kaart getoond, aan een beheerder.
       default: false
       selector:
@@ -28,15 +28,15 @@ blueprint:
     offer_property:
       name: Woning voor de code
       description: >-
-        Identificatie van de hoofdwoning (zichtbaar in de attributen van haar entiteiten of in de kaart). Vereist als
+        ID van de hoofdwoning (zichtbaar in de attributen van haar entiteiten of in de kaart). Vereist als
         de knop wordt aangeboden.
       default: ""
       selector:
         text: {}
     offer_notify:
-      name: Meldingsdienst
+      name: Meldingsactie
       description: >-
-        notify-dienst van de mobiele app, bijvoorbeeld notify.mobile_app_telefoon (knoppen bestaan alleen in de Home
+        notify-actie van de mobiele app, bijvoorbeeld notify.mobile_app_telefoon (knoppen bestaan alleen in de Home
         Assistant-app).
       default: ""
       selector:
@@ -95,7 +95,7 @@ actions:
         alle {{ as_timestamp(trigger.event.data.date) | timestamp_custom('%H:%M') }}.
         {% if trigger.event.data.suppressed %}Suoneria silenziata.{% endif %}
         {% elif language == 'nl' %}
-        Er wordt gebeld aan de intercom (Opener …{{ trigger.event.data.smartlock_id | string | slice(-4) }})
+        Er wordt aangebeld bij de intercom (Opener …{{ trigger.event.data.smartlock_id | string | slice(-4) }})
         om {{ as_timestamp(trigger.event.data.date) | timestamp_custom('%H:%M') }}.
         {% if trigger.event.data.suppressed %}Bel gedempt.{% endif %}
         {% elif language == 'en' %}
@@ -120,7 +120,7 @@ actions:
             tag: "nax_ring_{{ offer_property }}"
             actions:
               - action: "NAX|temp|{{ offer_property }}|120"
-                title: "{{ ('Create a 2 h code' if language == 'en' else ('2-h-Code erstellen' if language == 'de' else ('Crea un codice di 2 h' if language == 'it' else ('Maak een code van 2 u' if language == 'nl' else 'Créer un code 2 h')))) }}"
+                title: "{{ ('Create a 2 h code' if language == 'en' else ('2-h-Code erstellen' if language == 'de' else ('Crea un codice di 2 h' if language == 'it' else ('Code voor 2 uur aanmaken' if language == 'nl' else 'Créer un code 2 h')))) }}"
   - alias: Uitvoeren
     choose: []
     default: !input notify_action
