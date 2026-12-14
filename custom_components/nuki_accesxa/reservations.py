@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime, time, timedelta, tzinfo
+from functools import partial
 from typing import Any
 
 import aiohttp
@@ -61,7 +62,12 @@ async def async_fetch_reservations(hass: HomeAssistant, prop: dict[str, Any]) ->
             # L'URL iCal est un secret (contient un jeton) : jamais dans les logs
             raise UpdateFailed(translation_domain=DOMAIN, translation_key="ical_unreachable",
                                translation_placeholders={"error": type(err).__name__}) from err
-        for res in parse_ics(text, default_tz=tz, checkin=checkin, checkout=checkout, ignore_patterns=patterns):
+        # Analyse hors de la boucle d'événements : les fuseaux nommés du flux (TZID) sont lus sur le disque
+        # (ZoneInfo) et un gros calendrier ne doit pas bloquer Home Assistant.
+        parsed = await hass.async_add_executor_job(
+            partial(parse_ics, text, default_tz=tz, checkin=checkin, checkout=checkout, ignore_patterns=patterns)
+        )
+        for res in parsed:
             out.setdefault(res.uid, res)
     for entity_id in prop.get(CONF_CALENDAR_ENTITIES, []):
         start = dt_util.now() - timedelta(days=1)

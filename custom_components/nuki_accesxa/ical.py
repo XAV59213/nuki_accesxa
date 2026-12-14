@@ -3,12 +3,16 @@
 Gère : dépliage des lignes, DTSTART/DTEND en DATE ou DATE-TIME (UTC, flottant,
 TZID), SUMMARY, UID, DESCRIPTION, STATUS:CANCELLED. Pas de RRULE (les flux
 Airbnb/Booking n'en contiennent pas).
+
+Les fuseaux nommés (TZID) sont lus dans la base de fuseaux du système (ZoneInfo) : cette lecture touche
+le disque. Depuis une coroutine, appeler parse_ics dans l'exécuteur
+(await hass.async_add_executor_job(partial(parse_ics, ...))), jamais directement dans la boucle d'événements.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta, tzinfo
+from datetime import UTC, date, datetime, time, timedelta, tzinfo
 import re
 from zoneinfo import ZoneInfo
 
@@ -54,7 +58,7 @@ def _parse_dt(
         return datetime.strptime(value, "%Y%m%d").date(), True
     if value.endswith("Z"):
         return datetime.strptime(value, "%Y%m%dT%H%M%SZ").replace(
-            tzinfo=ZoneInfo("UTC")
+            tzinfo=UTC
         ), False
     naive = datetime.strptime(value, "%Y%m%dT%H%M%S")
     tzid = params.get("TZID")

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from datetime import timedelta
 
 import pytest
@@ -136,3 +137,26 @@ async def test_ical_source_is_read_through_the_http_session(hass: HomeAssistant,
     state = entry.runtime_data.main.data["maison"]
     assert len(state.reservations) == 2
     assert aioclient_mock.call_count >= 1
+
+
+async def test_ical_feed_is_parsed_in_the_executor_not_in_the_event_loop(hass: HomeAssistant, fake_nuki, aioclient_mock) -> None:
+    """Revue HACS : parse_ics (lecture des fuseaux ZoneInfo) tourne dans l'exécuteur, jamais dans la boucle d'événements."""
+    from unittest.mock import patch
+
+    from custom_components.nuki_accesxa import reservations
+    from custom_components.nuki_accesxa.ical import parse_ics as real_parse
+
+    threads: list[int] = []
+
+    def spy(*args, **kwargs):
+        threads.append(threading.get_ident())
+        return real_parse(*args, **kwargs)
+
+    feed = "\r\n".join(["BEGIN:VCALENDAR", "BEGIN:VEVENT", "DTSTART;TZID=Europe/Berlin:20990110T150000", "DTEND;TZID=Europe/Berlin:20990112T100000",
+                         "UID:tz1", "SUMMARY:Séjour", "END:VEVENT", "END:VCALENDAR"])
+    aioclient_mock.get("https://ical.example.test/tz.ics", text=feed)
+    prop = {**RENTAL, "calendar_entities": [], "ical_urls": ["https://ical.example.test/tz.ics"]}
+    with patch.object(reservations, "parse_ics", spy):
+        found = await reservations.async_fetch_reservations(hass, prop)
+    assert len(threads) == 1 and threads[0] != threading.get_ident()  # exécuteur, pas le fil de la boucle
+    assert len(found) == 1 and found[0].start.hour == 15 and found[0].start.utcoffset() is not None  # le fuseau du flux est appliqué

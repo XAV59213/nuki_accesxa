@@ -1,4 +1,5 @@
-from datetime import datetime, time
+from datetime import UTC, datetime, time
+from unittest.mock import patch
 from zoneinfo import ZoneInfo
 from custom_components.nuki_accesxa.ical import parse_ics
 
@@ -84,3 +85,18 @@ def test_edge_cases_local_times_unknown_zone_missing_end_and_bad_dates():
     assert res[1].start.tzinfo == PARIS  # fuseau inconnu : fuseau par défaut
     no_end = res[2]
     assert (no_end.end - no_end.start).total_seconds() == 3600 and no_end.uid  # fin absente : une heure, uid calculé
+
+
+def test_utc_instants_do_not_touch_the_timezone_database():
+    """Un horaire en « Z » n'a besoin d'aucun fichier de fuseau : UTC fixe, aucun appel à ZoneInfo."""
+    text = "\r\n".join(["BEGIN:VCALENDAR", "BEGIN:VEVENT", "DTSTART:20270210T150000Z", "DTEND:20270212T100000Z", "UID:u1", "END:VEVENT", "END:VCALENDAR"])
+    with patch("custom_components.nuki_accesxa.ical.ZoneInfo", side_effect=AssertionError("ZoneInfo appelé")):
+        res = parse_ics(text, default_tz=PARIS, checkin=time(16), checkout=time(10))
+    assert res[0].start == datetime(2027, 2, 10, 15, tzinfo=UTC) and res[0].start.tzinfo is UTC
+
+
+def test_named_zone_of_the_feed_is_applied():
+    text = "\r\n".join(["BEGIN:VCALENDAR", "BEGIN:VEVENT", "DTSTART;TZID=Europe/Berlin:20270210T150000", "DTEND;TZID=Europe/Berlin:20270212T100000",
+                         "UID:u2", "END:VEVENT", "END:VCALENDAR"])
+    res = parse_ics(text, default_tz=PARIS, checkin=time(16), checkout=time(10))
+    assert res[0].start == datetime(2027, 2, 10, 15, tzinfo=ZoneInfo("Europe/Berlin"))
