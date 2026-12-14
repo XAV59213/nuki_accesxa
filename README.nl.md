@@ -512,7 +512,7 @@ berichten — nooit de URL of het geheim.
 Een profiel **Gezin** geldt voor `person`-entiteiten: **elk lid heeft zijn eigen code**, **lokaal** toegewezen en getoond.
 Als je de melding inschakelt, krijgt het lid bij elke binnenkomst een bericht op zijn telefoon (`notify.mobile_app_*`).
 
-De **landkaart** (Leaflet + OpenStreetMap, op aanvraag geladen met integriteitscontrole vanaf unpkg) toont de woningen en de
+De **landkaart** (Leaflet + OpenStreetMap, meegeleverd in de integratie, geen CDN, op aanvraag geladen) toont de woningen en de
 positie van gekoppelde leden. Offline blijven de lijst met coördinaten en de links beschikbaar.
 Het landkaartgedeelte van de hoofdkaart is inklapbaar; de aparte kaart met de landkaart heeft een eigen visuele editor.
 
@@ -914,7 +914,7 @@ enz.) alleen in Home Assistant. De blueprint *Fob gebruikt* kan een scène of ee
 | Fout 402 / 426 | functie niet inbegrepen in het Nuki Web-abonnement | upgrade het account |
 | Code ontbreekt op het Keypad | synchronisatie nog niet uitgevoerd | wacht 20 s, of gebruik de actie `sync_lock` |
 | Geen werkelijke aankomst | logboek nog niet gelezen, of opening zonder code | controleer de scope `smartlock.log`; de gebeurtenis komt van de eerste opening met de code van het verblijf |
-| Lege landkaart | geen netwerk naar unpkg / OpenStreetMap | de lijst met coördinaten en de links blijven zichtbaar |
+| Lege landkaart | geen netwerk naar OpenStreetMap (tegels) | de lijst met coördinaten en de links blijven zichtbaar |
 | Reparatie „Codelimiet bijna bereikt” | 180 codes of meer op het slot (nieuwe codes geblokkeerd bij 190) | verwijder ongebruikte codes op het tabblad *Autorisaties* of in de Nuki-app |
 | Reparatie „Kalender onbereikbaar” | onleesbare kalender of iCal-feed (codes blijven onaangeroerd) | knop **Herstellen** van de reparatie: kies een andere kalender of iCal-URL |
 | „Niet beschikbaar”-entiteiten van een vroegere woning | woning of slot uit de configuratie verwijderd | herlaad de integratie: ze worden automatisch uit het register verwijderd |
@@ -933,7 +933,7 @@ Nuki-app.
   Wijzigingen in de Nuki-app komen pas door bij de dagelijkse synchronisatie.
 - Opener: `openerAdvancedConfig` wordt niet geschreven (belonderdrukking, duren); stel ze in in de Nuki-app.
 - Een Keypad-code wordt niet onmiddellijk bijgewerkt (asynchrone API, ≈ 16 s).
-- De landkaart gebruikt diensten van derden (Leaflet via unpkg, OpenStreetMap-tegels) aan de browserkant.
+- De landkaart gebruikt aan de browserkant één dienst van derden: de OpenStreetMap-tegels. De bibliotheek Leaflet is meegeleverd in de integratie (geen CDN).
 - Sloten zonder Keypad krijgen geen codes; dagen/tijden zijn die van de Nuki API.
 - Door een kalender gestuurde profielen volgen de huidige of de volgende afspraak (60 dagen vooruit). Zonder *Dezelfde code behouden* wordt de code tussen afspraken verwijderd.
 - Bewaking: het **Keypad heeft geen percentage** in de Nuki API (alleen de vlag kritiek, geen schatting); de **Frigate-clip** wordt niet ondersteund (foto, anders camera); de nachtelijke vergrendeling gebeurt alleen bij een **gesloten deur** en ontgrendelt nooit; de melding „deur te lang open” heeft een deursensor nodig; foto's zijn **optioneel** en privé; verblijven van gasten bij verhuurwoningen worden niet vastgelegd.
@@ -983,4 +983,4 @@ Hartelijk dank aan de sites die Nuki Accès XA op 9 december 2026 hebben besprok
 
 ## Licentie
 
-[MIT](LICENSE) © Xavier Descamps (XAV59213). Productafbeeldingen © Nuki Home Solutions.
+[MIT](LICENSE) © Xavier Descamps (XAV59213). Productafbeeldingen © Nuki Home Solutions. Meegeleverde bibliotheek van derden: [Leaflet 1.9.4](https://leafletjs.com) © Volodymyr Agafonkin, BSD 2-Clause-licentie ([custom_components/nuki_accesxa/frontend/leaflet/LICENSE](custom_components/nuki_accesxa/frontend/leaflet/LICENSE)).

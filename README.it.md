@@ -512,7 +512,7 @@ integrazione eliminata. Il sensore diagnostico **Webhook Nuki** mostra lo stato,
 Un profilo **Famiglia** si applica alle entità `person`: **ogni membro ha il proprio codice**, assegnato e mostrato **localmente**.
 Se attivi la notifica, il membro riceve un messaggio sul telefono (`notify.mobile_app_*`) a ogni passaggio.
 
-La **mappa** (Leaflet + OpenStreetMap, caricata su richiesta con controllo di integrità da unpkg) mostra gli alloggi e la
+La **mappa** (Leaflet + OpenStreetMap, inclusa nell'integrazione, nessun CDN, caricata su richiesta) mostra gli alloggi e la
 posizione dei membri collegati. Offline, restano disponibili l'elenco delle coordinate e i link.
 La sezione mappa della card principale è richiudibile; la card dedicata ha il proprio editor visivo.
 
@@ -913,7 +913,7 @@ ecc.) solo in Home Assistant. Il blueprint *Telecomando usato* può avviare una 
 | Errore 402 / 426 | funzione non inclusa nel piano Nuki Web | aggiorna l'account |
 | Codice mancante sul Keypad | la sincronizzazione non è ancora avvenuta | attendi 20 s, oppure usa il servizio `sync_lock` |
 | Nessun arrivo effettivo | registro non ancora letto, o apertura senza codice | verifica l'ambito `smartlock.log`; l'evento deriva dalla prima apertura con il codice del soggiorno |
-| Mappa vuota | nessuna rete verso unpkg / OpenStreetMap | l'elenco delle coordinate e i link restano visualizzati |
+| Mappa vuota | nessuna rete verso OpenStreetMap (tile) | l'elenco delle coordinate e i link restano visualizzati |
 | Riparazione « Limite di codici quasi raggiunto » | 180 codici o più sulla serratura (nuovi codici bloccati a 190) | elimina i codici inutilizzati nella scheda *Autorizzazioni* o nell'app Nuki |
 | Riparazione « Calendario non raggiungibile » | calendario o feed iCal illeggibile (codici lasciati intatti) | pulsante **Correggi** della riparazione: scegli un altro calendario o URL iCal |
 | Entità « non disponibile » di un vecchio alloggio | alloggio o serratura rimossi dalla configurazione | ricarica l'integrazione: vengono rimosse automaticamente dal registro |
@@ -932,7 +932,7 @@ app Nuki.
   Le modifiche fatte nell'app Nuki arrivano solo alla sincronizzazione giornaliera.
 - Opener: `openerAdvancedConfig` non viene scritto (soppressione della suoneria, durate); impostale nell'app Nuki.
 - Un codice Keypad non viene aggiornato all'istante (API asincrona, ≈ 16 s).
-- La mappa usa servizi di terze parti (Leaflet tramite unpkg, tile OpenStreetMap) lato browser.
+- La mappa usa un servizio di terze parti lato browser: le tile OpenStreetMap. La libreria Leaflet è inclusa nell'integrazione (nessun CDN).
 - Nessuna creazione di codici per serrature senza Keypad; giorni/orari sono quelli dell'API Nuki.
 - I profili guidati da un calendario seguono l'evento in corso o il successivo (60 giorni di anticipo). Senza *Mantieni lo stesso codice*, il codice viene eliminato tra gli eventi.
 - Sorveglianza: il **Keypad non ha una percentuale** nell'API Nuki (solo indicatore critico, nessuna stima); la **clip di Frigate** non è supportata (foto, altrimenti telecamera); il blocco notturno avviene solo con la **porta chiusa** e non sblocca mai; l'avviso « porta aperta troppo a lungo » richiede un sensore porta; le foto sono **facoltative** e private; i soggiorni degli ospiti di un affitto non vengono registrati.
@@ -982,4 +982,4 @@ Un grande grazie ai siti che hanno presentato Nuki Accès XA il 9 dicembre 2026!
 
 ## Licenza
 
-[MIT](LICENSE) © Xavier Descamps (XAV59213). Immagini dei prodotti © Nuki Home Solutions.
+[MIT](LICENSE) © Xavier Descamps (XAV59213). Immagini dei prodotti © Nuki Home Solutions. Libreria di terze parti inclusa: [Leaflet 1.9.4](https://leafletjs.com) © Volodymyr Agafonkin, licenza BSD 2-Clause ([custom_components/nuki_accesxa/frontend/leaflet/LICENSE](custom_components/nuki_accesxa/frontend/leaflet/LICENSE)).

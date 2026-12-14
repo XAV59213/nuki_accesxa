@@ -510,7 +510,7 @@ counts — never the URL or the secret.
 A **Family** profile applies to `person` entities: **each member has their own code**, assigned and displayed **locally**.
 If you enable the notification, the member gets a message on their phone (`notify.mobile_app_*`) at every passage.
 
-The **map** (Leaflet + OpenStreetMap, loaded on demand with an integrity check from unpkg) shows the properties and the
+The **map** (Leaflet + OpenStreetMap, bundled with the integration, no CDN, loaded on demand) shows the properties and the
 position of linked members. Offline, the coordinates list and the links remain available.
 The map section of the main card is collapsible; the dedicated card has its own visual editor.
 
@@ -912,7 +912,7 @@ etc.) only in Home Assistant. The *Remote used* blueprint can start a scene or a
 | Error 402 / 426 | feature not included in the Nuki Web plan | upgrade the account |
 | Code missing from the Keypad | synchronization has not run yet | wait 20 s, or use the `sync_lock` service |
 | No actual arrival | log not read yet, or opening without a code | check the `smartlock.log` scope; the event comes from the first opening with the stay's code |
-| Empty map | no network to unpkg / OpenStreetMap | the coordinates list and the links remain displayed |
+| Empty map | no network to OpenStreetMap (tiles) | the coordinates list and the links remain displayed |
 | "Code limit almost reached" repair | 180 codes or more on the lock (new codes blocked at 190) | delete unused codes in the *Authorizations* tab or the Nuki app |
 | "Calendar unreachable" repair | unreadable calendar or iCal feed (codes left intact) | **Fix** button of the repair: pick another calendar or iCal URL |
 | "Unavailable" entities of a former property | property or lock removed from the configuration | reload the integration: they are removed from the registry automatically |
@@ -931,7 +931,7 @@ Nuki app.
   Changes made in the Nuki app only arrive at the daily synchronization.
 - Opener: `openerAdvancedConfig` is not written (ring suppression, durations); set them in the Nuki app.
 - A Keypad code is not updated instantly (asynchronous API, ≈ 16 s).
-- The map uses third-party services (Leaflet via unpkg, OpenStreetMap tiles) on the browser side.
+- The map uses one third-party service on the browser side: OpenStreetMap tiles. The Leaflet library is bundled with the integration (no CDN).
 - No code creation for locks without a Keypad; days/times are those of the Nuki API.
 - Calendar-driven profiles follow the current or the next event (60 days ahead). Without *Keep the same code*, the code is deleted between events.
 - Watch: the **Keypad has no percentage** in the Nuki API (critical flag only, no estimate); the **Frigate clip** is not supported (snapshot, otherwise camera); the night lock only happens with the **door closed** and never unlocks; the "door open too long" alert needs a door sensor; photos are **optional** and private; rental guest stays are not recorded.
@@ -981,4 +981,4 @@ A big thank you to the sites that featured Nuki Accès XA on 9 December 2026! �
 
 ## Licence
 
-[MIT](LICENSE) © Xavier Descamps (XAV59213). Product images © Nuki Home Solutions.
+[MIT](LICENSE) © Xavier Descamps (XAV59213). Product images © Nuki Home Solutions. Bundled third-party library: [Leaflet 1.9.4](https://leafletjs.com) © Volodymyr Agafonkin, BSD 2-Clause licence ([custom_components/nuki_accesxa/frontend/leaflet/LICENSE](custom_components/nuki_accesxa/frontend/leaflet/LICENSE)).

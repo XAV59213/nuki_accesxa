@@ -526,7 +526,7 @@ l'intégration supprimée. Le capteur diagnostic **Webhooks Nuki** indique l'ét
 Un profil **Famille** s'applique à des entités `person` : **chaque membre a son code**, attribué et affiché **localement**.
 Si vous activez la notification, le membre reçoit un message sur son téléphone (`notify.mobile_app_*`) à chaque passage.
 
-La **carte** (Leaflet + OpenStreetMap, chargée à la demande avec vérification d'intégrité depuis unpkg) montre les logements
+La **carte** (Leaflet + OpenStreetMap, embarquée dans l'intégration, aucun CDN, chargée à la demande) montre les logements
 et la position des membres liés. Hors ligne, la liste des coordonnées et les liens restent disponibles.
 La section carte de la carte principale est repliable ; la carte dédiée a son propre éditeur visuel.
 
@@ -920,7 +920,7 @@ ayant la portée `smartlock.action`. C'est désactivé par défaut.
 | Erreur 402 / 426 | fonction non incluse dans l'abonnement Nuki Web | mettre le compte à niveau |
 | Code absent du Keypad | synchronisation pas encore passée | attendre 20 s, ou service `sync_lock` |
 | Pas d'arrivée réelle | journal pas encore lu, ou ouverture sans code | vérifier la portée `smartlock.log` ; l'événement vient de la première ouverture par le code du séjour |
-| Carte vide | pas de réseau vers unpkg / OpenStreetMap | la liste des coordonnées et les liens restent affichés |
+| Carte vide | pas de réseau vers OpenStreetMap (tuiles) | la liste des coordonnées et les liens restent affichés |
 | Réparation « limite de codes bientôt atteinte » | 180 codes ou plus sur la serrure (blocage des nouveaux codes à 190) | supprimer les codes inutilisés dans l'onglet *Autorisations* ou l'application Nuki |
 | Réparation « Calendrier injoignable » | calendrier ou flux iCal illisible (codes laissés intacts) | bouton **Corriger** de la réparation : choisir un autre calendrier ou une autre URL iCal |
 | Entités « indisponibles » d'un ancien logement | logement ou serrure retiré de la configuration | rechargez l'intégration : elles sont retirées du registre automatiquement |
@@ -939,7 +939,7 @@ supprimez-les dans l'application Nuki.
   périodique. Les changements faits dans l'appli Nuki n'arrivent qu'à la synchronisation quotidienne.
 - Opener : pas d'écriture de `openerAdvancedConfig` (suppression de sonnerie, durées) ; réglez-les dans l'appli Nuki.
 - Un code Keypad ne se met pas à jour instantanément (API asynchrone, ≈ 16 s).
-- La carte utilise des services tiers (Leaflet via unpkg, tuiles OpenStreetMap) côté navigateur.
+- La carte utilise un service tiers côté navigateur : les tuiles OpenStreetMap. La bibliothèque Leaflet est embarquée dans l'intégration (aucun CDN).
 - Pas d'ajout de code pour les serrures sans Keypad ; les jours/horaires sont ceux de l'API Nuki.
 - Les profils pilotés par un calendrier suivent l'événement en cours ou le prochain (60 jours d'avance). Sans l'option *Garder le même code*, le code est supprimé entre deux événements.
 - Veille : le **Keypad n'a pas de pourcentage** dans l'API Nuki (indicateur critique seulement, pas d'estimation) ; le **clip Frigate** n'est pas repris (instantané, sinon caméra) ; le verrouillage de nuit n'a lieu que **porte fermée** et ne déverrouille jamais ; l'alerte « porte ouverte trop longtemps » exige un détecteur de porte ; les photos sont **facultatives** et privées ; les séjours de voyageurs ne sont pas enregistrés.
@@ -989,4 +989,4 @@ Un grand merci aux sites qui ont présenté Nuki Accès XA le 9 décembre 2026 !
 
 ## Licence
 
-[MIT](LICENSE) © Xavier Descamps (XAV59213). Images produit © Nuki Home Solutions.
+[MIT](LICENSE) © Xavier Descamps (XAV59213). Images produit © Nuki Home Solutions. Bibliothèque tierce embarquée : [Leaflet 1.9.4](https://leafletjs.com) © Volodymyr Agafonkin, licence BSD 2-Clause ([custom_components/nuki_accesxa/frontend/leaflet/LICENSE](custom_components/nuki_accesxa/frontend/leaflet/LICENSE)).

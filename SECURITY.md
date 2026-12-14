@@ -20,8 +20,8 @@ Vous recevrez un accusé de réception dès que possible.
 - Principe de moindre privilège : l'entité `lock` et le service `lock_action` exigent la portée `smartlock.action`,
   facultative et désactivée par défaut.
 - Protégez vos sauvegardes Home Assistant : elles contiennent le jeton et les codes en clair.
-- La carte géographique charge Leaflet depuis `unpkg.com` (somme de contrôle SRI vérifiée) et les tuiles depuis
-  OpenStreetMap, uniquement lorsqu'une carte est affichée dans votre navigateur.
+- Leaflet (BSD 2-Clause) est **embarqué** dans l'intégration (dossier `frontend/leaflet/`, sans CDN, aucun code tiers téléchargé) ; la carte
+  géographique charge seulement les tuiles depuis OpenStreetMap, uniquement lorsqu'une carte est affichée dans votre navigateur.
 
 ## Versions prises en charge
 Seule la dernière version (branche `main`) reçoit des correctifs.
@@ -50,8 +50,8 @@ You will receive an acknowledgement as soon as possible.
 - Least privilege: the `lock` entity and the `lock_action` service require the `smartlock.action` scope, which is optional
   and disabled by default.
 - Protect your Home Assistant backups: they contain the token and the codes in clear text.
-- The map card loads Leaflet from `unpkg.com` (SRI checksum verified) and tiles from OpenStreetMap, only when a map is
-  displayed in your browser.
+- Leaflet (BSD 2-Clause) is **bundled** with the integration (`frontend/leaflet/` folder, no CDN, no third-party code downloaded); the map
+  card only loads tiles from OpenStreetMap, only when a map is displayed in your browser.
 
 ### Supported versions
 Only the latest version (`main` branch) receives fixes.

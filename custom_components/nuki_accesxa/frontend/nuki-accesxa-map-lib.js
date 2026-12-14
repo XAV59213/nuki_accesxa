@@ -1,13 +1,19 @@
 /* Nuki Accès XA — bibliothèque carte partagée (carte principale + carte « map »).
- * Leaflet est chargé à la demande depuis unpkg (SRI vérifié) uniquement quand une carte est affichée ;
- * les tuiles viennent d'OpenStreetMap. Sans réseau ou si le chargement échoue : liste de coordonnées + liens.
- * Aucune donnée n'est envoyée à ces services en dehors des tuiles de la zone affichée. */
+ * Leaflet (BSD-2, v1.9.4) est embarqué dans l'intégration (dossier leaflet/) et servi par Home Assistant avec ce script,
+ * à la demande, uniquement quand une carte est affichée : aucun hébergeur externe, aucun code tiers téléchargé.
+ * Seules les tuiles viennent d'OpenStreetMap. Sans réseau ou si le chargement échoue : liste de coordonnées + liens.
+ * Aucune donnée n'est envoyée à ce service en dehors des tuiles de la zone affichée. */
 (() => {
   if (window.NukiAccesXaMap) return;
-  const LEAFLET = {
-    js: "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js", jsSri: "sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=",
-    css: "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css", cssSri: "sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=",
+  const LEAFLET_VERSION = "1.9.4";
+  /* Dossier de Leaflet : relatif à l'URL de ce script (même chemin statique que les cartes, aucun hôte en dur). */
+  const baseUrl = () => {
+    const own = (typeof document !== "undefined" && (document.currentScript?.src
+      || [...(document.querySelectorAll?.("script[src]") || [])].map((e) => e.src).find((u) => u.includes("nuki-accesxa-map-lib.js")))) || "";
+    return new URL("leaflet/", new URL(own || "/nuki_accesxa_static/nuki-accesxa-map-lib.js", document.baseURI));
   };
+  const BASE = (() => { try { return baseUrl(); } catch (e) { return null; } })();
+  const LEAFLET = BASE ? { js: new URL("leaflet.js?v=" + LEAFLET_VERSION, BASE).href, css: new URL("leaflet.css?v=" + LEAFLET_VERSION, BASE).href } : null;
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const I18N = {
     fr: { map: "Carte", no_location: "Aucun emplacement configuré", google: "Google Maps", waze: "Waze", apple: "Apple Plans", offline: "Carte indisponible : coordonnées et liens ci-dessous", people: "Famille", property: "Logement" },
@@ -20,9 +26,10 @@
   function ensureLeaflet() {
     if (window.L && window.L.map) return Promise.resolve(window.L);
     if (loading) return loading;
+    if (!LEAFLET) return Promise.reject(new Error("leaflet"));
     loading = new Promise((resolve, reject) => {
       const s = document.createElement("script");
-      s.src = LEAFLET.js; s.integrity = LEAFLET.jsSri; s.crossOrigin = "anonymous";
+      s.src = LEAFLET.js;
       s.onload = () => (window.L ? resolve(window.L) : reject(new Error("leaflet")));
       s.onerror = () => { loading = null; reject(new Error("leaflet")); };
       document.head.appendChild(s);
@@ -77,7 +84,7 @@
     .leaflet-container a{color:#0078a8}`;
   /* Monte la carte dans `host` (élément du shadow DOM). Retourne { destroy }. */
   async function mount(host, pts, { zoom = 15, height = 260, dark = false, t = I18N.en } = {}) {
-    host.innerHTML = `<link rel="stylesheet" href="${LEAFLET.css}" integrity="${LEAFLET.cssSri}" crossorigin="anonymous"><div class="mapwrap"><div class="mapbox ${dark ? "dark" : ""}" style="height:${Number(height) || 260}px"></div></div>`;
+    host.innerHTML = `${LEAFLET ? `<link rel="stylesheet" href="${esc(LEAFLET.css)}">` : ""}<div class="mapwrap"><div class="mapbox ${dark ? "dark" : ""}" style="height:${Number(height) || 260}px"></div></div>`;
     let L;
     try { L = await ensureLeaflet(); } catch (e) { host.innerHTML = `<div class="muted">${t.offline}</div>${listHtml(pts, t)}`; return { destroy() {} }; }
     const el = host.querySelector(".mapbox");

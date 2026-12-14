@@ -112,9 +112,70 @@ def test_cards_registered_and_versioned():
     assert f'"{version}"' in (PKG / "frontend" / "nuki-accesxa-card.js").read_text(encoding="utf-8")
 
 
-def test_leaflet_loaded_with_integrity():
+LEAFLET = PKG / "frontend" / "leaflet"
+
+
+def test_leaflet_is_vendored_and_not_loaded_from_a_cdn():
+    """Leaflet est embarqué (aucun code tiers téléchargé) : la bibliothèque carte ne référence aucun CDN ni hôte externe de scripts."""
     lib = (PKG / "frontend" / "nuki-accesxa-map-lib.js").read_text(encoding="utf-8")
-    assert "leaflet@1.9.4" in lib and "sha256-" in lib and "integrity" in lib
+    for banned in ("unpkg", "cdn", "jsdelivr", "cdnjs", "integrity", "crossOrigin"):
+        assert banned.lower() not in lib.lower(), banned
+    hosts = set(re.findall(r"https?://([^/\"'\s`)]+)", lib))
+    # seules les tuiles et l'attribution OpenStreetMap sont autorisées (les liens Google/Waze/Apple viennent de la configuration)
+    assert hosts <= {"tile.openstreetmap.org", "www.openstreetmap.org"}, hosts
+    assert 'leaflet.js?v=" + LEAFLET_VERSION' in lib and "document.currentScript" in lib
+    assert 'LEAFLET_VERSION = "1.9.4"' in lib
+
+
+def test_leaflet_files_are_shipped_with_their_license_and_unmodified():
+    import base64
+    import hashlib
+
+    readme = (LEAFLET / "README.md").read_text(encoding="utf-8")
+    for name in ("leaflet.js", "leaflet.css"):
+        digest = base64.b64encode(hashlib.sha256((LEAFLET / name).read_bytes()).digest()).decode()
+        assert digest in readme, name  # somme documentée = somme du fichier livré (identique à l'archive npm)
+    assert (LEAFLET / "leaflet.js").read_text(encoding="utf-8").startswith("/* @preserve\n * Leaflet 1.9.4")
+    licence = (LEAFLET / "LICENSE").read_text(encoding="utf-8")
+    assert "BSD 2-Clause" in licence and "Agafonkin" in licence
+    css = (LEAFLET / "leaflet.css").read_text(encoding="utf-8")
+    for image in set(re.findall(r"url\(images/([^)]+)\)", css)):
+        assert (LEAFLET / "images" / image).is_file(), image  # images référencées par la feuille de style
+    assert "unpkg" not in css
+
+
+def test_no_cdn_mention_left_in_docs():
+    for doc in ("README.md", "README.en.md", "README.de.md", "README.it.md", "README.nl.md", "SECURITY.md", "info.md", "docs/ARCHITECTURE.md"):
+        assert "unpkg" not in (ROOT / doc).read_text(encoding="utf-8").lower(), doc
+    for name in ("README.md", "README.en.md", "README.de.md", "README.it.md", "README.nl.md"):
+        assert "BSD" in (ROOT / name).read_text(encoding="utf-8"), name  # licence de Leaflet signalée dans chaque README
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node absent")
+def test_leaflet_urls_are_resolved_relative_to_the_served_script():
+    script = """
+const fs = require("fs"), vm = require("vm");
+const run = (cs, scripts) => {
+  const out = [];
+  const ctx = { URL, window: {}, document: { currentScript: cs, baseURI: "http://ha.local:8123/lovelace/0",
+    querySelectorAll: () => scripts, createElement: () => ({}), head: { appendChild: (e) => out.push(e.src) } } };
+  ctx.window.window = ctx.window; vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(process.argv[1], "utf8"), ctx);
+  ctx.window.NukiAccesXaMap.ensureLeaflet().catch(() => {});
+  return out[0];
+};
+console.log(JSON.stringify([
+  run({ src: "https://ha.example.org/nuki_accesxa_static/nuki-accesxa-map-lib.js?v=9" }, []),
+  run(null, [{ src: "http://ha.local:8123/nuki_accesxa_static/nuki-accesxa-map-lib.js?v=9" }]),
+  run(null, []),
+]));
+"""
+    out = subprocess.run(["node", "-e", script, str(PKG / "frontend" / "nuki-accesxa-map-lib.js")], check=True, capture_output=True, text=True).stdout
+    assert json.loads(out) == [
+        "https://ha.example.org/nuki_accesxa_static/leaflet/leaflet.js?v=1.9.4",
+        "http://ha.local:8123/nuki_accesxa_static/leaflet/leaflet.js?v=1.9.4",
+        "http://ha.local:8123/nuki_accesxa_static/leaflet/leaflet.js?v=1.9.4",
+    ]
 
 
 def test_no_secrets_or_real_data_in_repo():

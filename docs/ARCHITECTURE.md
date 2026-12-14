@@ -241,7 +241,7 @@ servis depuis `custom_components/nuki_accesxa/frontend` par `StaticPathConfig` e
 (séjours en bandes, créneaux des profils hachurés), `nuki-accesxa-map-card`.
 `nuki-accesxa-history-card` (passages) et `nuki-accesxa-overview-card` (tous les logements + onglet Statut : WebSocket
 `overview`, `stays`, `profile_slots` et `status`, bouton « Synchroniser maintenant » = action `refresh` seule).
-`nuki-accesxa-map-lib.js` charge **Leaflet 1.9.4 à la demande** depuis unpkg (SRI vérifié), tuiles OpenStreetMap ;
+`nuki-accesxa-map-lib.js` charge **Leaflet 1.9.4 à la demande** depuis le dossier embarqué `frontend/leaflet/` (même chemin statique que les cartes, URL relative au script, aucun CDN), tuiles OpenStreetMap ;
 `ha-map` est interne à Home Assistant et ne sait pas afficher de repères arbitraires (logements). Sans réseau : liste
 des coordonnées et liens. Les positions des membres viennent de `hass.states[person]`.
 
