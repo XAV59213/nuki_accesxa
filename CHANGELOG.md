@@ -4,6 +4,21 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Les notes sont rédigées en français ; chaque version porte un **résumé en anglais** (`> 🇬🇧`).
 *Notes are written in French; every version carries an English summary (`> 🇬🇧`).*
 
+## [0.16.2] — 2026-12-14
+
+> 🇬🇧 **Released 2026-12-14.** Two fixes requested by the HACS default-repository review (hacs/default#15785). The map no longer loads Leaflet from a public CDN: Leaflet 1.9.4 (BSD 2-Clause) is now bundled in `frontend/leaflet/` and served from the integration's own static path (only the OpenStreetMap tiles still come from the Internet, so the map's JavaScript no longer depends on any CDN). iCal feeds are now parsed in the executor instead of the event loop, so reading named time zones (`TZID`) from disk and parsing large calendars no longer block Home Assistant; UTC instants no longer use `ZoneInfo` at all. No change in behaviour otherwise.
+
+### Corrigé
+
+- **Leaflet embarqué, plus de CDN** (revue HACS) : la bibliothèque carte (`nuki-accesxa-map-lib.js`) téléchargeait `leaflet.js` et `leaflet.css` depuis `unpkg.com` à chaque affichage d'une carte, ce qui exécutait du code tiers dans l'interface de Home Assistant et empêchait la carte de fonctionner sans accès à ce service. Leaflet **1.9.4** (dossier `custom_components/nuki_accesxa/frontend/leaflet/` : `leaflet.js`, `leaflet.css`, `images/`, `LICENSE`, fichiers identiques à l'archive npm officielle) est maintenant livré avec l'intégration et chargé, à la demande, depuis le chemin statique déjà servi pour les cartes (`/nuki_accesxa_static/leaflet/…`, URL calculée à partir de celle du script, aucun hôte en dur). Seules les tuiles OpenStreetMap viennent encore d'Internet ; sans elles, la liste des coordonnées et les liens restent affichés. Les mentions d'unpkg sont retirées des cinq README, de `SECURITY.md` et de `docs/ARCHITECTURE.md`.
+- **Fuseaux horaires hors de la boucle d'événements** (revue HACS) : l'analyse d'un flux iCal (`parse_ics`) lisait la base de fuseaux (`ZoneInfo`, accès disque) directement dans la boucle d'événements de Home Assistant. Elle s'exécute désormais dans l'exécuteur (`hass.async_add_executor_job`), ce qui sort aussi du fil principal l'analyse des gros calendriers. Les horaires en UTC (« Z ») utilisent maintenant `datetime.UTC` et ne lisent plus aucun fichier de fuseau. Aucun autre appel à `parse_ics` ni à `ZoneInfo` dans l'intégration (les autres modules emploient `dt_util.get_default_time_zone()`, mis en cache par Home Assistant).
+
+### Modifié
+
+- **Licence tierce** : Leaflet est distribué sous licence BSD 2-Clause (© Volodymyr Agafonkin) ; le texte est dans `frontend/leaflet/LICENSE` et chaque README le signale dans sa section Licence.
+- **Tests** : nouveaux tests sur l'absence de CDN dans la bibliothèque carte, l'intégrité des fichiers Leaflet embarqués (sommes SHA-256, licence, images référencées par la feuille de style), la résolution des URL relativement au script, l'UTC sans `ZoneInfo`, le fuseau nommé d'un flux et l'exécution de l'analyse iCal dans l'exécuteur (test Home Assistant).
+- Merci à l'équipe de relecture de la liste par défaut de HACS pour ces deux remarques.
+
 ## [0.16.1] — 2026-12-13
 
 > 🇬🇧 **Released 2026-12-13.** Dutch translation corrections proposed by Slimme-woning.nl (Sjoerd Brenninkmeijer), applied to the Dutch README, the Dutch interface translations, the Dutch blueprints and the Dutch texts of the Lovelace cards. Displayed text only: no key, entity ID, action name or state value changed.
