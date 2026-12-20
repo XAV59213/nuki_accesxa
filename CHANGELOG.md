@@ -4,6 +4,14 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Les notes sont rédigées en français ; chaque version porte un **résumé en anglais** (`> 🇬🇧`).
 *Notes are written in French; every version carries an English summary (`> 🇬🇧`).*
 
+## [0.16.3] — 2026-12-20
+
+> 🇬🇧 **Released 2026-12-20.** Fixes a reauthentication loop when the Nuki API token does not carry the `account` scope (#5): `GET /account` is now optional, a 401/403 on it is ignored and the result is cached for 24 h. Genuinely invalid tokens are still detected by the `/smartlock` calls. Thanks to @chenxiaokeng666-prog (#6).
+
+### Corrigé
+
+- **Boucle de réauthentification sans le droit `account`** (#5) : avec un jeton Nuki limité aux droits documentés, `GET /account` répondait 401 et Home Assistant redemandait sans cesse de se reconnecter. `_maybe_account` traite désormais les erreurs 401/403 de ce point d'accès comme facultatives et garde le résultat 24 h ; un jeton vraiment invalide reste détecté par les appels `/smartlock`. Nouveaux tests dans `tests/test_lock_account.py`. Merci à @chenxiaokeng666-prog (#6).
+
 ## [0.16.2] — 2026-12-14
 
 > 🇬🇧 **Released 2026-12-14.** Two fixes requested by the HACS default-repository review (hacs/default#15785). The map no longer loads Leaflet from a public CDN: Leaflet 1.9.4 (BSD 2-Clause) is now bundled in `frontend/leaflet/` and served from the integration's own static path (only the OpenStreetMap tiles still come from the Internet, so the map's JavaScript no longer depends on any CDN). iCal feeds are now parsed in the executor instead of the event loop, so reading named time zones (`TZID`) from disk and parsing large calendars no longer block Home Assistant; UTC instants no longer use `ZoneInfo` at all. No change in behaviour otherwise.
