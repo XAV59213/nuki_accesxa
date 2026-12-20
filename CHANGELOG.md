@@ -4,6 +4,14 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 Les notes sont rédigées en français ; chaque version porte un **résumé en anglais** (`> 🇬🇧`).
 *Notes are written in French; every version carries an English summary (`> 🇬🇧`).*
 
+## [0.16.4] — 2026-12-20
+
+> 🇬🇧 **Released 2026-12-20.** The Lovelace cards still reported version 0.16.2 in 0.16.3: every card version constant (`NAC_VERSION`, `NOC_VERSION`, `NAH_VERSION`, `NAM_VERSION`, `NCC_VERSION`, map library) is now aligned with the integration version, and the cards' cache-busting URL (`?v=0.16.4`) forces browsers to load the new files. Also includes the 0.16.3 fix for the reauthentication loop without the `account` scope (#5, #6).
+
+### Corrigé
+
+- **Version des cartes Lovelace alignée** : dans la 0.16.3, les cartes (et la bibliothèque carte) affichaient encore 0.16.2. Toutes les constantes de version des cartes reprennent maintenant celle de l'intégration, et l'URL de chargement des cartes (`?v=0.16.4`) change, ce qui rafraîchit le cache du navigateur.
+
 ## [0.16.3] — 2026-12-20
 
 > 🇬🇧 **Released 2026-12-20.** Fixes a reauthentication loop when the Nuki API token does not carry the `account` scope (#5): `GET /account` is now optional, a 401/403 on it is ignored and the result is cached for 24 h. Genuinely invalid tokens are still detected by the `/smartlock` calls. Thanks to @chenxiaokeng666-prog (#6).
