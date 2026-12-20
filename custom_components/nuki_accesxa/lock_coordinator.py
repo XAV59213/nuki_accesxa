@@ -31,7 +31,9 @@ from .activity import (
     ActivityEvent, LogCursor, PollSettings, find_arrivals, is_relevant, near_arrival,
     next_interval, parse_log, select_new,
 )
-from .api import NukiApi, NukiApiAuthError, NukiApiConnectionError, NukiApiError, NukiApiRateLimitError
+from .api import (
+    NukiApi, NukiApiAuthError, NukiApiConnectionError, NukiApiError, NukiApiForbiddenError, NukiApiRateLimitError,
+)
 from . import battery_ha, entries_ha
 from .codes import reservation_key
 from .const import (
@@ -190,7 +192,13 @@ class NukiLockCoordinator(DataUpdateCoordinator[dict[str, LockState]]):
         now = dt_util.utcnow()
         if self._account_at and now - self._account_at < ACCOUNT_REFRESH:
             return
-        acc = await self.api.async_get_account()
+        try:
+            acc = await self.api.async_get_account()
+        except (NukiApiAuthError, NukiApiForbiddenError):
+            _LOGGER.debug("Optional GET /account unauthorized (missing account scope); leaving account info empty")
+            self.account = {}
+            self._account_at = now
+            return
         terms = as_dict(acc.get("apiTermsOfUse"))
         # e-mail, nom, identifiants : jamais conservés
         self.account = {"type": acc.get("type"), "language": acc.get("language"),
