@@ -1,3 +1,8 @@
 # Banc de test Home Assistant complet (job « ha-tests » de la CI)
 pytest-homeassistant-custom-component
 home-assistant-frontend
+# habluetooth 10.0.0 (20/12/2026) a supprimé habluetooth.util.recover_adapter, que la
+# fixture Bluetooth de pytest-homeassistant-custom-component patche encore : tous les
+# tests tests_ha échouent au setup. À retirer dès qu'une version du greffon de test
+# (ou de Home Assistant) est compatible avec habluetooth >= 10.
+habluetooth<10
