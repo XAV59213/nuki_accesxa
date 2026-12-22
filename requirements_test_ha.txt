@@ -5,4 +5,4 @@ home-assistant-frontend
 # fixture Bluetooth de pytest-homeassistant-custom-component patche encore : tous les
 # tests tests_ha échouent au setup. À retirer dès qu'une version du greffon de test
 # (ou de Home Assistant) est compatible avec habluetooth >= 10.
-habluetooth<10
+habluetooth<10; python_version >= "3.14"  # le banc Python 3.13 (HA 2026.2) garde sa version d origine
