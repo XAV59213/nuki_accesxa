@@ -75,7 +75,7 @@ triggers:
 
 conditions:
   - condition: template
-    value_template: "{{ what == 'both' or what == trigger.id }}"
+    value_template: "{{ what == 'both' or trigger.event.event_type == 'nuki_accesxa_child_' ~ what }}"
   - condition: template
     value_template: "{{ not only_person or trigger.event.data.person == only_person }}"
 
