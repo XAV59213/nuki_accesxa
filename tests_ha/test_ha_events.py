@@ -67,7 +67,10 @@ async def test_arrival_departure_events_and_notifications(
     assert not arrivals and not departures and fake_nuki.writes == []
 
     # 2) Un séjour commence : événement d'arrivée + notification, et un code Keypad est créé pour sa durée.
-    fake_calendars.events["calendar.test"] = [event(now - timedelta(hours=1), now + timedelta(days=3))]
+    # Début du séjour aujourd'hui même entre 00:00 et 01:00 : sinon « il y a 1 h » tombe la veille et le
+    # séjour compte 4 nuits (écart entre les dates de début et de fin) au lieu de 3.
+    stay_start = now - timedelta(hours=1) if now.hour >= 1 else now
+    fake_calendars.events["calendar.test"] = [event(stay_start, now + timedelta(days=3))]
     await main.async_refresh()
     await main._async_tick()
     await hass.async_block_till_done()
